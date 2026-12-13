@@ -8,8 +8,8 @@
 
 | Feld | Wert |
 |------|------|
-| Name | `nordlicht-security-review` |
-| project_id / ref | `tbxdoapspjhabcsxgllx` |
+| Name | `retired review project` |
+| project_id / ref | `retired-review-ref` |
 | Organisation | Nordlicht (`iwolvmzjskpgzuiddewn`) |
 | Region | `eu-central-1` |
 | Status | `ACTIVE_HEALTHY` |
@@ -96,5 +96,5 @@ Synthetic `@review.test` users, orgs, business rows, and helper table `_review_s
 
 | Scope | Verdict |
 |-------|---------|
-| Review env `tbxdoapspjhabcsxgllx` | **PASS** — schema+RLS applied; catalog + JWT negative matrix green |
+| Review env `retired-review-ref` | **PASS** — schema+RLS applied; catalog + JWT negative matrix green |
 | Deploy to `nordlicht-handels` | **FAIL / not approved** — requires separate go-ahead after Auth-API E2E and ops checklist |

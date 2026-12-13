@@ -12,8 +12,8 @@
 
 | Feld | Wert |
 |------|------|
-| Name | `nordlicht-security-review` |
-| project_id / ref | `tbxdoapspjhabcsxgllx` |
+| Name | `retired review project` |
+| project_id / ref | `retired-review-ref` |
 | Organisation | Nordlicht (`iwolvmzjskpgzuiddewn`) |
 | Region | `eu-central-1` |
 | Status (pre + post) | `ACTIVE_HEALTHY` |
@@ -57,7 +57,7 @@ Review project **left running** (`ACTIVE_HEALTHY`). Not paused or deleted.
 
 **Not applied:** `nordlicht_schema_v1`, `nordlicht_rls_v1`, `rpc_booking_stubs.sql`, any React/localStorage changes.
 
-### Final `list_migrations` on `tbxdoapspjhabcsxgllx`
+### Final `list_migrations` on `retired-review-ref`
 
 1. `20261013114928` `nordlicht_schema_v1`  
 2. `20261013115619` `nordlicht_rls_v1`  
@@ -130,7 +130,7 @@ Synthetic orgs, members, invoices, journals, payments, stock, products, customer
 
 ## Stop note
 
-Controlled Review-DB apply of the **two** new migrations is **complete** on `tbxdoapspjhabcsxgllx`.  
+Controlled Review-DB apply of the **two** new migrations is **complete** on `retired-review-ref`.  
 **Await next explicit approval** before: Auth/PostgREST E2E gate, any further migrations, or any touch of `nordlicht-handels` / TrueFuel / productive deploy.  
 Project left **running**.
 

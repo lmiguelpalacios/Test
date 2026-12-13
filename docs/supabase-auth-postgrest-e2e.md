@@ -1,9 +1,9 @@
-# Auth + PostgREST E2E — nordlicht-security-review
+# Auth + PostgREST E2E — retired review project
 
 **Stand:** 2026-10-14  
 **Branch / PR:** `cursor/supabase-rpc-hardening-2188` — [PR #2](https://github.com/lmiguelpalacios/Test/pull/2) (draft)  
 **Freigabe:** User-approved controlled Auth/PostgREST E2E on review ONLY  
-**Target only:** `nordlicht-security-review` (`tbxdoapspjhabcsxgllx`)  
+**Target only:** `retired review project` (`retired-review-ref`)  
 **Untouched:** `nordlicht-handels` (`kicwytgtrdadrhhlfrnn`), TrueFuel (`ipblsxncnwyizdxudtrc`)  
 **No migrations / schema / grant / RPC changes this run.**  
 **Plan followed:** store `docs/supabase-e2e-cleanup-and-plan.md` + remote-review notes.
@@ -31,7 +31,7 @@ Review Auth/HTTP path is **green**, including the previously feared parallel-pay
 
 | Check | Result |
 |-------|--------|
-| `get_project` review | `nordlicht-security-review` / `tbxdoapspjhabcsxgllx` / `eu-central-1` / `ACTIVE_HEALTHY` / PG 17.11 |
+| `get_project` review | `retired review project` / `retired-review-ref` / `eu-central-1` / `ACTIVE_HEALTHY` / PG 17.11 |
 | handels peek | `ACTIVE_HEALTHY` — no SQL/migrations |
 | TrueFuel peek | `INACTIVE` — no SQL/migrations |
 | Residuals before run | auth/profiles/orgs/business **0**; seeds `account_templates`=24, `learning_tasks`=12 |

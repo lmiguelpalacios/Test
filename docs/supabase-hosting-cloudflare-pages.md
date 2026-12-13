@@ -1,92 +1,120 @@
-# Hosting — Cloudflare Pages (Preview/Test deployed)
+# Hosting — Cloudflare Pages
 
-**Stand:** 2026-10-15  
-**Scope:** Vite SPA on Cloudflare Pages. Preview/Test points at **review** Supabase — never claim Production/handels until freigabe.
+**Stand:** 2026-12-13  
+**Scope:** Vite SPA on Cloudflare Pages project `nordlicht-preview`. Production uses **nordlicht-handels** only. Preview and local default stay **demo** (no Supabase).
+
+The retired Supabase project `nordlicht-security-review` (ref `tbxdoapspjhabcsxgllx`) must not be used. Do not point Preview, Production, local online mode, or any script at it. Miguel deletes that project himself later; agents must not pause, restore, or delete it.
+
+TrueFuel (`ipblsxncnwyizdxudtrc`) is never a Nordlicht target.
 
 ---
 
-## Live Preview/Test
+## Projects
 
-| Setting | Value |
-|---------|--------|
-| Project | `nordlicht-preview` |
-| URL | https://nordlicht-preview.pages.dev |
-| Also | https://preview.nordlicht-preview.pages.dev |
-| Backend | `tbxdoapspjhabcsxgllx` (nordlicht-security-review) URL + **anon** |
-| Domain | `*.pages.dev` only (no custom DNS) |
-| Tier | Free / standard — no paid addons |
+| Surface | URL | Backend |
+|---------|-----|---------|
+| Production | https://nordlicht-preview.pages.dev | `nordlicht-handels` (`kicwytgtrdadrhhlfrnn`) URL + **anon** baked at build |
+| Preview alias | https://preview.nordlicht-preview.pages.dev | **Demo** — no `VITE_SUPABASE_*`. Must not connect to handels or the retired review project |
+| Local `npm run dev` | http://localhost:5173 | Missing Vite env → localStorage demo |
+| Domain | `*.pages.dev` only | no custom DNS |
 
-See `docs/nordlicht-release-readiness.md` for verification evidence.
+Vite inlines `VITE_*` at **build** time. Changing Pages env vars does nothing until the matching environment is rebuilt.
 
 ---
 
 ## Build
 
-| Setting | Value |
-|---------|--------|
-| Framework preset | Vite |
-| Build command | `npm run build` |
-| Output directory | `dist` |
-| Node | 20+ recommended |
-| SPA | Yes — `public/_redirects`: `/*    /index.html   200` |
+| Setting | Production | Preview |
+|---------|------------|---------|
+| Framework preset | Vite | Vite |
+| Build command | `npm run build` | `npm run build:preview` if uploading by hand. Git/Pages preview builds may keep `npm run build`; the Vite config strips Supabase env when `CF_PAGES=1` and `CF_PAGES_BRANCH` is not `main` |
+| Output directory | `dist` | `dist` |
+| Node | 20+ | 20+ |
+| SPA | `public/_redirects`: `/*    /index.html   200` | same |
 
-Vite inlines `VITE_*` at **build** time. For direct upload, build with review env locally; for Git builds, set the same vars in Pages project env (already configured on `nordlicht-preview`).
+`npm run build` with handels URL + anon is the production-style build. It refuses a `VITE_SUPABASE_URL` whose host is not `kicwytgtrdadrhhlfrnn.supabase.co`.
+
+`npm run build:preview` always omits Supabase URL/anon and forces `VITE_DATA_BACKEND=local`.
+
+Pages production branch is currently `main`. Direct uploads have used `--branch main` for Production and `--branch preview` for the Preview alias.
 
 ---
 
 ## Environment variables (Pages)
 
-| Name | Required | Notes |
-|------|----------|--------|
-| `VITE_SUPABASE_URL` | for online mode | Review: `https://tbxdoapspjhabcsxgllx.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | for online mode | **anon / publishable** only |
-| `VITE_DATA_BACKEND` | optional | `supabase` for Preview; `local` forces demo |
-| `VITE_APP_LABEL` | optional | `Preview/Test — Review Backend` |
+**Never** set `service_role`.
 
-**Never** set `service_role`.  
-Do **not** point this Preview project at `nordlicht-handels` until migrations + explicit freigabe.
+### Production (keep)
+
+| Name | Value |
+|------|--------|
+| `VITE_SUPABASE_URL` | `https://kicwytgtrdadrhhlfrnn.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | handels **anon / publishable** only |
+| `VITE_DATA_BACKEND` | `supabase` |
+| `VITE_APP_LABEL` | optional label; the app does not read it |
+
+### Preview (must be demo)
+
+Preview must **not** have handels or retired-review credentials. Clear:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+- `VITE_DATA_BACKEND` (or set `local`)
+- `VITE_APP_LABEL` if it still says Review Backend
+
+Until those vars are cleared **and** Preview is rebuilt without them, the live Preview alias can still serve an old bundle.
+
+---
+
+## Manual dashboard steps (Miguel)
+
+Agents in this change do **not** edit Cloudflare dashboard settings and do **not** deploy Production or Preview.
+
+### Cloudflare Pages → `nordlicht-preview`
+
+1. Open the Pages project **nordlicht-preview**.
+2. **Settings → Environment variables → Preview**.
+3. Delete `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+4. Delete `VITE_DATA_BACKEND`, or set it to `local`.
+5. Delete or rename `VITE_APP_LABEL` if it still mentions Review Backend.
+6. Leave **Production** variables unchanged: handels URL + handels anon + `VITE_DATA_BACKEND=supabase`.
+7. Rebuild Preview only, with no Supabase env:
+   - Direct upload: `npm run build:preview`, then upload `dist` to the `preview` branch/alias.
+   - Git builds: trigger a new Preview deployment after the Preview env vars are gone.
+8. Confirm https://preview.nordlicht-preview.pages.dev JS contains neither handels nor the retired review ref, and shows local demo (no AuthGate).
+9. Confirm Production https://nordlicht-preview.pages.dev still bakes handels only.
+
+Do not change Production dashboard env while doing the Preview cleanup.
+
+### Supabase
+
+1. Treat `nordlicht-handels` (`kicwytgtrdadrhhlfrnn`, org `iwolvmzjskpgzuiddewn`) as the only Nordlicht project.
+2. Auth Site URL / Redirect URLs for handels stay on the Production host `https://nordlicht-preview.pages.dev`. Do **not** add the Preview alias to handels Auth redirects; Preview is demo and must not talk to handels.
+3. Do not configure, migrate, pause, restore, or deploy anything on the retired review project.
+4. When ready, Miguel deletes the retired review project himself in the Supabase dashboard.
 
 ---
 
 ## Local runbook
 
 ```bash
-cp .env.example .env.local   # fill URL + anon, or omit for demo
+# Demo (default): do not create .env.local, or leave VITE_SUPABASE_* empty
 npm install
 npm run dev                  # http://localhost:5173
 npm test
 npm run typecheck
-npm run build && npm run preview
+npm run build                # production-style; set handels env only if baking online mode
+npm run build:preview        # preview-style demo build
+npm run preview
 ```
+
+Optional local online mode: copy `.env.example` to `.env.local` and fill **handels** URL + anon only.
 
 ### Mode matrix
 
 | Env | Behavior |
 |-----|----------|
-| No `VITE_SUPABASE_*` | Local demo; full Workspace v4; no AuthGate |
-| Valid URL + anon | Supabase / Preview mode; AuthGate → org → RPC/table adapter |
+| No `VITE_SUPABASE_*` | Local/Preview demo; Workspace localStorage; no AuthGate |
+| Handels URL + anon | Production / local online mode; AuthGate → org → RPC/table adapter |
 | `VITE_DATA_BACKEND=local` with keys present | Force local demo (no hybrid writes) |
-
----
-
-## Supabase Auth URL config (review)
-
-Without this, confirmation emails open **localhost** even when the app passes `emailRedirectTo`.
-
-| Setting | Value |
-|---------|--------|
-| Project | `tbxdoapspjhabcsxgllx` (nordlicht-security-review) only |
-| Site URL | `https://nordlicht-preview.pages.dev` |
-| Redirect URLs | `https://nordlicht-preview.pages.dev/**`, `https://preview.nordlicht-preview.pages.dev/**` |
-| Dashboard path | Authentication → URL Configuration |
-| App code | `signUp` options `emailRedirectTo` = current origin + `/` |
-
-After changing Site URL, resend confirmation for any user who already got a localhost link.
-
----
-
-## Deploy notes
-
-- Latest: **direct upload** of `dist` after `npm run build` with review env (deploy `c5fa3bb5-ced1-42ee-8e30-dae57e0d150f`).
-- GitHub continuous builds preferred once CF↔GitHub is connected on this account.
-- No foreign sites/domains modified.
+| Preview build | Always demo, even if Pages Preview env still has leftover keys |

@@ -26,8 +26,8 @@ export function Topbar({ onMenuClick }: TopbarProps) {
     mode === 'local'
       ? 'Demo-Zugang'
       : activeMembership?.role
-        ? `${activeMembership.role} · Preview`
-        : 'Preview / Test'
+        ? `${activeMembership.role} · Online`
+        : 'Online'
   const avatarLabel = (displayName.slice(0, 2) || 'NL').toUpperCase()
 
   return (

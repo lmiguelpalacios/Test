@@ -3,7 +3,7 @@
 **Stand:** 2026-10-14  
 **Branch / PR:** `cursor/supabase-rpc-hardening-2188` — [PR #2](https://github.com/lmiguelpalacios/Test/pull/2) (draft)  
 **Freigabe:** User-approved controlled apply of payment idempotency migration on review ONLY  
-**Target only:** `nordlicht-security-review` (`tbxdoapspjhabcsxgllx`)  
+**Target only:** `retired review project` (`retired-review-ref`)  
 **Untouched:** `nordlicht-handels` (`kicwytgtrdadrhhlfrnn`), TrueFuel (`ipblsxncnwyizdxudtrc`)  
 **Applied:** **YES** — single migration `nordlicht_payment_idempotency_v1`  
 **Productive / handels deploy:** **not approved** — stop after this report
@@ -27,7 +27,7 @@
 
 | Check | Result |
 |-------|--------|
-| `get_project` | `nordlicht-security-review` / `tbxdoapspjhabcsxgllx` / org `iwolvmzjskpgzuiddewn` / `eu-central-1` / **ACTIVE_HEALTHY** / PG 17.11 |
+| `get_project` | `retired review project` / `retired-review-ref` / org `iwolvmzjskpgzuiddewn` / `eu-central-1` / **ACTIVE_HEALTHY** / PG 17.11 |
 | `list_migrations` before | schema, rls, grants, booking_rpcs (+ complete) — **no** `payment_idempotency` |
 | SQL vs PR tip `cursor/supabase-rpc-hardening-2188` | sha256 `0f3640303eae12c24c71590533e68c490f50a54876aa60891e704407afea5bf3` — **exact match** (diff empty) |
 | Duplicate natural-key groups `sales_payments` | **0** (table empty) |
@@ -64,7 +64,7 @@ Natural key matches existing RPC lookup:
 | Objects | `sales_payments_natural_key_uidx`, `vendor_payments_natural_key_uidx` |
 | RPC / App / other migrations | **none** |
 
-### Final `list_migrations` on `tbxdoapspjhabcsxgllx`
+### Final `list_migrations` on `retired-review-ref`
 
 1. `20261013114928` `nordlicht_schema_v1`  
 2. `20261013115619` `nordlicht_rls_v1`  
@@ -134,7 +134,7 @@ Attributed delete of payidem org + dependents + synthetic auth user/profile/iden
 
 ## Confirmations
 
-- **Applied:** yes (`tbxdoapspjhabcsxgllx` only)
+- **Applied:** yes (`retired-review-ref` only)
 - **Test score:** 22/22 PASS
 - **Paths:** repo + store `docs/supabase-payment-idempotency-remote-review.md`
 - **handels / TrueFuel:** untouched
