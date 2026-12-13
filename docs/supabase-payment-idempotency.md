@@ -96,9 +96,9 @@ Artifacts: `supabase/sql/local_review/out/payment_idempotency_results.csv`, `sum
 
 ## Migration risks for later review apply
 
-**Do not apply in this task.** When explicitly approved for `nordlicht-security-review` only:
+**Do not apply in this task.** Historical note: a later handels apply is recorded in `docs/nordlicht-production-migration-check.md`. The retired review project must not be used.
 
-1. Confirm target is review (`tbxdoapspjhabcsxgllx`) — never handels (`kicwytgtrdadrhhlfrnn`) or TrueFuel (`ipblsxncnwyizdxudtrc`).
+1. Confirm target is handels (`kicwytgtrdadrhhlfrnn`) if a remote apply is ever approved again — never TrueFuel (`ipblsxncnwyizdxudtrc`) and never the retired review project.
 2. Preflight: `SELECT` duplicate natural-key groups on `sales_payments` / `vendor_payments` (expect 0 after E2E cleanup).
 3. Apply **only** `20261014100000_nordlicht_payment_idempotency_v1.sql` (additive indexes).
 4. Re-smoke ZE/ZA sequential retry + one parallel pair via PostgREST.

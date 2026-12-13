@@ -42,5 +42,6 @@ Ergebnisse: `docs/supabase-review-results.md`, Rohdaten unter `sql/local_review/
 ## Nächster Schritt (außerhalb dieses Auftrags)
 
 1. Echte Booking-RPC-Bodies  
-2. Optional: gleiche Checks auf isolierter Supabase-Review-Instanz (nicht Prod)  
-3. Erst dann erneutes Deploy-Sign-off — **nicht** automatisch  
+2. Remote-Ziel für Nordlicht ist nur `nordlicht-handels` (`kicwytgtrdadrhhlfrnn`)  
+3. Preview und lokale Defaults bleiben Demo ohne Supabase-Env  
+4. Retired Review-Projekt nicht verwenden (siehe `docs/supabase-hosting-cloudflare-pages.md`)  

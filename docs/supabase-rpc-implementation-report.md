@@ -3,7 +3,7 @@
 **Stand:** 2026-10-14  
 **Branch:** `cursor/supabase-rpc-hardening-2188` (from `cursor/uebungsunternehmen-frontend-6a56`)  
 **Remote SQL / Deploy:** **nicht ausgeführt** — kein `apply_migration` / `execute_sql` gegen irgendein Supabase-Projekt.  
-**Unberührt:** `nordlicht-security-review` (`tbxdoapspjhabcsxgllx`), `nordlicht-handels` (`kicwytgtrdadrhhlfrnn`), TrueFuel (`ipblsxncnwyizdxudtrc`).  
+**Unberührt damals:** retired review project, `nordlicht-handels` (`kicwytgtrdadrhhlfrnn`), TrueFuel (`ipblsxncnwyizdxudtrc`). Retired review project must not be used.  
 **App:** React / localStorage unverändert.
 
 ---
@@ -113,7 +113,7 @@ Coverage highlights: AR/ER book+pay success, double book, payment idempotency, o
 
 Not executed in this task — preparation only:
 
-1. Isolated review project only (never handels/TrueFuel) after **explicit** go-ahead.
+1. Historical prep only. Do not use the retired review project. Current Nordlicht remote target is handels after explicit go-ahead; never TrueFuel.
 2. Apply migrations in order: schema → RLS → grants → booking_rpcs.
 3. Create Auth users; exercise `/rest/v1/rpc/book_sales_invoice` with user JWT (anon key must fail EXECUTE / RLS).
 4. Compare service_role vs authenticated; confirm PostgREST does not expose `_nl_*` or trigger fns.

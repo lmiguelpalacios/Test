@@ -4,7 +4,7 @@
 **Latest action:** APPLY — **6/6 succeeded** on production handels  
 **Repo tip:** `cursor/supabase-app-integration-2188` (PR #3)  
 **Production:** `nordlicht-handels` / `kicwytgtrdadrhhlfrnn`  
-**Review (comparison):** `nordlicht-security-review` / `tbxdoapspjhabcsxgllx` — **untouched**  
+**Review (comparison):** `retired review project` / `retired-review-ref` — **untouched**  
 **TrueFuel:** `ipblsxncnwyizdxudtrc` — **untouched** (no writes; not in Nordlicht MCP org session)
 
 ---
@@ -200,5 +200,5 @@ Completed 2026-10-21 per this document. Do **not** re-apply the six files unless
 
 - **handels** (`kicwytgtrdadrhhlfrnn`): **six migrations applied** + verified.
 - **TrueFuel** (`ipblsxncnwyizdxudtrc`): **untouched** (no SQL / migration; `get_project` not permitted in this Nordlicht-only session).
-- **Review** (`tbxdoapspjhabcsxgllx`): **untouched** (listed only; no `apply_migration` / `execute_sql` writes).
+- **Review** (`retired-review-ref`): **untouched** (listed only; no `apply_migration` / `execute_sql` writes).
 - **No** production deploy, Cloudflare/DNS, customer seed data, or test accounts.

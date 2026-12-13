@@ -19,9 +19,9 @@ export function ModeBadge({ compact = false }: { compact?: boolean }) {
     return (
       <span
         className="mode-chip mode-chip-warn"
-        title="Preview/Test — Review-Backend; Anmeldung nötig (nicht Production)"
+        title="Online-Modus — Anmeldung nötig (nordlicht-handels)"
       >
-        {compact ? 'Preview…' : 'Preview/Test — Anmeldung erforderlich'}
+        {compact ? 'Online…' : 'Online — Anmeldung erforderlich'}
       </span>
     )
   }
@@ -31,13 +31,13 @@ export function ModeBadge({ compact = false }: { compact?: boolean }) {
       className="mode-chip mode-chip-online"
       title={
         activeMembership
-          ? `Preview/Test · ${activeMembership.organizationName} (${activeMembership.role}) — Review-Backend, nicht handels`
-          : 'Preview/Test — Review-Backend (nicht Production)'
+          ? `Online · ${activeMembership.organizationName} (${activeMembership.role}) — nordlicht-handels`
+          : 'Online — nordlicht-handels'
       }
     >
       {compact
-        ? 'Preview'
-        : `Preview/Test · ${activeMembership?.organizationName ?? 'Organisation'}`}
+        ? 'Online'
+        : `Online · ${activeMembership?.organizationName ?? 'Organisation'}`}
     </span>
   )
 }

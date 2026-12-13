@@ -39,7 +39,7 @@ export function PurchaseOverview() {
         subtitle={
           isLocalDemoMode
             ? 'Bestellungen, Wareneingang, Eingangsrechnungen · lokale Lernsimulation'
-            : 'Bestellungen, Wareneingang, Eingangsrechnungen · Online-Preview (Review-Backend)'
+            : 'Bestellungen, Wareneingang, Eingangsrechnungen · Online-Modus (nordlicht-handels)'
         }
       />
 

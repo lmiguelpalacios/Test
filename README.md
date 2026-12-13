@@ -17,12 +17,13 @@ npm install
 npm run dev
 ```
 
-Optionaler **Supabase-Modus** (sonst lokal/demo): `.env.example` → `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` (nur anon). Details: `docs/supabase-integration-progress.md`, Hosting: `docs/supabase-hosting-cloudflare-pages.md`.
+Ohne `VITE_SUPABASE_*` startet die App im **lokalen Demo-Modus** (localStorage). Optionaler Online-Modus nur gegen `nordlicht-handels`: `.env.example` → URL + anon. Preview auf Cloudflare Pages bleibt Demo und darf weder handels noch ein anderes Backend erreichen. Details: `docs/supabase-integration-progress.md`, Hosting: `docs/supabase-hosting-cloudflare-pages.md`.
 
 Produktion / Cloudflare Pages–tauglicher Build:
 
 ```bash
 npm run build
+npm run build:preview   # Demo-Build ohne VITE_SUPABASE_*
 npm run preview
 ```
 
@@ -77,6 +78,8 @@ Alle Demo-Daten sind in der UI klar gekennzeichnet. Es gibt keine echte Buchhalt
 
 ## Hinweise
 
-- Lokal ohne Backend lauffähig
-- Keine Secrets / API-Keys im Repo
-- Supabase später vorgesehen (`supabase/`), derzeit nicht angebunden
+- Lokal ohne Backend lauffähig (fehlende Vite-Env → localStorage-Demo)
+- Cloudflare Pages Preview: Demo-Build, kein Supabase
+- Cloudflare Pages Production: `VITE_SUPABASE_URL` + anon nur für `nordlicht-handels`
+- Keine Secrets / `service_role` im Repo
+- Hosting-Details: `docs/supabase-hosting-cloudflare-pages.md`

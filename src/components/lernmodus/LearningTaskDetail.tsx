@@ -488,7 +488,7 @@ export function LearningTaskDetail() {
           task.allowPracticeJournalPost &&
           !capabilities.learningPracticeJournal ? (
             <p className="form-hint">
-              Übungsbuchung ins Journal ist im Online-/Preview-Modus für v1 deaktiviert
+              Übungsbuchung ins Journal ist im Online-Modus für v1 deaktiviert
               (RPC <code>post_learning_practice</code> noch Stub). Bewertung und
               Lernfortschritt funktionieren weiterhin.
             </p>

@@ -2,10 +2,10 @@
 
 **Stand:** 2026-10-14  
 **Branch / PR:** `cursor/supabase-rpc-hardening-2188` — [PR #2](https://github.com/lmiguelpalacios/Test/pull/2) (draft)  
-**Ziel (später, nicht jetzt):** nur `nordlicht-security-review` (`tbxdoapspjhabcsxgllx`)  
+**Ziel (historisch):** retired review project — **must not be used**. Current remote target is handels only.  
 **Diese Checkliste:** Read-only Bewertung — **kein** remote Apply, **kein** Write-Test, **kein** Deploy.
 
-**Unberührt bleiben:** `nordlicht-handels` (`kicwytgtrdadrhhlfrnn`), TrueFuel (`ipblsxncnwyizdxudtrc`), React/localStorage.
+**Unberührt bleiben:** TrueFuel (`ipblsxncnwyizdxudtrc`), React/localStorage. Nordlicht online uses handels (`kicwytgtrdadrhhlfrnn`) only.
 
 ---
 
@@ -45,7 +45,7 @@ Quellen: PR-Diff + `docs/supabase-rpc-implementation-report.md`.
 
 ---
 
-## 2. Kompatibilität mit Review-DB (`tbxdoapspjhabcsxgllx`)
+## 2. Kompatibilität mit der historischen Review-DB
 
 Aus `docs/supabase-remote-review-results.md` (kein frischer Remote-Call nötig):
 
@@ -103,7 +103,7 @@ Vor Review-Apply erneut lokal grün fahren (Preflight unten).
 
 ## 5. Zukünftige Apply-Reihenfolge (nur nach Freigabe)
 
-### Strikt — nur Review-Projekt `tbxdoapspjhabcsxgllx`
+### Historisch — retired review project, nicht mehr verwenden
 
 1. **Nicht** anwenden: `20261012120000_nordlicht_schema_v1.sql`, `20261012120100_nordlicht_rls_v1.sql`
 2. Anwenden in dieser Reihenfolge:
@@ -115,7 +115,7 @@ Vor Review-Apply erneut lokal grün fahren (Preflight unten).
 ### Preflight (vor Apply)
 
 - [ ] Explizite User-Freigabe „Review apply now“ dokumentiert
-- [ ] Target-Projekt per `list_projects` / Dashboard: Name `nordlicht-security-review`, ref `tbxdoapspjhabcsxgllx`, Status healthy
+- [ ] Do not target the retired review project. Current Nordlicht remote target is handels only.
 - [ ] Bestätigen: handels + TrueFuel refs **nicht** im Apply-Kommando
 - [ ] `list_migrations`: nur Schema+RLS History vorhanden; **keine** grants/booking_rpcs History
 - [ ] `list_tables` / Catalog-Stichprobe: 26 public tables, RLS wie Remote-Review-Results

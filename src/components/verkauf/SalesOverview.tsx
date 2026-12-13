@@ -62,7 +62,7 @@ export function SalesOverview() {
           persistWarning ??
           (isLocalDemoMode
             ? 'Verkauf erzeugt Buchungen nur über das zentrale Journal (localStorage).'
-            : 'Verkauf bucht und zahlt über Supabase-RPCs (book_sales_invoice / record_sales_payment). Preview/Test — nicht Production.')
+            : 'Verkauf bucht und zahlt über Supabase-RPCs (book_sales_invoice / record_sales_payment). Online-Modus — nordlicht-handels.')
         }
       />
       <PageHeader
@@ -70,7 +70,7 @@ export function SalesOverview() {
         subtitle={
           isLocalDemoMode
             ? 'Kundenrechnungen · lokale Lernsimulation'
-            : 'Kundenrechnungen · Online-Preview (Review-Backend)'
+            : 'Kundenrechnungen · Online-Modus (nordlicht-handels)'
         }
         actions={
           <div className="page-actions-row">

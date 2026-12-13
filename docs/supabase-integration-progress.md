@@ -16,7 +16,7 @@
 | `npm test` | **69/69** passed |
 | `npm run typecheck` | **OK** |
 | `npm run build` | **OK** (prior agent) |
-| Remote apply of `app_rpcs_v1` | **Done** — applied on review `tbxdoapspjhabcsxgllx` only (`nordlicht_app_rpcs_v1`, history `20261014094746`); smoke **9/9 PASS** |
+| Remote apply of `app_rpcs_v1` | **Done** historically on the retired review project; Production handels apply is recorded in `docs/nordlicht-production-migration-check.md` |
 | handels / TrueFuel | **Untouched** (identity-only peek; no SQL/migrations/pause/delete) |
 
 ---
@@ -92,11 +92,11 @@ No silent hybrid: supabase mode does **not** write the journal to localStorage; 
 
 ## Blockers / next
 
-1. ~~Remote apply `app_rpcs_v1` on review~~ — **done** (`tbxdoapspjhabcsxgllx`).
+1. ~~Remote apply `app_rpcs_v1`~~ — later applied on handels; retired review project must not be used.
 2. `post_learning_practice` still stub — UI honest-disabled in supabase mode.
 3. ~~Draft-save async + UUID + repo wire~~ — done (see release readiness).
-4. ~~Cloudflare Pages Preview → review~~ — https://nordlicht-preview.pages.dev
-5. handels freigabe out of scope — migration gap listed in `docs/nordlicht-release-readiness.md`.
+4. Cloudflare Pages Production → handels. Preview target is demo, not a remote backend: https://nordlicht-preview.pages.dev
+5. Hosting details: `docs/supabase-hosting-cloudflare-pages.md`.
 
 ## Safety
 
