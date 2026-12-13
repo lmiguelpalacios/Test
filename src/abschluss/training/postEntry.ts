@@ -1,6 +1,7 @@
 import type { Account, JournalEntry, JournalLine } from '../../types/accounting'
 import { chartOfAccounts } from '../../data/chart-of-accounts'
-import { addCents, isBalanced } from '../../accounting/money'
+import { validateBookingLines } from '../../accounting/booking'
+import { addCents } from '../../accounting/money'
 import { sumLines, validateJournalEntry } from '../../accounting/validateEntry'
 import type { CompoundBooking, SimpleBooking, TrainingLine } from './types'
 
@@ -64,35 +65,9 @@ export function compoundIssues(
   lines: JournalLine[],
   accounts: Account[] = chartOfAccounts,
 ): PostingIssue[] {
-  const issues: PostingIssue[] = []
-  if (lines.length < 2) {
-    issues.push({ message: 'Eine Buchung braucht mindestens zwei Zeilen.' })
-  }
-  const known = new Set(accounts.map((account) => account.number))
-  for (const line of lines) {
-    if (!known.has(line.accountNumber)) {
-      issues.push({ message: `Konto ${line.accountNumber || '—'} fehlt im Kontenplan.` })
-    }
-    const debit = line.debitCents
-    const credit = line.creditCents
-    if (!Number.isInteger(debit) || !Number.isInteger(credit) || debit < 0 || credit < 0) {
-      issues.push({ message: `Zeile ${line.accountNumber}: Beträge müssen ganze Cent ≥ 0 sein.` })
-      continue
-    }
-    if (debit > 0 && credit > 0) {
-      issues.push({ message: `Zeile ${line.accountNumber}: nicht gleichzeitig Soll und Haben.` })
-    }
-    if (debit === 0 && credit === 0) {
-      issues.push({ message: `Zeile ${line.accountNumber}: Betrag fehlt.` })
-    }
-  }
-  const totals = sumLines(lines)
-  if (!isBalanced(totals.debitCents, totals.creditCents)) {
-    issues.push({
-      message: `Soll ${totals.debitCents} und Haben ${totals.creditCents} sind nicht ausgeglichen.`,
-    })
-  }
-  return issues
+  const result = validateBookingLines(lines, accounts)
+  if (result.ok) return []
+  return result.issues.map((issue) => ({ message: issue.message }))
 }
 
 /** Leere Zeilen ignorieren. Übrige Zeilen wie eine zusammengesetzte Buchung prüfen. */
