@@ -7,6 +7,7 @@ import type {
   VatRate,
 } from '../types/accounting'
 import { UMSATZSTEUER_ACCOUNT, VORSTEUER_ACCOUNT } from '../data/chart-of-accounts'
+import { validateBookingLines } from './booking'
 import { explainBooking } from './explain'
 import { addCents, isBalanced } from './money'
 import { calculateGrossCents, calculateTaxCents, isVatRate } from './vat'
@@ -163,6 +164,18 @@ export function validateJournalEntry(
   const taxAmountCents = calculateTaxCents(draft.netAmountCents, vatRate)
   const grossAmountCents = calculateGrossCents(draft.netAmountCents, vatRate)
   const lines = buildLines(effectiveDraft, debit, credit, taxAmountCents, grossAmountCents)
+
+  // Dieselbe Zeilenprüfung wie bei mehrzeiligen Sätzen: Konten, Seiten, Saldo.
+  const lineCheck = validateBookingLines(lines, accounts)
+  if (!lineCheck.ok) {
+    return {
+      ok: false,
+      issues: lineCheck.issues.map((issue) => ({
+        field: issue.field === 'balance' ? 'balance' : 'general',
+        message: issue.message,
+      })),
+    }
+  }
 
   const totalDebit = addCents(...lines.map((line) => line.debitCents))
   const totalCredit = addCents(...lines.map((line) => line.creditCents))

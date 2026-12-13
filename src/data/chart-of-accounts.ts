@@ -1,10 +1,21 @@
 import type { Account } from '../types/accounting'
 
 /**
- * Schulkontenrahmen Industrie aus KontenplanFibu.pdf (Jan. 12).
+ * Schulkontenrahmen Industrie aus KontenplanFibu-2.pdf (Jan. 12), 198 Konten.
  * Klasse 9 (Kosten- und Leistungsrechnung) enthält keine Kontonummern.
  * 300 steht im Plan je nach Rechtsform als Eigenkapital, Kapital A oder Gezeichnetes Kapital.
  * Vorsteuer 260 und Umsatzsteuer 480 gelten für 7 % und 19 %. 0 % bucht keine Steuerzeile.
+ *
+ * Abgleich mit docs/fibu-quellen/fachliche-referenz.md (Phase 1, keine Umschreibung):
+ * - Nummern und Bezeichnungen entsprechen dem gedruckten Plan; Abkürzungen sind ausgeschrieben.
+ * - Die Vorlesung bucht vierstellig (260→2600). Das ist dieselbe Zeile, keine neue Nummer.
+ *   Die Abbildung auf vier Stellen erfolgt erst mit den Kurs-Schlüsseln, nicht hier.
+ * - Nicht anlegen: 2008, 5012, 6021, 6032, 6034. Der Plan druckt diese Zeilen nicht.
+ * - Unklare Buchungspraxis, Konten bleiben: 367/368 vs. Muster 6952 an 2410 / 6953 an 2400;
+ *   698 vs. Prozessrückstellung 677 an 39; 089/654 GWG ohne Satz; 361 ohne Buchung;
+ *   21/521 vs. vertauschte Teil-3-Lösung; 650 vs. Heizöl-Lösung 6500; 62/63 vs. Löhne auf 6300.
+ * - 6961 heißt im Plan „Erlöse … bei Buchverlust“ und steht unter Klasse 6; Typ bleibt aufwand wie der Plan.
+ * Siehe docs/fibu-quellen/kontenplan-abgleich-phase1.md.
  */
 export const chartOfAccounts: Account[] = [
   { number: '00', name: 'Ausstehende Einlagen', type: 'aktiv', group: 'Anlagevermögen' },
