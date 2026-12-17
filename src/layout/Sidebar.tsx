@@ -23,10 +23,10 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Hauptnavigation">
         <div className="sidebar-brand">
           <div className="brand-mark" aria-hidden>
-            <span className="brand-mark-glyph">N</span>
+            <span className="brand-mark-glyph">F</span>
           </div>
           <div className="brand-text">
-            <span className="brand-name">Nordlicht</span>
+            <span className="brand-name">FiBuFlow</span>
             <span className="brand-tag">FiBu lernen</span>
           </div>
           <button

@@ -1,11 +1,12 @@
 # Hosting — Cloudflare Pages
 
-**Stand:** 2026-12-13  
-**Scope:** Vite SPA on Cloudflare Pages project `nordlicht-preview`. Production uses **nordlicht-handels** only. Preview and local default stay **demo** (no Supabase).
+**Stand:** 2026-12-17  
+**Product:** FiBuFlow (user-facing brand).  
+**Scope:** Vite SPA on Cloudflare Pages project `nordlicht-preview`. Production uses **nordlicht-handels** only. Preview and local default stay **demo** (no Supabase). Custom domain handoff: `docs/fibuflow-domain.md`.
 
 The retired Supabase project `nordlicht-security-review` (ref `tbxdoapspjhabcsxgllx`) must not be used. Do not point Preview, Production, local online mode, or any script at it. Miguel deletes that project himself later; agents must not pause, restore, or delete it.
 
-TrueFuel (`ipblsxncnwyizdxudtrc`) is never a Nordlicht target.
+TrueFuel (`ipblsxncnwyizdxudtrc`) is never a FiBuFlow / handels target.
 
 ---
 
@@ -14,9 +15,9 @@ TrueFuel (`ipblsxncnwyizdxudtrc`) is never a Nordlicht target.
 | Surface | URL | Backend |
 |---------|-----|---------|
 | Production | https://nordlicht-preview.pages.dev | `nordlicht-handels` (`kicwytgtrdadrhhlfrnn`) URL + **anon** baked at build |
+| Custom domain (planned) | https://fibuflow.cloud | same Production build / handels Auth redirects — see `docs/fibuflow-domain.md` |
 | Preview alias | https://preview.nordlicht-preview.pages.dev | **Demo** — no `VITE_SUPABASE_*`. Must not connect to handels or the retired review project |
 | Local `npm run dev` | http://localhost:5173 | Missing Vite env → localStorage demo |
-| Domain | `*.pages.dev` only | no custom DNS |
 
 Vite inlines `VITE_*` at **build** time. Changing Pages env vars does nothing until the matching environment is rebuilt.
 
@@ -88,8 +89,8 @@ Do not change Production dashboard env while doing the Preview cleanup.
 
 ### Supabase
 
-1. Treat `nordlicht-handels` (`kicwytgtrdadrhhlfrnn`, org `iwolvmzjskpgzuiddewn`) as the only Nordlicht project.
-2. Auth Site URL / Redirect URLs for handels stay on the Production host `https://nordlicht-preview.pages.dev`. Do **not** add the Preview alias to handels Auth redirects; Preview is demo and must not talk to handels.
+1. Treat `nordlicht-handels` (`kicwytgtrdadrhhlfrnn`, org `iwolvmzjskpgzuiddewn`) as the only FiBuFlow backend project (DB/project ids stay `nordlicht-*`).
+2. Auth Site URL / Redirect URLs for handels: keep `https://nordlicht-preview.pages.dev`, and add `https://fibuflow.cloud` (and www if used) when the custom domain goes live — see `docs/fibuflow-domain.md`. Do **not** add the Preview alias to handels Auth redirects; Preview is demo and must not talk to handels.
 3. Do not configure, migrate, pause, restore, or deploy anything on the retired review project.
 4. When ready, Miguel deletes the retired review project himself in the Supabase dashboard.
 

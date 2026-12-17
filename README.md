@@ -1,7 +1,7 @@
-# Übungsunternehmen — Nordlicht Handels GmbH
+# FiBuFlow — FiBu lernen
 
-Professionelle Webanwendung für ein virtuelles Übungsunternehmen (kaufmännische Ausbildung).  
-Aktueller Stand: Frontend-Grundgerüst mit Dashboard (Demo-Daten) und navigierbaren Platzhalter-Bereichen.
+Professionelle Webanwendung für Finanzbuchhaltung im Übungsunternehmen **Nordlicht Handels GmbH** (kaufmännische Ausbildung).  
+Aktueller Stand: Frontend mit Dashboard, Lernmodus, Üben und navigierbaren Bereichen.
 
 ## Stack
 
@@ -17,7 +17,7 @@ npm install
 npm run dev
 ```
 
-Ohne `VITE_SUPABASE_*` startet die App im **lokalen Demo-Modus** (localStorage). Optionaler Online-Modus nur gegen `nordlicht-handels`: `.env.example` → URL + anon. Preview auf Cloudflare Pages bleibt Demo und darf weder handels noch ein anderes Backend erreichen. Details: `docs/supabase-integration-progress.md`, Hosting: `docs/supabase-hosting-cloudflare-pages.md`.
+Ohne `VITE_SUPABASE_*` startet die App im **lokalen Demo-Modus** (localStorage). Optionaler Online-Modus nur gegen `nordlicht-handels`: `.env.example` → URL + anon. Preview auf Cloudflare Pages bleibt Demo und darf weder handels noch ein anderes Backend erreichen. Details: `docs/supabase-integration-progress.md`, Hosting: `docs/supabase-hosting-cloudflare-pages.md`. Custom domain: `docs/fibuflow-domain.md`.
 
 Produktion / Cloudflare Pages–tauglicher Build:
 
@@ -78,8 +78,11 @@ Alle Demo-Daten sind in der UI klar gekennzeichnet. Es gibt keine echte Buchhalt
 
 ## Hinweise
 
+- Produktname: **FiBuFlow**; Übungsunternehmen bleibt Nordlicht Handels GmbH
+- Backend-Projekt bleibt `nordlicht-handels` (kein Rename der Supabase-IDs)
 - Lokal ohne Backend lauffähig (fehlende Vite-Env → localStorage-Demo)
 - Cloudflare Pages Preview: Demo-Build, kein Supabase
 - Cloudflare Pages Production: `VITE_SUPABASE_URL` + anon nur für `nordlicht-handels`
 - Keine Secrets / `service_role` im Repo
 - Hosting-Details: `docs/supabase-hosting-cloudflare-pages.md`
+- Domain-Handoff (`fibuflow.cloud`): `docs/fibuflow-domain.md`
