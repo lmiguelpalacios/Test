@@ -49,7 +49,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return (
       <div className="auth-gate">
         <div className="auth-card">
-          <h1>Nordlicht Handels</h1>
+          <p className="home-kicker">Nordlicht · FiBu lernen</p>
+          <h1>Anmelden</h1>
           <p className="auth-lead">
             Online-Modus ist aktiv — Backend ist{' '}
             <strong>nordlicht-handels</strong>. Kein stiller Hybrid mit localStorage.

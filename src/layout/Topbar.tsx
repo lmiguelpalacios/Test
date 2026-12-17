@@ -1,5 +1,6 @@
-import { Bell, Menu, Search } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, Menu, Settings, LogOut } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useOrg } from '../auth/OrgContext'
 import { ModeBadge } from '../components/ModeBadge'
@@ -12,14 +13,20 @@ interface TopbarProps {
 
 export function Topbar({ onMenuClick }: TopbarProps) {
   const location = useLocation()
-  const { user, mode } = useAuth()
+  const { user, mode, signOut } = useAuth()
   const { activeMembership } = useOrg()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+
   const current =
     navItems.find((item) =>
       item.path === '/'
         ? location.pathname === '/'
         : location.pathname.startsWith(item.path),
-    ) ?? navItems[0]
+    ) ??
+    (location.pathname.startsWith('/einstellungen')
+      ? { label: 'Einstellungen' }
+      : navItems[0])
 
   const displayName = user?.email?.split('@')[0] ?? 'Lernende/r'
   const roleLabel =
@@ -29,6 +36,28 @@ export function Topbar({ onMenuClick }: TopbarProps) {
         ? `${activeMembership.role} · Online`
         : 'Online'
   const avatarLabel = (displayName.slice(0, 2) || 'NL').toUpperCase()
+
+  useEffect(() => {
+    setMenuOpen(false)
+  }, [location.pathname])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointer = (event: MouseEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [menuOpen])
 
   return (
     <header className="topbar">
@@ -49,32 +78,50 @@ export function Topbar({ onMenuClick }: TopbarProps) {
 
       <div className="topbar-right">
         <ModeBadge compact />
-        <label className="search-field">
-          <Search size={16} aria-hidden />
-          <input
-            type="search"
-            placeholder="Suchen (Platzhalter)"
-            disabled
-            aria-label="Suche — Platzhalter"
-          />
-        </label>
-        <button
-          type="button"
-          className="icon-button"
-          disabled
-          title="Benachrichtigungen — Platzhalter"
-          aria-label="Benachrichtigungen — Platzhalter"
-        >
-          <Bell size={18} />
-        </button>
-        <div className="user-chip" title={user?.email ?? 'Lokaler Demo-Zugang'}>
-          <span className="user-avatar" aria-hidden>
-            {avatarLabel}
-          </span>
-          <span className="user-meta">
-            <span className="user-name">{displayName}</span>
-            <span className="user-role">{roleLabel}</span>
-          </span>
+        <div className="user-menu" ref={menuRef}>
+          <button
+            type="button"
+            className="user-chip user-chip-button"
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <span className="user-avatar" aria-hidden>
+              {avatarLabel}
+            </span>
+            <span className="user-meta">
+              <span className="user-name">{displayName}</span>
+              <span className="user-role">{roleLabel}</span>
+            </span>
+            <ChevronDown size={14} aria-hidden className="user-chevron" />
+          </button>
+          {menuOpen ? (
+            <div className="user-dropdown" role="menu">
+              <Link
+                to="/einstellungen"
+                className="user-dropdown-item"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+              >
+                <Settings size={16} aria-hidden />
+                Einstellungen
+              </Link>
+              {mode === 'supabase' && user ? (
+                <button
+                  type="button"
+                  className="user-dropdown-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    void signOut()
+                  }}
+                >
+                  <LogOut size={16} aria-hidden />
+                  Abmelden
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </div>
     </header>

@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { Building2, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { ModeBadge } from '../components/ModeBadge'
 import { companyInfo } from '../data/demo-data'
 import { useAccounting } from '../accounting/AccountingContext'
@@ -23,11 +23,11 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Hauptnavigation">
         <div className="sidebar-brand">
           <div className="brand-mark" aria-hidden>
-            <Building2 size={20} />
+            <span className="brand-mark-glyph">N</span>
           </div>
           <div className="brand-text">
-            <span className="brand-name">{companyInfo.name}</span>
-            <span className="brand-tag">Übungsunternehmen</span>
+            <span className="brand-name">Nordlicht</span>
+            <span className="brand-tag">FiBu lernen</span>
           </div>
           <button
             type="button"
@@ -63,8 +63,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           <ModeBadge />
           <p className="sidebar-footnote">
             {isLocalDemoMode
-              ? 'Journal im Browser (localStorage) · ohne Backend'
-              : `Online-Org-Daten (${dataMode}) · kein stiller Hybrid`}
+              ? `${companyInfo.name} · Demo im Browser`
+              : `Online (${dataMode}) · ${companyInfo.name}`}
           </p>
         </div>
       </aside>

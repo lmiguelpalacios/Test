@@ -1,11 +1,17 @@
 export type NavItemId =
   | 'dashboard'
+  | 'lernen'
+  | 'ueben'
+  | 'konten'
+  | 'journal'
+  | 'fortschritt'
+  | 'einstellungen'
+  /** Legacy ERP — nicht mehr in der Hauptnavigation. */
   | 'buchhaltung'
   | 'verkauf'
   | 'einkauf'
   | 'berichte'
   | 'lernmodus'
-  | 'einstellungen'
 
 export interface CompanyInfo {
   name: string

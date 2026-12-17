@@ -8,6 +8,7 @@ export function AppLayout() {
 
   return (
     <div className="app-shell">
+      <div className="app-atmosphere" aria-hidden />
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="app-main">
         <Topbar onMenuClick={() => setSidebarOpen(true)} />

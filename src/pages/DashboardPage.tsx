@@ -1,115 +1,295 @@
 import { Link } from 'react-router-dom'
 import { useMemo } from 'react'
-import { ActivityList } from '../components/ActivityList'
-import { DemoBanner } from '../components/DemoBanner'
-import { KpiCard } from '../components/KpiCard'
-import { PageHeader } from '../components/PageHeader'
-import { RevenueChart } from '../components/RevenueChart'
-import { useAccounting } from '../accounting/AccountingContext'
 import {
-  buildJournalKpis,
-  getAccountBalances,
-  journalEntriesToActivities,
-} from '../accounting/deriveFromJournal'
-import { formatCents } from '../accounting/money'
-import { companyInfo, monthlySeries } from '../data/demo-data'
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  CircleDashed,
+  PencilLine,
+} from 'lucide-react'
+import { DemoBanner } from '../components/DemoBanner'
+import { useAccounting } from '../accounting/AccountingContext'
+import { companyInfo } from '../data/demo-data'
+import { visibleLearningTasks } from '../data/learning-tasks'
+import {
+  buildCurriculum,
+  lastTouchedUnit,
+  nextRecommendedUnit,
+  statusLabel,
+} from '../learning/curriculum'
+import { useAuth } from '../auth/AuthContext'
+
+function greetingForHour(hour: number): string {
+  if (hour < 11) return 'Guten Morgen'
+  if (hour < 18) return 'Guten Tag'
+  return 'Guten Abend'
+}
 
 export function DashboardPage() {
-  const { entries, totals, periodLabel, persistWarning } = useAccounting()
+  const { learning, persistWarning, vatEnabled, entries, totals } = useAccounting()
+  const { user } = useAuth()
+  const displayName = user?.email?.split('@')[0] ?? 'du'
 
-  const journalKpis = useMemo(() => buildJournalKpis(entries).slice(0, 4), [entries])
-  const activities = useMemo(() => journalEntriesToActivities(entries, 6), [entries])
-  const balances = useMemo(
-    () => getAccountBalances(entries, ['280', '240', '44']),
-    [entries],
+  const catalog = useMemo(() => visibleLearningTasks(vatEnabled), [vatEnabled])
+  const curriculum = useMemo(
+    () => buildCurriculum(vatEnabled, learning),
+    [vatEnabled, learning],
   )
+  const completedCount = learning.progress.filter((item) => item.completed).length
+  const startedCount = learning.progress.filter(
+    (item) => !item.completed && item.attempts > 0,
+  ).length
+  const continueUnit = useMemo(
+    () => lastTouchedUnit(vatEnabled, learning) ?? nextRecommendedUnit(vatEnabled, learning),
+    [vatEnabled, learning],
+  )
+  const recommended = useMemo(
+    () => nextRecommendedUnit(vatEnabled, learning),
+    [vatEnabled, learning],
+  )
+  const recentProgress = useMemo(() => {
+    return [...learning.progress]
+      .filter((item) => item.lastAttemptAt || item.completed)
+      .sort((a, b) => (b.lastAttemptAt ?? '').localeCompare(a.lastAttemptAt ?? ''))
+      .slice(0, 5)
+  }, [learning.progress])
+
+  const hour = new Date().getHours()
+  const greeting = greetingForHour(hour)
+
+  const nextSteps = [
+    continueUnit
+      ? {
+          id: 'continue',
+          title: continueUnit.title,
+          detail: 'Einheit fortsetzen',
+          to: continueUnit.practicePath ?? `/lernen/${continueUnit.topic}`,
+        }
+      : null,
+    recommended && recommended.id !== continueUnit?.id
+      ? {
+          id: 'next',
+          title: recommended.title,
+          detail: 'Nächste schlüsselreife Aufgabe',
+          to: recommended.practicePath ?? `/lernen/${recommended.topic}`,
+        }
+      : null,
+    {
+      id: 'lernen',
+      title: 'Themenbereiche öffnen',
+      detail: `${curriculum.length} Bereiche im Kurskatalog`,
+      to: '/lernen',
+    },
+    {
+      id: 'ueben',
+      title: 'Üben starten',
+      detail: `${catalog.length} bewertbare Demo-Aufgaben`,
+      to: '/ueben',
+    },
+  ].filter(Boolean) as { id: string; title: string; detail: string; to: string }[]
 
   return (
-    <div className="page-stack">
+    <div className="page-stack learn-home">
       <DemoBanner
         detail={
           persistWarning ??
-          'Kennzahlen mit „Journal“ stammen aus denselben gespeicherten Buchungen wie die Buchhaltung.'
-        }
-      />
-      <PageHeader
-        title="Dashboard"
-        subtitle={`${companyInfo.name} · ${companyInfo.businessPeriod}`}
-        actions={
-          <Link to="/buchhaltung" className="btn btn-secondary">
-            Zur Buchhaltung
-          </Link>
+          'Fortschritt und Journal bleiben lokal im Demo-Modus bzw. in der Organisation online.'
         }
       />
 
-      <section className="kpi-grid" aria-label="Kennzahlen aus dem Journal">
-        {journalKpis.map((metric) => (
-          <KpiCard key={metric.id} metric={metric} />
-        ))}
-      </section>
-
-      <section className="panel">
-        <div className="panel-header">
-          <h2 className="panel-title">Journalstatus</h2>
-          <span className="panel-badge">gemeinsame Datenquelle</span>
-        </div>
-        <p className="panel-note">
-          {periodLabel} · {totals.entryCount} Buchungen · Soll{' '}
-          {formatCents(totals.totalDebitCents)} · Haben{' '}
-          {formatCents(totals.totalCreditCents)}
-        </p>
-        <div className="table-scroll">
-          <table className="data-table compact">
-            <thead>
-              <tr>
-                <th>Konto</th>
-                <th>Name</th>
-                <th className="num">Saldo (Journal)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {balances.map((row) => (
-                <tr key={row.accountNumber}>
-                  <td>
-                    <code>{row.accountNumber}</code>
-                  </td>
-                  <td>{row.name}</td>
-                  <td className="num">{formatCents(row.balanceCents)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="panel-footnote">
-          Salden nur aus Journalbewegungen — ohne Anfangsbestände. Keine Aussage über den
-          vollständigen YTD-Kontostand.
-        </p>
-      </section>
-
-      <section className="dashboard-grid">
-        <article className="panel chart-panel">
-          <div className="panel-header">
-            <h2 className="panel-title">Umsatz und Ausgaben (YTD)</h2>
-            <span className="panel-badge">Demo-Grafik — nicht aus Journal</span>
-          </div>
-          <p className="panel-note">
-            Die Monatsreihe ist eine separate YTD-Demoansicht und wird nicht aus dem
-            aktuellen Lernjournal berechnet.
+      <section className="home-hero" aria-labelledby="home-greeting">
+        <div className="home-hero-copy">
+          <p className="home-kicker">Nordlicht · Finanzbuchhaltung</p>
+          <h1 id="home-greeting" className="home-title">
+            {greeting}, {displayName}
+          </h1>
+          <p className="home-lead">
+            {companyInfo.name} — lerne Buchungssätze am Schulkontenrahmen, übe nur mit
+            schlüsselreifen Aufgaben und behalte deinen Stand im Blick.
           </p>
-          <RevenueChart data={monthlySeries} />
-        </article>
-
-        <article className="panel">
-          <div className="panel-header">
-            <h2 className="panel-title">Letzte Buchungssätze</h2>
-            <span className="panel-badge">aus Journal</span>
+          <div className="home-cta-row">
+            {continueUnit ? (
+              <Link
+                to={continueUnit.practicePath ?? `/lernen/${continueUnit.topic}`}
+                className="btn btn-primary"
+              >
+                Weiterlernen
+                <ArrowRight size={16} aria-hidden />
+              </Link>
+            ) : (
+              <Link to="/lernen" className="btn btn-primary">
+                Mit Lernen starten
+                <ArrowRight size={16} aria-hidden />
+              </Link>
+            )}
+            <Link to="/ueben" className="btn btn-secondary">
+              <PencilLine size={16} aria-hidden />
+              Üben
+            </Link>
           </div>
-          {activities.length === 0 ? (
-            <p className="empty-state">Noch keine Buchungen im Journal.</p>
+        </div>
+
+        <div className="home-standing" aria-label="Aktueller Stand">
+          <p className="home-standing-label">Dein Stand</p>
+          <p className="home-standing-value">
+            {completedCount}
+            <span className="home-standing-of">/{catalog.length}</span>
+          </p>
+          <p className="home-standing-meta">
+            Aufgaben abgeschlossen · {learning.totalPoints} Punkte
+          </p>
+          <div
+            className="progress-track"
+            role="progressbar"
+            aria-valuenow={completedCount}
+            aria-valuemin={0}
+            aria-valuemax={catalog.length || 1}
+            aria-label="Abgeschlossene Demo-Aufgaben"
+          >
+            <span
+              className="progress-fill"
+              style={{
+                width: `${catalog.length ? (completedCount / catalog.length) * 100 : 0}%`,
+              }}
+            />
+          </div>
+          <ul className="home-standing-stats">
+            <li>
+              <CircleDashed size={14} aria-hidden />
+              {startedCount} begonnen
+            </li>
+            <li>
+              <CheckCircle2 size={14} aria-hidden />
+              {completedCount} fertig
+            </li>
+            <li>
+              <BookOpen size={14} aria-hidden />
+              {entries.length} Journalbuchungen
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section className="home-split" aria-label="Weiter und Empfehlungen">
+        <div className="surface-block">
+          <header className="surface-header">
+            <h2 className="surface-title">Weiterlernen</h2>
+            <p className="surface-note">
+              {continueUnit
+                ? 'Zuletzt berührt oder nächste offene Einheit'
+                : 'Noch keine Einheit begonnen'}
+            </p>
+          </header>
+          {continueUnit ? (
+            <Link
+              to={continueUnit.practicePath ?? `/lernen/${continueUnit.topic}`}
+              className="continue-row"
+            >
+              <div>
+                <p className="continue-title">{continueUnit.title}</p>
+                <p className="continue-meta">
+                  {statusLabel(continueUnit.validationStatus)}
+                  {continueUnit.practicePath ? ' · Übung verfügbar' : ' · nur Theoriehinweis'}
+                </p>
+              </div>
+              <ArrowRight size={18} aria-hidden />
+            </Link>
           ) : (
-            <ActivityList items={activities} />
+            <p className="empty-state">Öffne Lernen und wähle einen Themenbereich.</p>
           )}
-        </article>
+        </div>
+
+        <div className="surface-block">
+          <header className="surface-header">
+            <h2 className="surface-title">Nächste Schritte</h2>
+            <p className="surface-note">Aus dem vorhandenen Kurskatalog</p>
+          </header>
+          <ul className="step-list">
+            {nextSteps.map((step) => (
+              <li key={step.id}>
+                <Link to={step.to} className="step-link">
+                  <span>
+                    <span className="step-title">{step.title}</span>
+                    <span className="step-detail">{step.detail}</span>
+                  </span>
+                  <ArrowRight size={16} aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="home-split home-split-wide" aria-label="Aktivität und Themen">
+        <div className="surface-block">
+          <header className="surface-header">
+            <h2 className="surface-title">Aktivität</h2>
+            <p className="surface-note">
+              Lernversuche und Journal · {totals.entryCount} Buchungen
+            </p>
+          </header>
+          {recentProgress.length === 0 ? (
+            <p className="empty-state">Noch keine bewerteten Versuche.</p>
+          ) : (
+            <ul className="activity-plain">
+              {recentProgress.map((item) => {
+                const task = catalog.find((entry) => entry.id === item.taskId)
+                return (
+                  <li key={item.taskId}>
+                    <Link to={`/ueben/aufgaben/${item.taskId}`} className="activity-plain-link">
+                      <span>
+                        <span className="activity-plain-title">
+                          {task?.title ?? item.taskId}
+                        </span>
+                        <span className="activity-plain-meta">
+                          {item.completed ? 'Abgeschlossen' : `${item.attempts}× versucht`}
+                          {item.lastAttemptAt
+                            ? ` · ${new Date(item.lastAttemptAt).toLocaleDateString('de-DE')}`
+                            : ''}
+                        </span>
+                      </span>
+                      <span className="activity-plain-score">
+                        {item.bestScore}
+                        {task ? `/${task.maxPoints}` : ''}
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className="surface-block">
+          <header className="surface-header">
+            <h2 className="surface-title">Themenfortschritt</h2>
+            <Link to="/lernen" className="text-link">
+              Alle Bereiche
+            </Link>
+          </header>
+          <ul className="topic-progress-list">
+            {curriculum.slice(0, 6).map((area) => {
+              const total = area.units.length
+              const done = area.completedCount
+              return (
+                <li key={area.id}>
+                  <Link to={`/lernen/${area.id}`} className="topic-progress-link">
+                    <span className="topic-progress-label">{area.title}</span>
+                    <span className="topic-progress-count">
+                      {done}/{total}
+                    </span>
+                    <span className="progress-track topic-track" aria-hidden>
+                      <span
+                        className="progress-fill"
+                        style={{ width: `${total ? (done / total) * 100 : 0}%` }}
+                      />
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       </section>
     </div>
   )
