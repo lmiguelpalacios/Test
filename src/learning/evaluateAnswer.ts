@@ -7,7 +7,12 @@ import type {
 import { evaluateBalanceSheet } from '../abschluss/evaluateBalanceSheet'
 import { evaluateIncomeStatement } from '../abschluss/evaluateIncomeStatement'
 import { evaluateTAccounts } from '../abschluss/evaluateTAccounts'
-import { getAccountMap } from '../data/chart-of-accounts'
+import {
+  sameBookingLineSet,
+  validateBookingLines,
+  type BookingLineInput,
+} from '../accounting/booking'
+import { chartOfAccounts, getAccountMap } from '../data/chart-of-accounts'
 import type {
   BookingLearningTask,
   EvaluationResult,
@@ -15,6 +20,8 @@ import type {
   LearningSubmission,
   LearningTask,
 } from '../types/learning'
+import { expectedLinesFromBooking } from './toUnified'
+import { learningTaskMaxPoints } from '../data/learning-tasks'
 
 export interface EvaluateLearningOptions {
   /** When false, the USt criterion is omitted and solutions are compared at 0 %. */
@@ -32,6 +39,9 @@ export function evaluateLearningAnswer(
 ): EvaluationResult {
   const vatEnabled = options?.vatEnabled !== false
   if (task.kind === 'booking') {
+    if (submission.kind === 'booking_lines') {
+      return evaluateBookingLinesAnswer(task, submission.lines, vatEnabled)
+    }
     if (submission.kind !== 'booking') {
       return mismatchResult(task.maxPoints, 'Buchungsantwort erwartet.')
     }
@@ -102,6 +112,63 @@ function evaluateFallAnswer(
     summary: fullyCorrect
       ? 'Der Nordlicht-Fall ist vollständig richtig.'
       : 'Der Fall ist noch nicht in allen Teilen richtig.',
+  }
+}
+
+/**
+ * Phase-1 Mehrzeiler: Soll/Haben-Zeilenmenge gegen den Schlüssel.
+ * Bei ausgeschalteter USt ohne Steuerkonten 260/480.
+ */
+export function evaluateBookingLinesAnswer(
+  task: BookingLearningTask,
+  lines: readonly BookingLineInput[],
+  vatEnabled: boolean,
+): EvaluationResult {
+  const maxPoints = learningTaskMaxPoints(task, vatEnabled)
+  const expected = expectedLinesFromBooking(task, vatEnabled)
+  if (expected.length === 0) {
+    return mismatchResult(maxPoints, 'Kein Zeilenschlüssel für diese Aufgabe.')
+  }
+
+  const booking = validateBookingLines(lines, chartOfAccounts)
+  const bookingOk = booking.ok
+  const linesMatch =
+    bookingOk && sameBookingLineSet(booking.bookingLines, expected)
+
+  const criteria = [
+    {
+      id: 'booking',
+      label: 'Ausgleichende Zeilen',
+      ok: bookingOk,
+      points: bookingOk ? 1 : 0,
+      maxPoints: 1,
+      feedback: bookingOk
+        ? 'Die Zeilen sind gültig und ausgeglichen.'
+        : (booking.ok ? '' : booking.issues.map((issue) => issue.message).join(' ')) ||
+          'Ungültige Buchungszeilen.',
+    },
+    {
+      id: 'lines',
+      label: 'Konten und Beträge',
+      ok: Boolean(linesMatch),
+      points: linesMatch ? Math.max(0, maxPoints - 1) : 0,
+      maxPoints: Math.max(0, maxPoints - 1),
+      feedback: linesMatch
+        ? 'Die Zeilen entsprechen dem Schlüssel (Konto, Betrag, Soll/Haben).'
+        : 'Die Zeilen weichen vom Schlüssel ab — inkl. Steuerzeilen bei USt, Skonto oder Preisnachlass.',
+    },
+  ]
+
+  const score = criteria.reduce((sum, item) => sum + item.points, 0)
+  const fullyCorrect = Boolean(linesMatch) && bookingOk
+  return {
+    score: fullyCorrect ? maxPoints : score,
+    maxPoints,
+    fullyCorrect,
+    criteria,
+    summary: fullyCorrect
+      ? 'Vollständig richtig. Die Mehrzeilenbuchung entspricht dem Schlüssel.'
+      : `Teilweise oder falsch (${fullyCorrect ? maxPoints : score}/${maxPoints}). Bei USt, Skonto und Preisnachlässen gehören alle Zeilen in dieselbe Buchung.`,
   }
 }
 

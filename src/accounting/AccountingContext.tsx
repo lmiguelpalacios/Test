@@ -157,6 +157,18 @@ interface AccountingContextValue {
   /** Markiert Aufgabe abgeschlossen (nach Bewertung). */
   completeLearningTask: (taskId: string) => Promise<ActionResult>
   /**
+   * Fortschritt für Katalogaufgaben (ex-* / Zeilenprüfung), ohne Journalbuchung.
+   */
+  recordCatalogAttempt: (
+    taskId: string,
+    result: {
+      score: number
+      maxPoints: number
+      fullyCorrect: boolean
+      markAttemptOnly?: boolean
+    },
+  ) => Promise<ActionResult>
+  /**
    * Übernimmt Musterlösung ins echte Journal — nur nach Nutzerbestätigung in der UI
    * und nur wenn die Aufgabe abgeschlossen ist.
    */
@@ -466,6 +478,51 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         return nextState
       })
       if (!nextState) return { ok: false, message: 'Aufgabe nicht gefunden.' }
+      return persistLearningState(nextState)
+    },
+    [persistLearningState],
+  )
+
+  const recordCatalogAttempt = useCallback(
+    async (
+      taskId: string,
+      result: {
+        score: number
+        maxPoints: number
+        fullyCorrect: boolean
+        markAttemptOnly?: boolean
+      },
+    ): Promise<ActionResult> => {
+      const now = new Date().toISOString()
+      let nextState: LearningState | undefined
+      setLearning((prev) => {
+        const existing = prev.progress.find((item) => item.taskId === taskId)
+        const nextItem: TaskProgress = {
+          taskId,
+          attempts: (existing?.attempts ?? 0) + 1,
+          bestScore: Math.max(existing?.bestScore ?? 0, result.score),
+          completed: existing?.completed ?? false,
+          lastAttemptAt: now,
+          practicePostedAt: existing?.practicePostedAt,
+        }
+        if (result.fullyCorrect && !result.markAttemptOnly) {
+          nextItem.completed = true
+        }
+        if (result.markAttemptOnly && result.maxPoints === 0) {
+          // Lesemarkierung für Aufgaben ohne Schlüssel
+          nextItem.completed = existing?.completed ?? true
+        }
+        const progress = existing
+          ? prev.progress.map((item) => (item.taskId === taskId ? nextItem : item))
+          : [...prev.progress, nextItem]
+        nextState = {
+          progress,
+          lastTaskId: taskId,
+          totalPoints: computeLearningTotalPoints(progress),
+        }
+        return nextState
+      })
+      if (!nextState) return { ok: false, message: 'Lernfortschritt konnte nicht berechnet werden.' }
       return persistLearningState(nextState)
     },
     [persistLearningState],
@@ -1402,6 +1459,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       recordVendorPayment,
       submitLearningAnswer,
       completeLearningTask,
+      recordCatalogAttempt,
       postLearningPracticeEntry,
       vatEnabled,
       setVatEnabled,
@@ -1434,6 +1492,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       recordVendorPayment,
       submitLearningAnswer,
       completeLearningTask,
+      recordCatalogAttempt,
       postLearningPracticeEntry,
       vatEnabled,
       setVatEnabled,

@@ -1,3 +1,4 @@
+import type { BookingLineInput } from '../accounting/booking'
 import type { CaseProgress } from '../abschluss/training/types'
 import type {
   BalanceSheetDraft,
@@ -103,6 +104,8 @@ export interface LearningAnswer {
 /** Antwort-Payload für submitLearningAnswer (diskriminiert nach Task-Kind). */
 export type LearningSubmission =
   | { kind: 'booking'; answer: LearningAnswer }
+  /** Mehrzeilige Buchung (USt, Skonto, Preisnachlässe) — Phase-1 Zeilenprüfung. */
+  | { kind: 'booking_lines'; lines: BookingLineInput[] }
   | { kind: 't_accounts'; draft: TAccountDraft[] }
   | { kind: 'bilanz'; draft: BalanceSheetDraft }
   | { kind: 'guv'; draft: IncomeStatementDraft }
@@ -154,7 +157,7 @@ export const LEARNING_TOPIC_LABELS: Record<LearningTopic, string> = {
 }
 
 export const LEARNING_DIFFICULTY_LABELS: Record<LearningDifficulty, string> = {
-  leicht: 'Leicht',
+  leicht: 'Einfach',
   mittel: 'Mittel',
   schwer: 'Schwer',
 }

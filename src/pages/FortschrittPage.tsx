@@ -3,16 +3,15 @@ import { useMemo } from 'react'
 import { DemoBanner } from '../components/DemoBanner'
 import { PageHeader } from '../components/PageHeader'
 import { useAccounting } from '../accounting/AccountingContext'
-import { visibleLearningTasks, learningTaskMaxPoints } from '../data/learning-tasks'
+import { learningTaskMaxPoints, getLearningTaskById } from '../data/learning-tasks'
+import { buildPracticeCatalog } from '../learning/catalog'
 import { buildCurriculum, statusLabel } from '../learning/curriculum'
-import {
-  LEARNING_DIFFICULTY_LABELS,
-  LEARNING_TOPIC_LABELS,
-} from '../types/learning'
+import { EXERCISE_DIFFICULTY_LABELS } from '../learning/catalog'
+import { COURSE_TOPIC_LABELS } from '../learning/curriculum'
 
 export function FortschrittPage() {
   const { learning, persistWarning, vatEnabled } = useAccounting()
-  const catalog = useMemo(() => visibleLearningTasks(vatEnabled), [vatEnabled])
+  const catalog = useMemo(() => buildPracticeCatalog(vatEnabled), [vatEnabled])
   const curriculum = useMemo(
     () => buildCurriculum(vatEnabled, learning),
     [vatEnabled, learning],
@@ -34,7 +33,7 @@ export function FortschrittPage() {
       />
       <PageHeader
         title="Fortschritt"
-        subtitle="Übersicht über abgeschlossene und offene Demo-Aufgaben"
+        subtitle="Themenfortschritt und Aufgabenstand der Übungsbibliothek"
       />
 
       <section className="stat-row" aria-label="Kennzahlen">
@@ -112,15 +111,22 @@ export function FortschrittPage() {
             <tbody>
               {catalog.map((task) => {
                 const progress = progressById.get(task.id)
+                const demo = getLearningTaskById(task.id)
+                const maxPoints =
+                  task.maxPoints ??
+                  (demo ? learningTaskMaxPoints(demo, vatEnabled) : 4)
                 return (
                   <tr key={task.id}>
                     <td>
-                      <Link className="text-link" to={`/ueben/aufgaben/${task.id}`}>
+                      <Link
+                        className="text-link"
+                        to={`/ueben/themen/${task.themeId}/${task.id}`}
+                      >
                         {task.title}
                       </Link>
                     </td>
-                    <td>{LEARNING_TOPIC_LABELS[task.topic]}</td>
-                    <td>{LEARNING_DIFFICULTY_LABELS[task.difficulty]}</td>
+                    <td>{COURSE_TOPIC_LABELS[task.themeId] ?? task.themeId}</td>
+                    <td>{EXERCISE_DIFFICULTY_LABELS[task.difficulty]}</td>
                     <td>
                       {progress?.completed ? (
                         <span className="status-badge paid">abgeschlossen</span>
@@ -129,13 +135,17 @@ export function FortschrittPage() {
                           offen · {progress.attempts}×
                         </span>
                       ) : (
-                        <span className="muted">nicht begonnen</span>
+                        <span className="muted">
+                          {statusLabel(task.validationStatus)}
+                        </span>
                       )}
                     </td>
                     <td className="num">
-                      {progress
-                        ? `${progress.bestScore}/${learningTaskMaxPoints(task, vatEnabled)}`
-                        : `—/${learningTaskMaxPoints(task, vatEnabled)}`}
+                      {task.validationStatus === 'key-ready'
+                        ? progress
+                          ? `${progress.bestScore}/${maxPoints}`
+                          : `—/${maxPoints}`
+                        : '—'}
                     </td>
                   </tr>
                 )
@@ -144,9 +154,8 @@ export function FortschrittPage() {
           </table>
         </div>
         <p className="panel-footnote">
-          Kursnotizen mit Status „{statusLabel('contradictory')}“ oder „
-          {statusLabel('no-solution')}“ erscheinen unter Lernen, werden hier aber nicht
-          bewertet.
+          Nur schlüsselreife Aufgaben werden automatisch bewertet. Quellenkonflikte und
+          Aufgaben ohne Lösung bleiben sichtbar.
         </p>
       </section>
     </div>

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { learningTasks } from '../data/learning-tasks'
+import { journalLinesToBookingLines } from '../accounting/booking'
 import { isTaxLineAccount } from '../accounting/vat'
 import { validateJournalEntry } from '../accounting/validateEntry'
 import { chartOfAccounts } from '../data/chart-of-accounts'
 import { expectedTAccountsAsDraft } from '../abschluss/expectedBalances'
 import { balanceSheetSolutionDraft } from '../abschluss/evaluateBalanceSheet'
 import { evaluateLearningAnswer, solutionToPracticeDraft } from './evaluateAnswer'
+import { expectedLinesFromBooking } from './toUnified'
 
 describe('Lernmodus-Bewertung', () => {
   it('bewertet Musterlösungen aller Buchungsaufgaben als vollständig richtig', () => {
@@ -22,6 +24,49 @@ describe('Lernmodus-Bewertung', () => {
       const validated = validateJournalEntry(draft, chartOfAccounts)
       expect(validated.ok).toBe(true)
     }
+  })
+
+  it('bewertet USt- und Skonto-Aufgaben über Mehrzeilen (Phase-1)', () => {
+    const withVat = learningTasks.filter(
+      (task) => task.kind === 'booking' && task.solution.vatRate > 0,
+    )
+    expect(withVat.length).toBeGreaterThan(0)
+    for (const task of withVat) {
+      if (task.kind !== 'booking') continue
+      const expected = expectedLinesFromBooking(task, true)
+      expect(expected.length).toBeGreaterThanOrEqual(3)
+      const result = evaluateLearningAnswer(task, {
+        kind: 'booking_lines',
+        lines: expected,
+      })
+      expect(result.fullyCorrect).toBe(true)
+
+      const draft = solutionToPracticeDraft(task)
+      const validated = validateJournalEntry(draft, chartOfAccounts)
+      expect(validated.ok).toBe(true)
+      if (!validated.ok) continue
+      const converted = journalLinesToBookingLines(validated.entry.lines)
+      expect(converted.ok).toBe(true)
+      if (!converted.ok) continue
+      const fromDraft = evaluateLearningAnswer(task, {
+        kind: 'booking_lines',
+        lines: converted.bookingLines,
+      })
+      expect(fromDraft.fullyCorrect).toBe(true)
+    }
+  })
+
+  it('lehnt bei USt eine Antwort ohne Steuerzeile ab', () => {
+    const task = learningTasks.find((item) => item.id === 'lt-02')
+    if (!task || task.kind !== 'booking') throw new Error('expected booking lt-02')
+    const result = evaluateLearningAnswer(task, {
+      kind: 'booking_lines',
+      lines: [
+        { accountNumber: '670', amountCents: 120_000, side: 'soll' },
+        { accountNumber: '280', amountCents: 120_000, side: 'haben' },
+      ],
+    })
+    expect(result.fullyCorrect).toBe(false)
   })
 
   it('lässt das USt-Kriterium weg und akzeptiert die Nettobuchung einer 19-%-Aufgabe', () => {

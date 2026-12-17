@@ -22,9 +22,11 @@ export interface UnifiedLearningTask {
   /** Nur wenn die Quelle die Erklärung trägt (Code-Schlüssel oder Kurs-PDF). */
   explanation?: string
   validationStatus: TaskValidationStatus
-  /** Herkunft: bestehende lt-* bzw. Kurskatalog ohne Schlüssel. */
-  source: 'lt' | 'course-note'
+  /** Herkunft: bestehende lt-*, Kursnotiz oder PDF-Katalog. */
+  source: 'lt' | 'course-note' | 'course-pdf'
   kind?: LearningTaskKind
+  /** Themenbereich der Übungsbibliothek (11 Bereiche). */
+  themeId?: string
 }
 
 export interface UnifiedTaskCheckResult {

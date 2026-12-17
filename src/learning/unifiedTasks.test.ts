@@ -97,7 +97,8 @@ describe('Einheitliches Aufgabenmodell', () => {
     expect(result.fullyCorrect).toBe(false)
   })
 
-  it('hält den Katalog aus lt-* plus Kursnotizen', () => {
-    expect(unifiedLearningCatalog.length).toBe(learningTasks.length + COURSE_UNSOLVED_TASKS.length)
+  it('hält den Katalog aus lt-* plus Kursaufgaben', () => {
+    expect(unifiedLearningCatalog.length).toBeGreaterThan(learningTasks.length + COURSE_UNSOLVED_TASKS.length)
+    expect(unifiedLearningCatalog.some((task) => task.id.startsWith('ex-'))).toBe(true)
   })
 })
