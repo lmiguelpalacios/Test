@@ -1,24 +1,24 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAccounting } from '../../accounting/AccountingContext'
-import { formatCents, parseEuroInput } from '../../accounting/money'
-import { isVatRate } from '../../accounting/vat'
+import { bookingLineToJournalLine } from '../../accounting/booking'
+import { formatCents } from '../../accounting/money'
 import { expectedTAccountsAsDraft } from '../../abschluss/expectedBalances'
 import { balanceSheetSolutionDraft } from '../../abschluss/evaluateBalanceSheet'
 import { incomeStatementSolutionDraft } from '../../abschluss/evaluateIncomeStatement'
+import type { TrainingLine } from '../../abschluss/training/types'
 import type {
   BalanceSheetDraft,
   IncomeStatementDraft,
   TAccountDraft,
 } from '../../abschluss/types'
-import { chartOfAccounts } from '../../data/chart-of-accounts'
 import {
   getLearningTaskById,
   isVatSettingTask,
   learningTaskMaxPoints,
 } from '../../data/learning-tasks'
+import { expectedLinesFromBooking } from '../../learning/toUnified'
 import type { EvaluationResult } from '../../types/learning'
-import type { VatRate } from '../../types/accounting'
 import {
   LEARNING_DIFFICULTY_LABELS,
   LEARNING_KIND_LABELS,
@@ -37,6 +37,15 @@ import {
   IncomeStatementBuilder,
 } from '../abschluss/IncomeStatementBuilder'
 import { TAccountBoard } from '../abschluss/TAccountBoard'
+import { AccountList, JournalLines, LineEditor } from '../abschluss/training/editors'
+
+function emptyBookingLines(): TrainingLine[] {
+  return [
+    { accountNumber: '', debitCents: 0, creditCents: 0 },
+    { accountNumber: '', debitCents: 0, creditCents: 0 },
+    { accountNumber: '', debitCents: 0, creditCents: 0 },
+  ]
+}
 
 export function LearningTaskDetail() {
   const { taskId } = useParams()
@@ -51,10 +60,7 @@ export function LearningTaskDetail() {
   const task = taskId ? getLearningTaskById(taskId) : undefined
   const progress = learning.progress.find((item) => item.taskId === taskId)
 
-  const [debitAccount, setDebitAccount] = useState('608')
-  const [creditAccount, setCreditAccount] = useState('44')
-  const [netInput, setNetInput] = useState('')
-  const [vatRate, setVatRate] = useState<VatRate>(19)
+  const [bookingLines, setBookingLines] = useState<TrainingLine[]>(emptyBookingLines)
   const [tDraft, setTDraft] = useState<TAccountDraft[]>([])
   const [bilanzDraft, setBilanzDraft] = useState<BalanceSheetDraft>(
     createEmptyBalanceSheetDraft,
@@ -67,11 +73,10 @@ export function LearningTaskDetail() {
   const [message, setMessage] = useState<string | null>(null)
   const [showSolution, setShowSolution] = useState(false)
 
-  const preview = useMemo(() => {
-    const net = parseEuroInput(netInput)
-    if (net === null || net <= 0 || !isVatRate(vatRate)) return null
-    return net
-  }, [netInput, vatRate])
+  const expectedBookingLines = useMemo(() => {
+    if (!task || task.kind !== 'booking') return []
+    return expectedLinesFromBooking(task, vatEnabled)
+  }, [task, vatEnabled])
 
   if (!task) {
     return (
@@ -113,27 +118,12 @@ export function LearningTaskDetail() {
     )
   }
 
-  const handleCheckBooking = (event: FormEvent) => {
-    event.preventDefault()
+  const handleCheckBooking = () => {
     setError(null)
     setMessage(null)
-    const netAmountCents = parseEuroInput(netInput)
-    if (netAmountCents === null || netAmountCents <= 0) {
-      setError('Bitte einen gültigen Nettobetrag eingeben.')
-      return
-    }
-    if (!isVatRate(vatRate)) {
-      setError('USt-Satz ungültig.')
-      return
-    }
-    void submitLearningAnswer(task.id, {
-      kind: 'booking',
-      answer: {
-        debitAccount,
-        creditAccount,
-        netAmountCents,
-        vatRate: vatEnabled ? vatRate : 0,
-      },
+    void submitLearningAnswer(task!.id, {
+      kind: 'booking_lines',
+      lines: bookingLines,
     }).then((result) => {
       if (!result.ok || !result.evaluation) {
         setError(result.ok ? 'Bewertung fehlgeschlagen.' : result.message)
@@ -214,6 +204,7 @@ export function LearningTaskDetail() {
   return (
     <div className="page-stack">
       <DemoBanner detail="Prüfen speichert nur den Lernfortschritt — keine Journalbuchung ohne späteren Bestätigungsschritt." />
+      <AccountList />
       <PageHeader
         title={`Aufgabe ${task.number}: ${task.title}`}
         subtitle={`${LEARNING_TOPIC_LABELS[task.topic]} · ${LEARNING_DIFFICULTY_LABELS[task.difficulty]} · ${LEARNING_KIND_LABELS[task.kind]}`}
@@ -232,7 +223,15 @@ export function LearningTaskDetail() {
           <span className="panel-badge">Demo-Lernaufgabe</span>
         </div>
         <p>{task.scenario}</p>
-        {task.kind !== 'booking' ? (
+        {task.kind === 'booking' ? (
+          <p className="panel-note">
+            Mehrzeilige Buchung: bei USt, Skonto und Preisnachlässen gehören alle
+            Zeilen (inkl. 260/480) in dieselbe Antwort
+            {vatEnabled
+              ? '.'
+              : '. Umsatzsteuer ist aus — keine Vorsteuer-/USt-Zeilen.'}
+          </p>
+        ) : (
           <p className="panel-note">
             Bewertung gegen eingebettetes Mini-Journal (
             {task.fixtureEntries.length} Buchungen
@@ -241,7 +240,7 @@ export function LearningTaskDetail() {
               : ` · Stichtag ${task.asOf}`}
             ) — nicht gegen das Live-Org-Journal.
           </p>
-        ) : null}
+        )}
         {progress ? (
           <p className="panel-note">
             Versuche: {progress.attempts} · beste Punkte: {progress.bestScore}/
@@ -253,10 +252,10 @@ export function LearningTaskDetail() {
       </section>
 
       {task.kind === 'booking' ? (
-        <form className="panel booking-form" onSubmit={handleCheckBooking}>
+        <section className="panel booking-form">
           <div className="panel-header">
-            <h2 className="panel-title">Deine Buchung</h2>
-            <span className="panel-badge">ohne Journalwirkung beim Prüfen</span>
+            <h2 className="panel-title">Deine Buchungszeilen</h2>
+            <span className="panel-badge">Phase-1 Mehrzeiler · ohne Journalwirkung</span>
           </div>
           {error ? (
             <div className="form-alert error" role="alert">
@@ -269,71 +268,31 @@ export function LearningTaskDetail() {
             </div>
           ) : null}
 
-          <div className="form-grid">
-            <label className="form-field">
-              <span>Sollkonto</span>
-              <select
-                value={debitAccount}
-                onChange={(event) => setDebitAccount(event.target.value)}
-              >
-                {chartOfAccounts.map((account) => (
-                  <option key={account.number} value={account.number}>
-                    {account.number} — {account.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="form-field">
-              <span>Habenkonto</span>
-              <select
-                value={creditAccount}
-                onChange={(event) => setCreditAccount(event.target.value)}
-              >
-                {chartOfAccounts.map((account) => (
-                  <option key={account.number} value={account.number}>
-                    {account.number} — {account.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="form-field">
-              <span>Nettobetrag (€)</span>
-              <input
-                value={netInput}
-                onChange={(event) => setNetInput(event.target.value)}
-                inputMode="decimal"
-                placeholder="z. B. 1000,00"
-                required
-              />
-            </label>
-            {vatEnabled ? (
-              <label className="form-field">
-                <span>USt-Satz</span>
-                <select
-                  value={vatRate}
-                  onChange={(event) =>
-                    setVatRate(Number(event.target.value) as VatRate)
-                  }
-                >
-                  <option value={0}>0 %</option>
-                  <option value={7}>7 %</option>
-                  <option value={19}>19 %</option>
-                </select>
-              </label>
-            ) : (
-              <p className="panel-note">
-                Umsatzsteuer ist aus. Bewertet werden Soll, Haben und Netto — die
-                Musterlösung wird als Nettobuchung ohne Steuerzeilen verglichen.
-              </p>
-            )}
-          </div>
-          {preview !== null ? (
-            <p className="panel-note">Netto-Vorschau: {formatCents(preview)}</p>
-          ) : null}
+          <LineEditor lines={bookingLines} onChange={setBookingLines} />
 
           <div className="page-actions-row">
-            <button type="submit" className="btn btn-primary">
+            <button type="button" className="btn btn-primary" onClick={handleCheckBooking}>
               Antwort prüfen
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setBookingLines(emptyBookingLines())
+                setEvaluation(null)
+                setShowSolution(false)
+                setError(null)
+                setMessage(null)
+              }}
+            >
+              Zurücksetzen
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowSolution((value) => !value)}
+            >
+              {showSolution ? 'Lösung ausblenden' : 'Musterlösung'}
             </button>
             {evaluation &&
             !evaluation.fullyCorrect &&
@@ -348,7 +307,7 @@ export function LearningTaskDetail() {
               </button>
             ) : null}
           </div>
-        </form>
+        </section>
       ) : (
         <section className="panel">
           <div className="panel-header">
@@ -422,14 +381,19 @@ export function LearningTaskDetail() {
             <span className="panel-badge">Demo · Lerninhalt</span>
           </div>
           {task.kind === 'booking' ? (
-            <p className="panel-note">
-              Soll <code>{task.solution.debitAccount}</code> / Haben{' '}
-              <code>{task.solution.creditAccount}</code> · Netto{' '}
-              {formatCents(task.solution.netAmountCents)}
-              {vatEnabled
-                ? ` · USt ${task.solution.vatRate} %`
-                : ' · Nettobuchung ohne USt'}
-            </p>
+            <>
+              <p className="panel-note">
+                Kopf: Soll <code>{task.solution.debitAccount}</code> / Haben{' '}
+                <code>{task.solution.creditAccount}</code> · Netto{' '}
+                {formatCents(task.solution.netAmountCents)}
+                {vatEnabled
+                  ? ` · USt ${task.solution.vatRate} %`
+                  : ' · Nettobuchung ohne USt'}
+              </p>
+              <JournalLines
+                lines={expectedBookingLines.map(bookingLineToJournalLine)}
+              />
+            </>
           ) : null}
           {task.kind === 't_accounts' ? (
             <TAccountBoard

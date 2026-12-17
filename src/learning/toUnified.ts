@@ -11,7 +11,10 @@ function relevantAccountsFromBooking(task: BookingLearningTask, expected: Bookin
   return [...accounts]
 }
 
-export function expectedLinesFromBooking(task: BookingLearningTask): BookingLine[] {
+export function expectedLinesFromBooking(
+  task: BookingLearningTask,
+  vatEnabled = true,
+): BookingLine[] {
   const result = validateJournalEntry(
     {
       date: '2026-10-12',
@@ -20,18 +23,23 @@ export function expectedLinesFromBooking(task: BookingLearningTask): BookingLine
       debitAccount: task.solution.debitAccount,
       creditAccount: task.solution.creditAccount,
       netAmountCents: task.solution.netAmountCents,
-      vatRate: task.solution.vatRate,
+      vatRate: vatEnabled ? task.solution.vatRate : 0,
     },
     chartOfAccounts,
+    { vatEnabled },
   )
   if (!result.ok) return []
   const converted = journalLinesToBookingLines(result.entry.lines)
   return converted.ok ? converted.bookingLines : []
 }
 
-export function toUnifiedLearningTask(task: LearningTask): UnifiedLearningTask {
+export function toUnifiedLearningTask(
+  task: LearningTask,
+  options?: { vatEnabled?: boolean },
+): UnifiedLearningTask {
+  const vatEnabled = options?.vatEnabled !== false
   if (task.kind === 'booking') {
-    const expectedLines = expectedLinesFromBooking(task)
+    const expectedLines = expectedLinesFromBooking(task, vatEnabled)
     return {
       id: task.id,
       title: task.title,

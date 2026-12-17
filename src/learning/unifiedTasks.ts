@@ -79,7 +79,7 @@ export function getUnifiedLearningTask(id: string): UnifiedLearningTask | undefi
   return (
     getPracticeTask(id, true) ??
     COURSE_UNSOLVED_TASKS.find((task) => task.id === id) ??
-    learningTasks.map(toUnifiedLearningTask).find((task) => task.id === id)
+    learningTasks.map((task) => toUnifiedLearningTask(task)).find((task) => task.id === id)
   )
 }
 

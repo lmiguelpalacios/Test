@@ -23,12 +23,19 @@ function emptyLines(): TrainingLine[] {
   return [
     { accountNumber: '', debitCents: 0, creditCents: 0 },
     { accountNumber: '', debitCents: 0, creditCents: 0 },
+    { accountNumber: '', debitCents: 0, creditCents: 0 },
   ]
 }
 
 export function UebenTaskPage() {
   const { themeId = '', taskId = '' } = useParams()
-  const { learning, persistWarning, vatEnabled, recordCatalogAttempt } = useAccounting()
+  const {
+    learning,
+    persistWarning,
+    vatEnabled,
+    recordCatalogAttempt,
+    submitLearningAnswer,
+  } = useAccounting()
   const demoTask = taskId.startsWith('lt-') ? getLearningTaskById(taskId) : undefined
   const task = useMemo(() => getPracticeTask(taskId, vatEnabled), [taskId, vatEnabled])
   const progress = learning.progress.find((item) => item.taskId === taskId)
@@ -39,8 +46,8 @@ export function UebenTaskPage() {
   const [showSolution, setShowSolution] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  // lt-* nutzen den bestehenden Detail-Evaluator (Buchung / T-Konten / Bilanz / Fall).
-  if (demoTask) {
+  // Nicht-Buchungs-lt (T-Konten, Bilanz, Fall) behalten den Spezial-Evaluator.
+  if (demoTask && demoTask.kind !== 'booking') {
     return <LearningTaskDetail />
   }
 
@@ -55,6 +62,22 @@ export function UebenTaskPage() {
     setBusy(true)
     setFeedback(null)
     try {
+      if (demoTask && demoTask.kind === 'booking') {
+        const result = await submitLearningAnswer(demoTask.id, {
+          kind: 'booking_lines',
+          lines,
+        })
+        if (!result.ok || !result.evaluation) {
+          setOk(false)
+          setFeedback(result.ok ? 'Bewertung fehlgeschlagen.' : result.message)
+          return
+        }
+        setOk(result.evaluation.fullyCorrect)
+        setFeedback(result.evaluation.summary)
+        if (result.evaluation.fullyCorrect) setShowSolution(true)
+        return
+      }
+
       const result = checkUnifiedBookingTask(activeTask, lines, chartOfAccounts)
       setOk(result.fullyCorrect)
       setFeedback(result.summary + (result.issues.length ? ` ${result.issues.join(' ')}` : ''))
@@ -64,6 +87,7 @@ export function UebenTaskPage() {
           maxPoints: 4,
           fullyCorrect: result.fullyCorrect,
         })
+        if (result.fullyCorrect) setShowSolution(true)
       } else if (!result.autoGradable) {
         await recordCatalogAttempt(activeTask.id, {
           score: 0,
@@ -98,7 +122,8 @@ export function UebenTaskPage() {
           Betragsangabe: {task.amountKind}.{' '}
           {task.vatMode === 'ohne'
             ? 'Ohne Umsatzsteuer — keine Konten 260/480.'
-            : 'Mit Umsatzsteuer, sofern der Schlüssel Steuerzeilen enthält.'}
+            : 'Mit Umsatzsteuer: Vorsteuer/Umsatzsteuer als eigene Zeilen in derselben Buchung.'}{' '}
+          Skonto und Preisnachlässe ebenfalls mehrzeilig.
         </p>
         {task.sourceRef ? <p className="panel-note">Quelle: {task.sourceRef}</p> : null}
         {progress ? (

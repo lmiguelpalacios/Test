@@ -94,7 +94,7 @@ export function buildPracticeCatalog(vatEnabled: boolean): PracticeTask[] {
     })
     .map((task) =>
       ltToPractice(
-        toUnifiedLearningTask(task),
+        toUnifiedLearningTask(task, { vatEnabled }),
         task.number,
         learningTaskMaxPoints(task, vatEnabled),
       ),
