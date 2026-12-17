@@ -51,8 +51,8 @@ export function LearningOverview() {
         }
       />
       <PageHeader
-        title="Lernmodus"
-        subtitle="Buchungsaufgaben mit Musterlösungen (Demo) · lokaler Fortschritt"
+        title="Üben"
+        subtitle="Nur schlüsselreife Demo-Aufgaben werden automatisch bewertet"
         actions={
           <span className="panel-badge">
             <GraduationCap size={14} aria-hidden /> {completedCount}/
@@ -142,7 +142,7 @@ export function LearningOverview() {
                 <tr key={task.id}>
                   <td>{task.number}</td>
                   <td>
-                    <Link className="text-link" to={`/lernmodus/aufgaben/${task.id}`}>
+                    <Link className="text-link" to={`/ueben/aufgaben/${task.id}`}>
                       {task.title}
                     </Link>
                   </td>

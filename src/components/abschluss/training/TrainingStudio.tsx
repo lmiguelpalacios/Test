@@ -156,7 +156,7 @@ export function TrainingStudio({
         }
         actions={
           embedded ? (
-            <Link to="/lernmodus" className="btn btn-secondary">
+            <Link to="/ueben" className="btn btn-secondary">
               Zur Übersicht
             </Link>
           ) : (

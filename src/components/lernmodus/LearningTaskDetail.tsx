@@ -77,7 +77,7 @@ export function LearningTaskDetail() {
     return (
       <div className="page-stack">
         <PageHeader title="Aufgabe nicht gefunden" />
-        <Link to="/lernmodus" className="text-link">
+        <Link to="/ueben" className="text-link">
           Zur Übersicht
         </Link>
       </div>
@@ -106,7 +106,7 @@ export function LearningTaskDetail() {
           Aufgaben zu Umsatzsteuer und Vorsteuer (lt-08, lt-09) sind nur sichtbar, wenn
           Umsatzsteuer in den Einstellungen an ist.
         </p>
-        <Link to="/lernmodus" className="text-link">
+        <Link to="/ueben" className="text-link">
           Zur Übersicht
         </Link>
       </div>
@@ -218,7 +218,7 @@ export function LearningTaskDetail() {
         title={`Aufgabe ${task.number}: ${task.title}`}
         subtitle={`${LEARNING_TOPIC_LABELS[task.topic]} · ${LEARNING_DIFFICULTY_LABELS[task.difficulty]} · ${LEARNING_KIND_LABELS[task.kind]}`}
         actions={
-          <Link to="/lernmodus" className="btn btn-secondary">
+          <Link to="/ueben" className="btn btn-secondary">
             Zur Übersicht
           </Link>
         }

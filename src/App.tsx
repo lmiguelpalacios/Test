@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { AccountingProvider } from './accounting/AccountingContext'
 import { AuthProvider } from './auth/AuthContext'
 import { OrgProvider } from './auth/OrgContext'
@@ -37,11 +37,19 @@ import {
   VendorPaymentsPage,
 } from './pages/EinkaufPage'
 import { EinstellungenPage } from './pages/EinstellungenPage'
+import { FortschrittPage } from './pages/FortschrittPage'
+import { JournalPage } from './pages/JournalPage'
+import { KontenPage } from './pages/KontenPage'
 import {
-  LernmodusLayout,
-  LernmodusOverviewPage,
-  LernmodusTaskPage,
-} from './pages/LernmodusPage'
+  LernenOverviewPage,
+  LernenTopicPage,
+  LernenUnitPage,
+} from './pages/LernenPage'
+import {
+  UebenLayout,
+  UebenOverviewPage,
+  UebenTaskPage,
+} from './pages/UebenPage'
 import {
   CustomersPage,
   InvoiceDetailPage,
@@ -50,6 +58,11 @@ import {
   VerkaufLayout,
   VerkaufOverviewPage,
 } from './pages/VerkaufPage'
+
+function LernmodusTaskRedirect() {
+  const { taskId } = useParams()
+  return <Navigate to={`/ueben/aufgaben/${taskId ?? ''}`} replace />
+}
 
 export default function App() {
   return (
@@ -62,6 +75,22 @@ export default function App() {
                 <Routes>
                   <Route element={<AppLayout />}>
                     <Route index element={<DashboardPage />} />
+                    <Route path="lernen" element={<LernenOverviewPage />} />
+                    <Route path="lernen/:topicId" element={<LernenTopicPage />} />
+                    <Route
+                      path="lernen/:topicId/:unitId"
+                      element={<LernenUnitPage />}
+                    />
+                    <Route path="ueben" element={<UebenLayout />}>
+                      <Route index element={<UebenOverviewPage />} />
+                      <Route path="aufgaben/:taskId" element={<UebenTaskPage />} />
+                    </Route>
+                    <Route path="konten" element={<KontenPage />} />
+                    <Route path="journal" element={<JournalPage />} />
+                    <Route path="fortschritt" element={<FortschrittPage />} />
+                    <Route path="einstellungen" element={<EinstellungenPage />} />
+
+                    {/* Legacy ERP routes — reachable, hidden from main nav */}
                     <Route path="buchhaltung" element={<BuchhaltungLayout />}>
                       <Route index element={<BuchhaltungOverviewPage />} />
                       <Route path="kontenplan" element={<ChartOfAccountsPage />} />
@@ -109,11 +138,16 @@ export default function App() {
                       <Route path="offen" element={<OpenItemsPage />} />
                       <Route path="abschluss" element={<AbschlussPage />} />
                     </Route>
-                    <Route path="lernmodus" element={<LernmodusLayout />}>
-                      <Route index element={<LernmodusOverviewPage />} />
-                      <Route path="aufgaben/:taskId" element={<LernmodusTaskPage />} />
-                    </Route>
-                    <Route path="einstellungen" element={<EinstellungenPage />} />
+
+                    {/* Compatibility redirects from Phase-1 paths */}
+                    <Route
+                      path="lernmodus"
+                      element={<Navigate to="/ueben" replace />}
+                    />
+                    <Route
+                      path="lernmodus/aufgaben/:taskId"
+                      element={<LernmodusTaskRedirect />}
+                    />
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Route>
                 </Routes>

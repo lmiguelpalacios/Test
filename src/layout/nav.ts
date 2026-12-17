@@ -1,11 +1,10 @@
 import {
-  BarChart3,
+  BookMarked,
   BookOpen,
-  GraduationCap,
+  ClipboardList,
   LayoutDashboard,
-  Settings,
-  ShoppingBag,
-  ShoppingCart,
+  LineChart,
+  PencilLine,
   type LucideIcon,
 } from 'lucide-react'
 import type { NavItemId } from '../types'
@@ -17,17 +16,12 @@ export interface NavItem {
   icon: LucideIcon
 }
 
+/** Hauptnavigation der FiBu-Lernplattform. ERP-Routen bleiben erreichbar, aber unsichtbar. */
 export const navItems: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', path: '/', icon: LayoutDashboard },
-  { id: 'buchhaltung', label: 'Buchhaltung', path: '/buchhaltung', icon: BookOpen },
-  { id: 'verkauf', label: 'Verkauf', path: '/verkauf', icon: ShoppingBag },
-  { id: 'einkauf', label: 'Einkauf', path: '/einkauf', icon: ShoppingCart },
-  { id: 'berichte', label: 'Berichte', path: '/berichte', icon: BarChart3 },
-  { id: 'lernmodus', label: 'Lernmodus', path: '/lernmodus', icon: GraduationCap },
-  {
-    id: 'einstellungen',
-    label: 'Einstellungen',
-    path: '/einstellungen',
-    icon: Settings,
-  },
+  { id: 'lernen', label: 'Lernen', path: '/lernen', icon: BookOpen },
+  { id: 'ueben', label: 'Üben', path: '/ueben', icon: PencilLine },
+  { id: 'konten', label: 'Konten', path: '/konten', icon: BookMarked },
+  { id: 'journal', label: 'Journal', path: '/journal', icon: ClipboardList },
+  { id: 'fortschritt', label: 'Fortschritt', path: '/fortschritt', icon: LineChart },
 ]
