@@ -1,0 +1,17 @@
+export const LT_THEME_MAP: Record<string, { themeId: string; vatMode: 'ohne' | 'mit'; amountKind: 'netto' | 'brutto' | 'ohne USt' }> = {
+  'lt-01': { themeId: 'grundlagen', vatMode: 'ohne', amountKind: 'ohne USt' },
+  'lt-02': { themeId: 'grundlagen', vatMode: 'mit', amountKind: 'netto' },
+  'lt-03': { themeId: 'grundlagen', vatMode: 'mit', amountKind: 'netto' },
+  'lt-11': { themeId: 'grundlagen', vatMode: 'ohne', amountKind: 'ohne USt' },
+  'lt-12': { themeId: 'grundlagen', vatMode: 'mit', amountKind: 'netto' },
+  'lt-04': { themeId: 'warenbewegung', vatMode: 'mit', amountKind: 'netto' },
+  'lt-05': { themeId: 'warenbewegung', vatMode: 'ohne', amountKind: 'brutto' },
+  'lt-06': { themeId: 'warenbewegung', vatMode: 'mit', amountKind: 'netto' },
+  'lt-07': { themeId: 'warenbewegung', vatMode: 'ohne', amountKind: 'brutto' },
+  'lt-08': { themeId: 'umsatzsteuer', vatMode: 'mit', amountKind: 'netto' },
+  'lt-09': { themeId: 'umsatzsteuer', vatMode: 'mit', amountKind: 'netto' },
+  'lt-10': { themeId: 'umsatzsteuer', vatMode: 'mit', amountKind: 'netto' },
+  'lt-13': { themeId: 'komplex', vatMode: 'mit', amountKind: 'netto' },
+  'lt-14': { themeId: 'komplex', vatMode: 'mit', amountKind: 'netto' },
+  'lt-15': { themeId: 'komplex', vatMode: 'mit', amountKind: 'netto' },
+}

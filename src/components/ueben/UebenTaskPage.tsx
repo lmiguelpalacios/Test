@@ -1,0 +1,185 @@
+import { useMemo, useState } from 'react'
+import { Link, Navigate, useParams } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import { useAccounting } from '../../accounting/AccountingContext'
+import type { TrainingLine } from '../../abschluss/training/types'
+import { bookingLineToJournalLine } from '../../accounting/booking'
+import { chartOfAccounts } from '../../data/chart-of-accounts'
+import { getLearningTaskById } from '../../data/learning-tasks'
+import {
+  EXERCISE_DIFFICULTY_LABELS,
+  EXERCISE_TYPE_LABELS,
+  getPracticeTask,
+  VAT_MODE_LABELS,
+} from '../../learning/catalog'
+import { statusLabel } from '../../learning/catalogStatus'
+import { checkUnifiedBookingTask, isAutoGradable } from '../../learning/unifiedTasks'
+import { AccountList, JournalLines, LineEditor } from '../abschluss/training/editors'
+import { DemoBanner } from '../DemoBanner'
+import { PageHeader } from '../PageHeader'
+import { LearningTaskDetail } from '../lernmodus/LearningTaskDetail'
+
+function emptyLines(): TrainingLine[] {
+  return [
+    { accountNumber: '', debitCents: 0, creditCents: 0 },
+    { accountNumber: '', debitCents: 0, creditCents: 0 },
+  ]
+}
+
+export function UebenTaskPage() {
+  const { themeId = '', taskId = '' } = useParams()
+  const { learning, persistWarning, vatEnabled, recordCatalogAttempt } = useAccounting()
+  const demoTask = taskId.startsWith('lt-') ? getLearningTaskById(taskId) : undefined
+  const task = useMemo(() => getPracticeTask(taskId, vatEnabled), [taskId, vatEnabled])
+  const progress = learning.progress.find((item) => item.taskId === taskId)
+
+  const [lines, setLines] = useState<TrainingLine[]>(emptyLines)
+  const [feedback, setFeedback] = useState<string | null>(null)
+  const [ok, setOk] = useState<boolean | null>(null)
+  const [showSolution, setShowSolution] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  // lt-* nutzen den bestehenden Detail-Evaluator (Buchung / T-Konten / Bilanz / Fall).
+  if (demoTask) {
+    return <LearningTaskDetail />
+  }
+
+  if (!task || task.themeId !== themeId) {
+    return <Navigate to={themeId ? `/ueben/themen/${themeId}` : '/ueben'} replace />
+  }
+
+  const activeTask = task
+  const auto = isAutoGradable(activeTask) && activeTask.expectedLines.length > 0
+
+  async function onCheck() {
+    setBusy(true)
+    setFeedback(null)
+    try {
+      const result = checkUnifiedBookingTask(activeTask, lines, chartOfAccounts)
+      setOk(result.fullyCorrect)
+      setFeedback(result.summary + (result.issues.length ? ` ${result.issues.join(' ')}` : ''))
+      if (result.autoGradable && result.fullyCorrect != null) {
+        await recordCatalogAttempt(activeTask.id, {
+          score: result.fullyCorrect ? 4 : 0,
+          maxPoints: 4,
+          fullyCorrect: result.fullyCorrect,
+        })
+      } else if (!result.autoGradable) {
+        await recordCatalogAttempt(activeTask.id, {
+          score: 0,
+          maxPoints: 0,
+          fullyCorrect: false,
+          markAttemptOnly: true,
+        })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="page-stack">
+      <DemoBanner detail={persistWarning} />
+      <AccountList />
+      <PageHeader
+        title={task.title}
+        subtitle={`${EXERCISE_DIFFICULTY_LABELS[task.difficulty]} · ${EXERCISE_TYPE_LABELS[task.exerciseType]} · ${VAT_MODE_LABELS[task.vatMode]} · ${statusLabel(task.validationStatus)}`}
+        actions={
+          <Link to={`/ueben/themen/${themeId}`} className="btn btn-secondary">
+            <ArrowLeft size={16} aria-hidden />
+            Zum Thema
+          </Link>
+        }
+      />
+
+      <section className="surface-block learn-section">
+        <p className="learn-prose">{task.prompt}</p>
+        <p className="panel-note">
+          Betragsangabe: {task.amountKind}.{' '}
+          {task.vatMode === 'ohne'
+            ? 'Ohne Umsatzsteuer — keine Konten 260/480.'
+            : 'Mit Umsatzsteuer, sofern der Schlüssel Steuerzeilen enthält.'}
+        </p>
+        {task.sourceRef ? <p className="panel-note">Quelle: {task.sourceRef}</p> : null}
+        {progress ? (
+          <p className="panel-note">
+            Stand: {progress.completed ? 'abgeschlossen' : 'offen'} · {progress.attempts} Versuche
+            {progress.bestScore ? ` · beste Punkte ${progress.bestScore}` : ''}
+          </p>
+        ) : null}
+      </section>
+
+      {auto ? (
+        <section className="panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Buchungszeilen</h2>
+            <span className="panel-badge">Phase-1 Mehrzeiler</span>
+          </div>
+          <LineEditor lines={lines} onChange={setLines} />
+          <div className="page-actions-row">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={() => void onCheck()}
+            >
+              Prüfen
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setLines(emptyLines())
+                setFeedback(null)
+                setOk(null)
+                setShowSolution(false)
+              }}
+            >
+              Zurücksetzen / Nochmal
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowSolution((value) => !value)}
+            >
+              {showSolution ? 'Lösung ausblenden' : 'Musterlösung'}
+            </button>
+          </div>
+          {feedback ? (
+            <p className={ok ? 'learn-status-note' : 'panel-note'} role="status">
+              {feedback}
+            </p>
+          ) : null}
+          {showSolution ? (
+            <JournalLines lines={task.expectedLines.map(bookingLineToJournalLine)} />
+          ) : null}
+        </section>
+      ) : (
+        <section className="panel">
+          <p className="learn-prose">
+            {task.validationStatus === 'contradictory'
+              ? 'Quellen widersprechen sich. Die Aufgabe bleibt sichtbar und wird nicht automatisch bewertet.'
+              : 'In den Unterlagen liegt kein widerspruchsfreier Schlüssel. Die Aufgabe wird nicht automatisch bewertet.'}
+          </p>
+          {task.explanation ? <p className="learn-prose">{task.explanation}</p> : null}
+          <div className="page-actions-row">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() =>
+                void recordCatalogAttempt(task.id, {
+                  score: 0,
+                  maxPoints: 0,
+                  fullyCorrect: false,
+                  markAttemptOnly: true,
+                })
+              }
+            >
+              Als gelesen markieren
+            </button>
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}

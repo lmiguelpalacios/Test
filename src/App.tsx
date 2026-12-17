@@ -48,6 +48,8 @@ import {
 import {
   UebenLayout,
   UebenOverviewPage,
+  UebenThemeOverviewPage,
+  UebenCatalogTaskPage,
   UebenTaskPage,
 } from './pages/UebenPage'
 import {
@@ -83,6 +85,11 @@ export default function App() {
                     />
                     <Route path="ueben" element={<UebenLayout />}>
                       <Route index element={<UebenOverviewPage />} />
+                      <Route path="themen/:themeId" element={<UebenThemeOverviewPage />} />
+                      <Route
+                        path="themen/:themeId/:taskId"
+                        element={<UebenCatalogTaskPage />}
+                      />
                       <Route path="aufgaben/:taskId" element={<UebenTaskPage />} />
                     </Route>
                     <Route path="konten" element={<KontenPage />} />

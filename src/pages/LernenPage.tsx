@@ -29,7 +29,7 @@ export function LernenOverviewPage() {
       />
       <PageHeader
         title="Lernen"
-        subtitle="Themenbereiche und Einheiten aus dem Kurskatalog"
+        subtitle="Elf Themen aus dem Kurskatalog — Theorie und Übungspfad"
       />
 
       <section className="topic-grid" aria-label="Themenbereiche">

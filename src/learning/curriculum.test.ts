@@ -5,23 +5,31 @@ import {
   nextRecommendedUnit,
   statusLabel,
 } from './curriculum'
+import { EXERCISE_THEMES } from './catalog'
 import { COURSE_UNSOLVED_TASKS } from './unifiedTasks'
 
 describe('curriculum', () => {
-  it('groups only existing catalog tasks without inventing units', () => {
+  it('gruppiert nach den 11 Übungsthemen ohne erfundene Einheiten', () => {
     const areas = buildCurriculum(true, createEmptyLearningState())
+    expect(areas.map((area) => area.id)).toEqual(EXERCISE_THEMES.map((theme) => theme.id))
     const unitIds = areas.flatMap((area) => area.units.map((unit) => unit.id))
     expect(unitIds.some((id) => id.startsWith('lt-'))).toBe(true)
-    for (const note of COURSE_UNSOLVED_TASKS) {
-      expect(unitIds).toContain(note.id)
-    }
+    expect(unitIds.some((id) => id.startsWith('ex-'))).toBe(true)
     expect(new Set(unitIds).size).toBe(unitIds.length)
+    expect(unitIds.length).toBeGreaterThanOrEqual(100)
   })
 
-  it('recommends the first incomplete key-ready unit', () => {
+  it('hält Legacy-Kursnotiz-IDs für Kompatibilität erreichbar', () => {
+    for (const note of COURSE_UNSOLVED_TASKS) {
+      expect(note.id.startsWith('kurs-')).toBe(true)
+      expect(['contradictory', 'no-solution']).toContain(note.validationStatus)
+    }
+  })
+
+  it('empfiehlt die erste unvollständige schlüsselreife Einheit mit Übungspfad', () => {
     const unit = nextRecommendedUnit(true, createEmptyLearningState())
     expect(unit?.validationStatus).toBe('key-ready')
-    expect(unit?.source).toBe('lt')
+    expect(unit?.practicePath).toMatch(/^\/ueben\/themen\//)
   })
 
   it('labels validation statuses without inventing keys', () => {

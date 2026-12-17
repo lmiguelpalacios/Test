@@ -1,42 +1,24 @@
-import { visibleLearningTasks, learningTaskMaxPoints } from '../data/learning-tasks'
-import type { LearningState, LearningTopic } from '../types/learning'
-import { LEARNING_TOPIC_LABELS } from '../types/learning'
+import type { LearningState } from '../types/learning'
 import type { UnifiedLearningTask } from '../types/unified-task'
-import { COURSE_UNSOLVED_TASKS, toUnifiedLearningTask } from './unifiedTasks'
+import {
+  buildPracticeCatalog,
+  buildThemeSummaries,
+  EXERCISE_THEMES,
+  getPracticeTask,
+  type PracticeTask,
+} from './catalog'
+import { statusLabel as catalogStatusLabel } from './catalogStatus'
 
 /**
- * Kursgliederung nur aus vorhandenen Aufgaben und Kursnotizen.
+ * Kursgliederung über die 11 Übungsthemen.
  * Keine erfundenen Einheiten, Texte oder Buchungsschlüssel.
  */
 
-export const COURSE_TOPIC_LABELS: Record<string, string> = {
-  ...LEARNING_TOPIC_LABELS,
-  wertberichtigung: 'Wertberichtigung',
-  bestandsveraenderung: 'Bestandsveränderung',
-  gwg: 'Geringwertige Wirtschaftsgüter',
-  abschreibung: 'Abschreibung',
-  fremdwährung: 'Fremdwährung',
-  klausur: 'Klausur',
-}
+export const COURSE_TOPIC_LABELS: Record<string, string> = Object.fromEntries(
+  EXERCISE_THEMES.map((theme) => [theme.id, theme.title]),
+)
 
-/** Reihenfolge der Lern-Themenbereiche (Demo-Aufgaben zuerst, dann Kursnotizen). */
-export const TOPIC_AREA_ORDER: string[] = [
-  'aktiv_passiv',
-  'soll_haben',
-  'geschaeftsvorfall',
-  'wareneinkauf',
-  'zahlung_lieferant',
-  'warenverkauf',
-  'zahlung_kunde',
-  'ust_vst',
-  'bilanz_guv',
-  'wertberichtigung',
-  'bestandsveraenderung',
-  'abschreibung',
-  'gwg',
-  'fremdwährung',
-  'klausur',
-]
+export const TOPIC_AREA_ORDER: string[] = EXERCISE_THEMES.map((theme) => theme.id)
 
 export interface CurriculumUnit {
   id: string
@@ -48,7 +30,6 @@ export interface CurriculumUnit {
   validationStatus: UnifiedLearningTask['validationStatus']
   source: UnifiedLearningTask['source']
   kind?: UnifiedLearningTask['kind']
-  /** Nur bei Demo-Buchungsaufgaben mit Nummer. */
   number?: number
   maxPoints?: number
   practicePath: string | null
@@ -63,66 +44,35 @@ export interface TopicArea {
   keyReadyCount: number
 }
 
-function topicLabel(topic: string): string {
-  return COURSE_TOPIC_LABELS[topic] ?? topic
-}
-
-function unitFromUnified(
-  task: UnifiedLearningTask,
-  maxPoints?: number,
-  number?: number,
-): CurriculumUnit {
+function unitFromPractice(task: PracticeTask): CurriculumUnit {
   const practicePath =
-    task.source === 'lt' ? `/ueben/aufgaben/${task.id}` : null
+    task.validationStatus === 'key-ready' ? `/ueben/themen/${task.themeId}/${task.id}` : null
   return {
     id: task.id,
     title: task.title,
-    topic: task.topic,
+    topic: task.themeId,
     difficulty: task.difficulty,
     prompt: task.prompt,
     explanation: task.explanation,
     validationStatus: task.validationStatus,
     source: task.source,
     kind: task.kind,
-    number,
-    maxPoints,
+    number: task.number,
+    maxPoints: task.maxPoints,
     practicePath,
   }
 }
 
-/** Sichtbarer Lernkatalog (Demo + Kursnotizen), gruppiert nach Thema. */
+/** Sichtbarer Lernkatalog, gruppiert nach den 11 Themen. */
 export function buildCurriculum(
   vatEnabled: boolean,
   learning: LearningState,
 ): TopicArea[] {
-  const demoTasks = visibleLearningTasks(vatEnabled)
   const progressById = new Map(learning.progress.map((item) => [item.taskId, item]))
+  const summaries = buildThemeSummaries(vatEnabled, learning)
 
-  const units: CurriculumUnit[] = [
-    ...demoTasks.map((task) =>
-      unitFromUnified(
-        toUnifiedLearningTask(task),
-        learningTaskMaxPoints(task, vatEnabled),
-        task.number,
-      ),
-    ),
-    ...COURSE_UNSOLVED_TASKS.map((task) => unitFromUnified(task)),
-  ]
-
-  const byTopic = new Map<string, CurriculumUnit[]>()
-  for (const unit of units) {
-    const list = byTopic.get(unit.topic) ?? []
-    list.push(unit)
-    byTopic.set(unit.topic, list)
-  }
-
-  const orderedIds = [
-    ...TOPIC_AREA_ORDER.filter((id) => byTopic.has(id)),
-    ...[...byTopic.keys()].filter((id) => !TOPIC_AREA_ORDER.includes(id)),
-  ]
-
-  return orderedIds.map((id) => {
-    const areaUnits = byTopic.get(id) ?? []
+  return summaries.map((summary) => {
+    const areaUnits = summary.tasks.map(unitFromPractice)
     let completedCount = 0
     let startedCount = 0
     for (const unit of areaUnits) {
@@ -131,12 +81,12 @@ export function buildCurriculum(
       else if (progress && progress.attempts > 0) startedCount += 1
     }
     return {
-      id,
-      title: topicLabel(id),
+      id: summary.theme.id,
+      title: summary.theme.title,
       units: areaUnits,
       completedCount,
       startedCount,
-      keyReadyCount: areaUnits.filter((u) => u.validationStatus === 'key-ready').length,
+      keyReadyCount: summary.keyReadyCount,
     }
   })
 }
@@ -169,6 +119,7 @@ export function nextRecommendedUnit(
   for (const area of buildCurriculum(vatEnabled, learning)) {
     for (const unit of area.units) {
       if (unit.validationStatus !== 'key-ready') continue
+      if (!unit.practicePath) continue
       const progress = progressById.get(unit.id)
       if (!progress?.completed) return unit
     }
@@ -197,14 +148,21 @@ export function lastTouchedUnit(
   return undefined
 }
 
-export function isCoreLearningTopic(topic: string): topic is LearningTopic {
-  return topic in LEARNING_TOPIC_LABELS
+export function isCoreLearningTopic(topic: string): boolean {
+  return TOPIC_AREA_ORDER.includes(topic)
 }
 
-export function statusLabel(
-  status: UnifiedLearningTask['validationStatus'],
-): string {
-  if (status === 'key-ready') return 'Schlüsselreif'
-  if (status === 'contradictory') return 'Quellenkonflikt'
-  return 'Ohne Lösung'
+export function statusLabel(status: UnifiedLearningTask['validationStatus']): string {
+  return catalogStatusLabel(status)
+}
+
+export function getPracticeUnit(
+  taskId: string,
+  vatEnabled: boolean,
+): PracticeTask | undefined {
+  return getPracticeTask(taskId, vatEnabled)
+}
+
+export function listPracticeUnits(vatEnabled: boolean): PracticeTask[] {
+  return buildPracticeCatalog(vatEnabled)
 }

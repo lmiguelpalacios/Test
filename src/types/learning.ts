@@ -154,7 +154,7 @@ export const LEARNING_TOPIC_LABELS: Record<LearningTopic, string> = {
 }
 
 export const LEARNING_DIFFICULTY_LABELS: Record<LearningDifficulty, string> = {
-  leicht: 'Leicht',
+  leicht: 'Einfach',
   mittel: 'Mittel',
   schwer: 'Schwer',
 }

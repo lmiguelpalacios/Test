@@ -10,7 +10,7 @@ import {
 import { DemoBanner } from '../components/DemoBanner'
 import { useAccounting } from '../accounting/AccountingContext'
 import { companyInfo } from '../data/demo-data'
-import { visibleLearningTasks } from '../data/learning-tasks'
+import { buildPracticeCatalog } from '../learning/catalog'
 import {
   buildCurriculum,
   lastTouchedUnit,
@@ -30,7 +30,7 @@ export function DashboardPage() {
   const { user } = useAuth()
   const displayName = user?.email?.split('@')[0] ?? 'du'
 
-  const catalog = useMemo(() => visibleLearningTasks(vatEnabled), [vatEnabled])
+  const catalog = useMemo(() => buildPracticeCatalog(vatEnabled), [vatEnabled])
   const curriculum = useMemo(
     () => buildCurriculum(vatEnabled, learning),
     [vatEnabled, learning],
@@ -83,7 +83,7 @@ export function DashboardPage() {
     {
       id: 'ueben',
       title: 'Üben starten',
-      detail: `${catalog.length} bewertbare Demo-Aufgaben`,
+      detail: `${catalog.length} Aufgaben in der Übungsbibliothek`,
       to: '/ueben',
     },
   ].filter(Boolean) as { id: string; title: string; detail: string; to: string }[]
