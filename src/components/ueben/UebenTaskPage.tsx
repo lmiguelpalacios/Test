@@ -138,7 +138,6 @@ export function UebenTaskPage() {
         <section className="panel">
           <div className="panel-header">
             <h2 className="panel-title">Buchungszeilen</h2>
-            <span className="panel-badge">Phase-1 Mehrzeiler</span>
           </div>
           <LineEditor lines={lines} onChange={setLines} />
           <div className="page-actions-row">

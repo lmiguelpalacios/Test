@@ -254,8 +254,8 @@ export function LearningTaskDetail() {
       {task.kind === 'booking' ? (
         <section className="panel booking-form">
           <div className="panel-header">
-            <h2 className="panel-title">Deine Buchungszeilen</h2>
-            <span className="panel-badge">Phase-1 Mehrzeiler · ohne Journalwirkung</span>
+            <h2 className="panel-title">Buchungszeilen</h2>
+            <span className="panel-badge">ohne Journalwirkung</span>
           </div>
           {error ? (
             <div className="form-alert error" role="alert">

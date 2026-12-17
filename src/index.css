@@ -1740,6 +1740,367 @@ button.text-link {
   padding: 0.3rem 0.4rem;
 }
 
+/* —— Phase-2 booking lines (Üben / Abschluss) —— */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.booking-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin: 0.25rem 0 0;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.booking-lines-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+}
+
+.booking-lines-table {
+  width: 100%;
+  min-width: 34rem;
+  border-collapse: collapse;
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.booking-lines-table th {
+  padding: 0.65rem 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: var(--bg-muted);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.booking-lines-table td {
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.booking-lines-table tbody tr:last-child td {
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.booking-lines-table tfoot td {
+  border-bottom: none;
+  background: var(--bg-muted);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.booking-lines-col-nr {
+  width: 2.75rem;
+  text-align: center;
+}
+
+.booking-lines-col-account {
+  min-width: 14rem;
+}
+
+.booking-lines-col-amount {
+  width: 7.5rem;
+  text-align: right;
+}
+
+.booking-lines-col-action {
+  width: 2.75rem;
+  text-align: center;
+}
+
+.booking-line-nr {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.booking-account-cell {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.booking-account-cell.is-readonly {
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+}
+
+.booking-account-input,
+.booking-lines-table .cents-input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.45rem 0.55rem;
+  background: #fff;
+  color: var(--text);
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92rem;
+}
+
+.booking-account-input:focus,
+.booking-lines-table .cents-input:focus {
+  outline: 2px solid #b7d8cb;
+  border-color: var(--accent);
+}
+
+.booking-account-number {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.booking-account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.booking-lines-soll {
+  color: var(--soll);
+}
+
+.booking-lines-haben {
+  color: var(--haben);
+}
+
+.booking-lines-table th.booking-lines-soll,
+.booking-lines-table th.booking-lines-haben {
+  text-align: right;
+}
+
+.booking-lines-col-amount .cents-input {
+  text-align: right;
+}
+
+.booking-line.is-soll {
+  box-shadow: inset 3px 0 0 var(--soll);
+}
+
+.booking-line.is-haben {
+  box-shadow: inset 3px 0 0 var(--haben);
+}
+
+.booking-line.is-soll td:first-child,
+.booking-line.is-haben td:first-child {
+  padding-left: 0.55rem;
+}
+
+.booking-lines-total {
+  font-variant-numeric: tabular-nums;
+}
+
+.booking-lines-total.is-balanced {
+  color: var(--success);
+}
+
+.booking-lines-total-label {
+  text-align: right;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  padding-right: 0.85rem !important;
+}
+
+.booking-line-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.booking-line-remove:hover:not(:disabled) {
+  background: var(--haben-soft);
+  color: var(--haben);
+}
+
+.booking-line-remove:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.booking-lines-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.booking-lines-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.booking-lines-balance {
+  margin: 0;
+  font-size: 0.85rem;
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.booking-lines-balance.is-balanced {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.booking-lines-readonly tbody td {
+  font-size: 0.92rem;
+}
+
+@media (max-width: 720px) {
+  .booking-lines-table {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .booking-lines-table thead {
+    display: none;
+  }
+
+  .booking-lines-table,
+  .booking-lines-table tbody,
+  .booking-lines-table tfoot,
+  .booking-lines-table tr,
+  .booking-lines-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .booking-lines-table tbody tr.booking-line {
+    padding: 0.7rem 0.75rem 0.7rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .booking-lines-table tbody tr.booking-line + tr.booking-line {
+    border-top: none;
+  }
+
+  .booking-lines-table td {
+    border-bottom: none;
+    padding: 0.2rem 0;
+  }
+
+  .booking-lines-col-nr {
+    width: auto;
+    text-align: left;
+    margin-bottom: 0.25rem;
+  }
+
+  .booking-lines-col-account {
+    min-width: 0;
+    margin-bottom: 0.45rem;
+  }
+
+  .booking-account-cell {
+    grid-template-columns: 4.25rem minmax(0, 1fr);
+    gap: 0.45rem;
+  }
+
+  .booking-lines-col-amount {
+    width: auto;
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.75rem;
+    text-align: left;
+  }
+
+  .booking-lines-col-amount::before {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    min-width: 4rem;
+  }
+
+  .booking-lines-col-amount.booking-lines-soll::before {
+    content: 'Soll';
+    color: var(--soll);
+  }
+
+  .booking-lines-col-amount.booking-lines-haben::before {
+    content: 'Haben';
+    color: var(--haben);
+  }
+
+  .booking-lines-col-amount .cents-input {
+    text-align: right;
+  }
+
+  .booking-lines-col-action {
+    width: auto;
+    text-align: right;
+    margin-top: 0.35rem;
+  }
+
+  .booking-lines-table tfoot tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.35rem 0.75rem;
+    padding: 0.75rem;
+    background: var(--bg-muted);
+  }
+
+  .booking-lines-table tfoot .booking-lines-total-label {
+    grid-column: 1 / -1;
+    text-align: left;
+    padding: 0 !important;
+  }
+
+  .booking-lines-table tfoot .booking-lines-col-amount {
+    padding: 0;
+  }
+
+  .booking-lines-table tfoot td:last-child {
+    display: none;
+  }
+
+  .booking-lines-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .booking-lines-add {
+    justify-content: center;
+  }
+
+  .booking-lines-balance {
+    text-align: center;
+  }
+}
+
 .training-solution {
   white-space: pre-wrap;
   font-family: var(--font-mono);
