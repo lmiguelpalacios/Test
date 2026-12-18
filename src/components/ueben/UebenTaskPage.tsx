@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { useAccounting } from '../../accounting/AccountingContext'
@@ -6,6 +6,12 @@ import type { TrainingLine } from '../../abschluss/training/types'
 import { bookingLineToJournalLine } from '../../accounting/booking'
 import { chartOfAccounts } from '../../data/chart-of-accounts'
 import { getLearningTaskById } from '../../data/learning-tasks'
+import {
+  claimReasonLabel,
+  UpgradeCallout,
+  useEntitlement,
+  type ClaimResult,
+} from '../../entitlements'
 import {
   EXERCISE_DIFFICULTY_LABELS,
   EXERCISE_TYPE_LABELS,
@@ -36,6 +42,7 @@ export function UebenTaskPage() {
     recordCatalogAttempt,
     submitLearningAnswer,
   } = useAccounting()
+  const { claimCatalogTask, canOpenCatalogTask, hasFullCatalog } = useEntitlement()
   const demoTask = taskId.startsWith('lt-') ? getLearningTaskById(taskId) : undefined
   const task = useMemo(() => getPracticeTask(taskId, vatEnabled), [taskId, vatEnabled])
   const progress = learning.progress.find((item) => item.taskId === taskId)
@@ -45,6 +52,25 @@ export function UebenTaskPage() {
   const [ok, setOk] = useState<boolean | null>(null)
   const [showSolution, setShowSolution] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [claim, setClaim] = useState<ClaimResult | null>(null)
+  const [claimLoading, setClaimLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    if (!task || task.themeId !== themeId) {
+      setClaimLoading(false)
+      return
+    }
+    setClaimLoading(true)
+    void claimCatalogTask(themeId, taskId).then((result) => {
+      if (cancelled) return
+      setClaim(result)
+      setClaimLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [task, themeId, taskId, claimCatalogTask])
 
   // Nicht-Buchungs-lt (T-Konten, Bilanz, Fall) behalten den Spezial-Evaluator.
   if (demoTask && demoTask.kind !== 'booking') {
@@ -57,6 +83,12 @@ export function UebenTaskPage() {
 
   const activeTask = task
   const auto = isAutoGradable(activeTask) && activeTask.expectedLines.length > 0
+  const blocked =
+    !hasFullCatalog &&
+    !claimLoading &&
+    claim != null &&
+    !claim.allowed &&
+    !canOpenCatalogTask(themeId, taskId)
 
   async function onCheck() {
     setBusy(true)
@@ -99,6 +131,37 @@ export function UebenTaskPage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  if (blocked) {
+    return (
+      <div className="page-stack">
+        <DemoBanner detail={persistWarning} />
+        <PageHeader
+          title={task.title}
+          subtitle="Free-Limit erreicht"
+          actions={
+            <Link to={`/ueben/themen/${themeId}`} className="btn btn-secondary">
+              <ArrowLeft size={16} aria-hidden />
+              Zum Thema
+            </Link>
+          }
+        />
+        <UpgradeCallout
+          requiredPlan="flow"
+          title="Aufgabe im Free-Tarif gesperrt"
+          detail={
+            claim
+              ? `${claimReasonLabel(claim.reason)}${
+                  claim.openedTaskId
+                    ? ` Freigeschaltet ist „${claim.openedTaskId}“.`
+                    : ''
+                }`
+              : claimReasonLabel('category_limit')
+          }
+        />
+      </div>
+    )
   }
 
   return (

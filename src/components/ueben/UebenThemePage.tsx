@@ -3,6 +3,11 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import { ArrowLeft, RotateCcw } from 'lucide-react'
 import { useAccounting } from '../../accounting/AccountingContext'
 import {
+  CatalogLockBadge,
+  UpgradeCallout,
+  useEntitlement,
+} from '../../entitlements'
+import {
   buildThemeSummaries,
   EXERCISE_DIFFICULTY_LABELS,
   EXERCISE_TYPE_LABELS,
@@ -19,6 +24,7 @@ import { PageHeader } from '../PageHeader'
 export function UebenThemePage() {
   const { themeId = '' } = useParams()
   const { learning, persistWarning, vatEnabled } = useAccounting()
+  const { hasFullCatalog, canOpenCatalogTask, freeOpens } = useEntitlement()
   const [difficulty, setDifficulty] = useState<'alle' | LearningDifficulty>('alle')
   const [exerciseType, setExerciseType] = useState<'alle' | ExerciseType>('alle')
   const [vatMode, setVatMode] = useState<'alle' | VatMode>('alle')
@@ -68,6 +74,19 @@ export function UebenThemePage() {
       />
 
       <p className="panel-note">{summary.theme.description}</p>
+
+      {!hasFullCatalog ? (
+        <UpgradeCallout
+          requiredPlan="flow"
+          compact
+          title="Free: eine Aufgabe in diesem Thema"
+          detail={
+            freeOpens[themeId]
+              ? `Freigeschaltet: ${freeOpens[themeId]}. Weitere Aufgaben mit Flow oder Ultra.`
+              : 'Öffne eine Aufgabe — danach bleibt nur diese im Free-Tarif freigeschaltet.'
+          }
+        />
+      ) : null}
 
       <section className="panel">
         <div className="sales-toolbar">
@@ -140,16 +159,28 @@ export function UebenThemePage() {
               {rows.map((task) => {
                 const progress = progressById.get(task.id)
                 const path = `/ueben/themen/${themeId}/${task.id}`
+                const allowed = canOpenCatalogTask(themeId, task.id)
                 return (
-                  <tr key={task.id}>
+                  <tr
+                    key={task.id}
+                    className={allowed ? undefined : 'catalog-task-locked'}
+                  >
                     <td>
-                      <Link className="text-link" to={path}>
-                        {task.number != null ? `${task.number}. ` : ''}
-                        {task.title}
-                      </Link>
+                      {allowed ? (
+                        <Link className="text-link" to={path}>
+                          {task.number != null ? `${task.number}. ` : ''}
+                          {task.title}
+                        </Link>
+                      ) : (
+                        <span className="catalog-task-locked-title">
+                          {task.number != null ? `${task.number}. ` : ''}
+                          {task.title}
+                        </span>
+                      )}
                       <div className="muted" style={{ fontSize: '0.85em' }}>
                         {task.amountKind}
                       </div>
+                      <CatalogLockBadge categoryId={themeId} taskId={task.id} />
                     </td>
                     <td>{EXERCISE_TYPE_LABELS[task.exerciseType]}</td>
                     <td>{EXERCISE_DIFFICULTY_LABELS[task.difficulty]}</td>

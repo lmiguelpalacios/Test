@@ -9,7 +9,8 @@ import { WorkspaceImportWizard } from '../components/import/WorkspaceImportWizar
 import { PageHeader } from '../components/PageHeader'
 import { useAccounting } from '../accounting/AccountingContext'
 import { VAT_DISABLED_NOTE } from '../accounting/vat'
-import { DEFAULT_PLAN_ID, getPlan } from '../plans'
+import { FeatureGate, UpgradeCallout, useEntitlement } from '../entitlements'
+import { getPlan } from '../plans'
 
 export function EinstellungenPage() {
   const { mode, user, signOut } = useAuth()
@@ -21,10 +22,12 @@ export function EinstellungenPage() {
   } = useOrg()
   const { capabilities, backendBusy, reloadFromBackend, vatEnabled, setVatEnabled } =
     useAccounting()
+  const { planId, hasFullCatalog } = useEntitlement()
   const [reloadMessage, setReloadMessage] = useState<string | undefined>()
   const [vatMessage, setVatMessage] = useState<string | undefined>()
   const [vatBusy, setVatBusy] = useState(false)
   const canEditVat = mode === 'local' || activeMembership?.role === 'owner'
+  const plan = getPlan(planId)
 
   return (
     <div className="page-stack">
@@ -35,7 +38,7 @@ export function EinstellungenPage() {
         subtitle="Konto, Klasse und Umsatzsteuer"
         actions={
           <>
-            <PlanBadge planId={DEFAULT_PLAN_ID} />
+            <PlanBadge />
             <ModeBadge />
           </>
         }
@@ -54,16 +57,37 @@ export function EinstellungenPage() {
         <dl className="settings-dl">
           <div>
             <dt>Aktuell</dt>
-            <dd>{getPlan(DEFAULT_PLAN_ID).label}</dd>
+            <dd>{plan.label}</dd>
+          </div>
+          <div>
+            <dt>Katalog</dt>
+            <dd>
+              {hasFullCatalog
+                ? 'Voller Katalog'
+                : 'Free: eine Aufgabe pro Themenkategorie'}
+            </dd>
           </div>
           <div>
             <dt>Hinweis</dt>
-            <dd>Free, Flow und Ultra — Zahlung folgt später.</dd>
+            <dd>Zahlung über Stripe folgt später (Testmodus).</dd>
           </div>
         </dl>
-        <p className="panel-meta">
-          {getPlan(DEFAULT_PLAN_ID).tagline}
-        </p>
+        <p className="panel-meta">{plan.tagline}</p>
+        <FeatureGate
+          feature="test_groups"
+          fallback={
+            <UpgradeCallout
+              requiredPlan="flow"
+              compact
+              title="Testgruppen mit Flow"
+              detail="Im Free-Tarif sind Testgruppen noch gesperrt."
+            />
+          }
+        >
+          <p className="panel-meta" role="status">
+            Testgruppen sind für deinen Tarif freigeschaltet (UI folgt).
+          </p>
+        </FeatureGate>
         <Link to="/plaene" className="btn btn-secondary">
           Pläne vergleichen
         </Link>
