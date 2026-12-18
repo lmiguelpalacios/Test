@@ -1,0 +1,231 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { resolveEffectivePlan, type EntitlementGrant } from '../entitlements'
+import {
+  TEST_GROUP_ULTRA_MONTHS,
+  addMonthsUtc,
+  buildTestGroupUltraGrant,
+  resolveTestGroupStatus,
+  ultraEndsAtFromActivation,
+} from './duration'
+import {
+  activateDemoTestGroup,
+  assignDemoMember,
+  createDemoTestGroup,
+  readDemoEntitlementGrants,
+  setDemoTestGroupStorage,
+  unassignDemoMember,
+  writeDemoEntitlementGrants,
+  writeDemoTestGroupMembers,
+  writeDemoTestGroups,
+} from './localStore'
+
+function createMemoryStorage(): Storage {
+  const map = new Map<string, string>()
+  return {
+    get length() {
+      return map.size
+    },
+    clear() {
+      map.clear()
+    },
+    getItem(key: string) {
+      return map.has(key) ? map.get(key)! : null
+    },
+    key(index: number) {
+      return [...map.keys()][index] ?? null
+    },
+    removeItem(key: string) {
+      map.delete(key)
+    },
+    setItem(key: string, value: string) {
+      map.set(key, value)
+    },
+  }
+}
+
+function flowGrant(id = 'flow-1'): EntitlementGrant {
+  return {
+    id,
+    planId: 'flow',
+    source: 'stripe',
+    sourceRef: 'cs_test_flow',
+    organizationId: null,
+    startsAt: '2026-01-01T00:00:00.000Z',
+    endsAt: null,
+    revokedAt: null,
+  }
+}
+
+describe('test group Ultra duration', () => {
+  it('uses a fixed 3-month window from activation', () => {
+    expect(TEST_GROUP_ULTRA_MONTHS).toBe(3)
+    const start = new Date('2026-01-15T12:00:00.000Z')
+    const ends = ultraEndsAtFromActivation(start)
+    expect(ends.toISOString()).toBe('2026-04-15T12:00:00.000Z')
+  })
+
+  it('clamps month-end days like Postgres interval months', () => {
+    const start = new Date('2026-01-31T10:00:00.000Z')
+    expect(addMonthsUtc(start, 1).toISOString()).toBe(
+      '2026-02-28T10:00:00.000Z',
+    )
+  })
+
+  it('resolves draft → active → expired', () => {
+    expect(
+      resolveTestGroupStatus({ activatedAt: null, ultraEndsAt: null }),
+    ).toBe('draft')
+    expect(
+      resolveTestGroupStatus(
+        {
+          activatedAt: '2026-01-01T00:00:00.000Z',
+          ultraEndsAt: '2026-04-01T00:00:00.000Z',
+        },
+        new Date('2026-02-01T00:00:00.000Z'),
+      ),
+    ).toBe('active')
+    expect(
+      resolveTestGroupStatus(
+        {
+          activatedAt: '2026-01-01T00:00:00.000Z',
+          ultraEndsAt: '2026-04-01T00:00:00.000Z',
+        },
+        new Date('2026-05-01T00:00:00.000Z'),
+      ),
+    ).toBe('expired')
+  })
+})
+
+describe('Flow persists after test Ultra; Stripe cancel independent', () => {
+  it('falls back to Flow when test_group Ultra expires', () => {
+    const activatedAt = '2026-01-01T00:00:00.000Z'
+    const ultraEndsAt = '2026-04-01T00:00:00.000Z'
+    const grants: EntitlementGrant[] = [
+      flowGrant(),
+      buildTestGroupUltraGrant({
+        id: 'tg-1',
+        userId: 'u1',
+        organizationId: 'org-a',
+        testGroupId: 'group-1',
+        activatedAt,
+        ultraEndsAt,
+      }),
+    ]
+
+    expect(
+      resolveEffectivePlan(grants, 'org-a', new Date('2026-02-01T00:00:00.000Z')),
+    ).toBe('ultra')
+    expect(
+      resolveEffectivePlan(grants, 'org-a', new Date('2026-05-01T00:00:00.000Z')),
+    ).toBe('flow')
+  })
+
+  it('Stripe Ultra revoke leaves test_group Ultra intact', () => {
+    const grants: EntitlementGrant[] = [
+      {
+        id: 'stripe-ultra',
+        planId: 'ultra',
+        source: 'stripe',
+        sourceRef: 'sub_123',
+        organizationId: null,
+        startsAt: '2026-01-01T00:00:00.000Z',
+        endsAt: '2026-02-01T00:00:00.000Z',
+        revokedAt: '2026-01-15T00:00:00.000Z',
+      },
+      buildTestGroupUltraGrant({
+        id: 'tg-ultra',
+        userId: 'u1',
+        organizationId: null,
+        testGroupId: 'group-1',
+        activatedAt: '2026-01-01T00:00:00.000Z',
+        ultraEndsAt: '2026-04-01T00:00:00.000Z',
+      }),
+    ]
+
+    expect(
+      resolveEffectivePlan(grants, null, new Date('2026-02-01T00:00:00.000Z')),
+    ).toBe('ultra')
+  })
+
+  it('revoking only test_group Ultra keeps Stripe Flow', () => {
+    const grants: EntitlementGrant[] = [
+      flowGrant(),
+      {
+        ...buildTestGroupUltraGrant({
+          id: 'tg-ultra',
+          userId: 'u1',
+          organizationId: null,
+          testGroupId: 'group-1',
+          activatedAt: '2026-01-01T00:00:00.000Z',
+          ultraEndsAt: '2026-04-01T00:00:00.000Z',
+        }),
+        revokedAt: '2026-02-01T00:00:00.000Z',
+      },
+    ]
+    expect(
+      resolveEffectivePlan(grants, null, new Date('2026-02-15T00:00:00.000Z')),
+    ).toBe('flow')
+  })
+})
+
+describe('demo local activation', () => {
+  beforeEach(() => {
+    setDemoTestGroupStorage(createMemoryStorage())
+  })
+
+  afterEach(() => {
+    writeDemoTestGroups([])
+    writeDemoTestGroupMembers([])
+    writeDemoEntitlementGrants([])
+    setDemoTestGroupStorage(null)
+  })
+
+  it('creates, assigns, activates Ultra for 3 months', () => {
+    const group = createDemoTestGroup({
+      organizationId: 'demo-org',
+      name: 'Kohorte A',
+      createdBy: 'demo-admin',
+    })
+    assignDemoMember({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      assignedBy: 'demo-admin',
+    })
+
+    const activatedAt = new Date('2026-03-10T08:00:00.000Z')
+    const result = activateDemoTestGroup(group.id, activatedAt)
+    expect(result.membersGranted).toBe(1)
+    expect(result.ultraEndsAt).toBe('2026-06-10T08:00:00.000Z')
+
+    const grants = readDemoEntitlementGrants()
+    expect(grants).toHaveLength(1)
+    expect(grants[0]?.source).toBe('test_group')
+    expect(grants[0]?.planId).toBe('ultra')
+    expect(grants[0]?.endsAt).toBe(result.ultraEndsAt)
+  })
+
+  it('unassign after activation revokes only test_group Ultra', () => {
+    writeDemoEntitlementGrants([flowGrant()])
+    const group = createDemoTestGroup({
+      organizationId: 'demo-org',
+      name: 'Kohorte B',
+      createdBy: 'demo-admin',
+    })
+    assignDemoMember({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      assignedBy: 'demo-admin',
+    })
+    activateDemoTestGroup(group.id, new Date('2026-03-01T00:00:00.000Z'))
+    unassignDemoMember(group.id, 'demo-student-1')
+
+    const grants = readDemoEntitlementGrants()
+    const flow = grants.find((g) => g.planId === 'flow')
+    const ultra = grants.find((g) => g.planId === 'ultra')
+    expect(flow?.revokedAt).toBeNull()
+    expect(ultra?.revokedAt).toBeTruthy()
+    expect(
+      resolveEffectivePlan(grants, null, new Date('2026-03-15T00:00:00.000Z')),
+    ).toBe('flow')
+  })
+})

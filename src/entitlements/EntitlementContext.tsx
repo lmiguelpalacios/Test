@@ -20,6 +20,7 @@ import {
   canOpenCatalogTask as canOpenCatalogTaskPure,
   claimCatalogTaskLocal,
 } from './freeCatalog'
+import { readDemoEntitlementGrants } from '../testGroups/localStore'
 import {
   readDebugPlanOverride,
   readLocalFreeOpens,
@@ -110,7 +111,8 @@ export function EntitlementProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (mode !== 'supabase' || !user) {
-      setGrants([])
+      // Demo/Preview: optional local test_group / Flow grants from Testgruppen UI.
+      setGrants(readDemoEntitlementGrants())
       setRemotePlan(null)
       setFreeOpens(readLocalFreeOpens())
       setLoading(false)
@@ -179,6 +181,12 @@ export function EntitlementProvider({ children }: { children: ReactNode }) {
     if (remotePlan) return remotePlan
     if (grants.length > 0) {
       return resolveEffectivePlan(grants, activeOrganizationId)
+    }
+    if (mode === 'local') {
+      const demoGrants = readDemoEntitlementGrants()
+      if (demoGrants.length > 0) {
+        return resolveEffectivePlan(demoGrants, activeOrganizationId)
+      }
     }
     return DEFAULT_PLAN_ID
   }, [mode, remotePlan, grants, activeOrganizationId])

@@ -20,7 +20,8 @@ export const FEATURE_MATRIX: FeatureRow[] = [
   {
     id: 'test_groups',
     label: 'Testgruppen',
-    description: 'Klassen oder Kohorten für zugewiesene Tests.',
+    description:
+      'Einfache Kohorten: zuweisen und Ultra für 3 Monate freischalten (nicht Stripe).',
     availability: {
       free: 'no',
       flow: 'yes',
