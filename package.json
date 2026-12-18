@@ -9,7 +9,7 @@
     "build:preview": "tsc -b && NORDLICHT_PREVIEW_BUILD=1 vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "typecheck": "tsc -b --pretty false",
+    "typecheck": "tsc -b --pretty false && tsc -p functions/tsconfig.json --pretty false",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -21,6 +21,7 @@
     "react-router-dom": "^7.18.4"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
@@ -29,6 +30,7 @@
     "oxlint": "^1.81.0",
     "typescript": "~6.0.2",
     "vite": "^8.3.0",
-    "vitest": "^5.0.3"
+    "vitest": "^5.0.3",
+    "wrangler": "^4.176.0"
   }
 }

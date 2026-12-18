@@ -1,0 +1,212 @@
+import type { EntitlementAction } from '../../src/stripe/entitlementMap'
+
+type AdminOptions = {
+  supabaseUrl: string
+  serviceRoleKey: string
+}
+
+async function rest(
+  options: AdminOptions,
+  path: string,
+  init: RequestInit & { prefer?: string } = {},
+): Promise<Response> {
+  const headers = new Headers(init.headers)
+  headers.set('apikey', options.serviceRoleKey)
+  headers.set('Authorization', `Bearer ${options.serviceRoleKey}`)
+  headers.set('Content-Type', 'application/json')
+  if (init.prefer) headers.set('Prefer', init.prefer)
+  return fetch(`${options.supabaseUrl}/rest/v1/${path}`, {
+    ...init,
+    headers,
+  })
+}
+
+export async function getStripeCustomerId(
+  options: AdminOptions,
+  userId: string,
+): Promise<string | null> {
+  const response = await rest(
+    options,
+    `stripe_customers?user_id=eq.${encodeURIComponent(userId)}&select=stripe_customer_id`,
+  )
+  if (!response.ok) return null
+  const rows = (await response.json()) as Array<{ stripe_customer_id?: string }>
+  return rows[0]?.stripe_customer_id ?? null
+}
+
+export async function upsertStripeCustomer(options: {
+  admin: AdminOptions
+  userId: string
+  stripeCustomerId: string
+  email: string | null
+}): Promise<void> {
+  await rest(options.admin, 'stripe_customers', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates,return=minimal',
+    body: JSON.stringify({
+      user_id: options.userId,
+      stripe_customer_id: options.stripeCustomerId,
+      email: options.email,
+      updated_at: new Date().toISOString(),
+    }),
+  })
+}
+
+export async function claimWebhookEvent(options: {
+  admin: AdminOptions
+  eventId: string
+  eventType: string
+  summary?: Record<string, unknown>
+}): Promise<'new' | 'duplicate' | 'unavailable'> {
+  const response = await rest(options.admin, 'stripe_webhook_events', {
+    method: 'POST',
+    prefer: 'return=minimal',
+    body: JSON.stringify({
+      event_id: options.eventId,
+      event_type: options.eventType,
+      payload_summary: options.summary ?? {},
+    }),
+  })
+  if (response.status === 201 || response.status === 200) return 'new'
+  if (response.status === 409) return 'duplicate'
+  // Table missing (migration not applied) or other error — continue without hard fail.
+  const text = await response.text()
+  if (response.status === 404 || text.includes('stripe_webhook_events')) {
+    return 'unavailable'
+  }
+  // Unique violation often 409; PostgREST may return 23505 in body with 409.
+  if (text.includes('duplicate') || text.includes('23505')) return 'duplicate'
+  return 'unavailable'
+}
+
+export async function findUserIdForCustomer(
+  options: AdminOptions,
+  stripeCustomerId: string,
+): Promise<string | null> {
+  const response = await rest(
+    options,
+    `stripe_customers?stripe_customer_id=eq.${encodeURIComponent(stripeCustomerId)}&select=user_id`,
+  )
+  if (!response.ok) return null
+  const rows = (await response.json()) as Array<{ user_id?: string }>
+  return rows[0]?.user_id ?? null
+}
+
+export async function applyEntitlementAction(options: {
+  admin: AdminOptions
+  userId: string
+  action: EntitlementAction
+}): Promise<{ applied: boolean; detail: string }> {
+  const { action, userId, admin } = options
+  if (action.type === 'ignore') {
+    return { applied: false, detail: action.reason }
+  }
+
+  if (action.type === 'grant') {
+    // Idempotent on source_ref: skip if an active grant with same ref exists.
+    const existing = await rest(
+      admin,
+      `user_entitlements?user_id=eq.${encodeURIComponent(userId)}&source=eq.stripe&source_ref=eq.${encodeURIComponent(action.sourceRef)}&revoked_at=is.null&select=id`,
+    )
+    if (existing.ok) {
+      const rows = (await existing.json()) as unknown[]
+      if (rows.length > 0) {
+        return { applied: false, detail: 'already_granted' }
+      }
+    }
+
+    const insert = await rest(admin, 'user_entitlements', {
+      method: 'POST',
+      prefer: 'return=minimal',
+      body: JSON.stringify({
+        user_id: userId,
+        plan_id: action.planId,
+        source: 'stripe',
+        source_ref: action.sourceRef,
+        ends_at: action.endsAt,
+        metadata: action.metadata,
+        updated_at: new Date().toISOString(),
+      }),
+    })
+    if (!insert.ok) {
+      return { applied: false, detail: `grant_failed_${insert.status}` }
+    }
+    return { applied: true, detail: `granted_${action.planId}` }
+  }
+
+  if (action.type === 'renew') {
+    const patch = await rest(
+      admin,
+      `user_entitlements?user_id=eq.${encodeURIComponent(userId)}&source=eq.stripe&source_ref=eq.${encodeURIComponent(action.sourceRef)}&plan_id=eq.ultra&revoked_at=is.null`,
+      {
+        method: 'PATCH',
+        prefer: 'return=minimal',
+        body: JSON.stringify({
+          ends_at: action.endsAt,
+          metadata: action.metadata,
+          updated_at: new Date().toISOString(),
+        }),
+      },
+    )
+    if (patch.ok) {
+      // If no row matched, grant fresh.
+      const check = await rest(
+        admin,
+        `user_entitlements?user_id=eq.${encodeURIComponent(userId)}&source=eq.stripe&source_ref=eq.${encodeURIComponent(action.sourceRef)}&plan_id=eq.ultra&revoked_at=is.null&select=id`,
+      )
+      if (check.ok) {
+        const rows = (await check.json()) as unknown[]
+        if (rows.length > 0) {
+          return { applied: true, detail: 'renewed_ultra' }
+        }
+      }
+    }
+
+    const insert = await rest(admin, 'user_entitlements', {
+      method: 'POST',
+      prefer: 'return=minimal',
+      body: JSON.stringify({
+        user_id: userId,
+        plan_id: 'ultra',
+        source: 'stripe',
+        source_ref: action.sourceRef,
+        ends_at: action.endsAt,
+        metadata: action.metadata,
+        updated_at: new Date().toISOString(),
+      }),
+    })
+    if (!insert.ok) {
+      return { applied: false, detail: `renew_failed_${insert.status}` }
+    }
+    return { applied: true, detail: 'granted_ultra_on_renew' }
+  }
+
+  // revoke
+  const now = new Date().toISOString()
+  const filters = [
+    `user_id=eq.${encodeURIComponent(userId)}`,
+    'source=eq.stripe',
+    'revoked_at=is.null',
+  ]
+  if (action.ultraOnly || action.planId === 'ultra') {
+    filters.push('plan_id=eq.ultra')
+  } else if (action.planId === 'flow') {
+    filters.push('plan_id=eq.flow')
+  }
+  if (action.sourceRef) {
+    filters.push(`source_ref=eq.${encodeURIComponent(action.sourceRef)}`)
+  }
+
+  const response = await rest(admin, `user_entitlements?${filters.join('&')}`, {
+    method: 'PATCH',
+    prefer: 'return=minimal',
+    body: JSON.stringify({
+      revoked_at: now,
+      updated_at: now,
+    }),
+  })
+  if (!response.ok) {
+    return { applied: false, detail: `revoke_failed_${response.status}` }
+  }
+  return { applied: true, detail: `revoked_${action.reason}` }
+}
