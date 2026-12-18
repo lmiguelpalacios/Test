@@ -75,8 +75,12 @@ Copy the signing secret into `STRIPE_WEBHOOK_SECRET` (Pages secret / Worker secr
 
 Code allowlist in `src/build/previewDemoBuild.ts`: branch **`cursor/stripe-checkout-573c`** only.
 
-- On Cloudflare Pages Git builds for that branch: Vite does **not** strip `VITE_SUPABASE_*` (unlike other Preview branches).
-- Build **requires** Preview env `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` (handels host enforced).
+- On Cloudflare Pages Git builds for that branch: Vite does **not** strip Supabase for the SPA (unlike other Preview branches).
+- Build **requires** a public handels pair (host enforced). Resolution order:
+  1. `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` (same names as Production), or
+  2. Preview Function secrets `SUPABASE_URL` + `SUPABASE_ANON_KEY` (anon only — never `SUPABASE_SERVICE_ROLE_KEY`).
+- Vite **bakes** the resolved pair into `import.meta.env.VITE_*` so Online UI works even when Preview only has Function-named secrets.
+- **Scope:** Production `VITE_*` does **not** apply to Preview builds — set Preview vars, or rely on Preview `SUPABASE_*`.
 - All other Preview branches stay Demo. Production `main` unchanged.
 - Local `npm run build:preview` (`NORDLICHT_PREVIEW_BUILD=1`) stays Demo.
 
@@ -84,10 +88,10 @@ Code allowlist in `src/build/previewDemoBuild.ts`: branch **`cursor/stripe-check
 
 | Name | Notes |
 |------|--------|
-| `VITE_SUPABASE_URL` | handels URL host `kicwytgtrdadrhhlfrnn.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | handels anon only |
+| `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` | Preferred; mirror Production (handels host + anon) |
+| or `SUPABASE_URL` / `SUPABASE_ANON_KEY` | Already used by Functions — accepted as Online bake fallback |
 | `VITE_DATA_BACKEND` | optional `supabase` |
-| Function secrets | already documented above (`STRIPE_*`, `SUPABASE_*` runtime — not Vite) |
+| Never bake | `SUPABASE_SERVICE_ROLE_KEY`, Stripe secrets |
 
 #### Supabase Auth redirects Miguel must add (handels project only)
 
