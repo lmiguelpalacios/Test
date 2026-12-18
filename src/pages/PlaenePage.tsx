@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react'
 import { Check, Minus } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 import { DemoBanner } from '../components/DemoBanner'
 import { PageHeader } from '../components/PageHeader'
 import { PlanBadge } from '../components/PlanBadge'
@@ -12,7 +14,15 @@ import {
   formatPlanBillingNote,
   formatPlanPrice,
   type FeatureAvailability,
+  type PlanId,
 } from '../plans'
+import {
+  createCheckoutSession,
+  createPortalSession,
+  fetchStripeConfig,
+  type StripeCheckoutPlanId,
+  type StripeConfigResponse,
+} from '../stripe'
 
 function AvailabilityMark({ value }: { value: FeatureAvailability }) {
   if (value === 'yes') {
@@ -36,8 +46,110 @@ function AvailabilityMark({ value }: { value: FeatureAvailability }) {
   )
 }
 
+function ctaLabel(options: {
+  planId: PlanId
+  isCurrent: boolean
+  checkoutAvailable: boolean
+  online: boolean
+}): string {
+  if (options.isCurrent) return 'Aktueller Plan'
+  if (options.planId === 'free') return 'Free ist Standard'
+  if (!options.online) return `${PLANS[options.planId].label} — nur online`
+  if (!options.checkoutAvailable) return `${PLANS[options.planId].label} (Demo)`
+  return `${PLANS[options.planId].label} wählen`
+}
+
 export function PlaenePage() {
-  const { planId: currentPlanId, hasFullCatalog } = useEntitlement()
+  const { planId: currentPlanId, hasFullCatalog, refresh } = useEntitlement()
+  const { mode, session, user } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [stripeConfig, setStripeConfig] = useState<StripeConfigResponse | null>(
+    null,
+  )
+  const [busyPlan, setBusyPlan] = useState<StripeCheckoutPlanId | null>(null)
+  const [portalBusy, setPortalBusy] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [statusNote, setStatusNote] = useState<string | null>(null)
+
+  const online = mode === 'supabase' && Boolean(user && session?.access_token)
+  const checkoutAvailable = Boolean(stripeConfig?.available)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetchStripeConfig(controller.signal).then(setStripeConfig)
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const checkout = searchParams.get('checkout')
+    if (!checkout) return
+    if (checkout === 'success') {
+      setStatusNote(
+        'Zahlung bei Stripe ok — Plan erscheint, sobald der Webhook `user_entitlements` schreiben kann (handels-Migrationen nötig). Kurz warten, dann Seite neu laden.',
+      )
+      void refresh()
+      // Second refresh after Stripe → Preview webhook latency.
+      window.setTimeout(() => {
+        void refresh()
+      }, 2500)
+    } else if (checkout === 'cancel') {
+      setStatusNote('Checkout abgebrochen — es wurde nichts berechnet.')
+    }
+    const next = new URLSearchParams(searchParams)
+    next.delete('checkout')
+    next.delete('plan')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams, refresh])
+
+  async function startCheckout(planId: StripeCheckoutPlanId) {
+    setActionError(null)
+    if (!online || !session?.access_token) {
+      setActionError('Checkout braucht eine Online-Anmeldung (handels).')
+      return
+    }
+    if (!checkoutAvailable) {
+      setActionError(
+        'Stripe Checkout ist hier nicht konfiguriert (Preview/Demo ohne Secrets).',
+      )
+      return
+    }
+    setBusyPlan(planId)
+    const result = await createCheckoutSession({
+      planId,
+      accessToken: session.access_token,
+      successUrl: `${window.location.origin}/plaene?checkout=success&plan=${planId}`,
+      cancelUrl: `${window.location.origin}/plaene?checkout=cancel`,
+    })
+    setBusyPlan(null)
+    if (!result.ok) {
+      setActionError(result.error)
+      return
+    }
+    window.location.assign(result.url)
+  }
+
+  async function openPortal() {
+    setActionError(null)
+    if (!online || !session?.access_token) {
+      setActionError('Kundenportal braucht eine Online-Anmeldung.')
+      return
+    }
+    if (!checkoutAvailable) {
+      setActionError('Kundenportal ist hier nicht konfiguriert (Demo).')
+      return
+    }
+    setPortalBusy(true)
+    const result = await createPortalSession({
+      accessToken: session.access_token,
+      returnUrl: `${window.location.origin}/plaene`,
+    })
+    setPortalBusy(false)
+    if (!result.ok) {
+      setActionError(result.error)
+      return
+    }
+    window.location.assign(result.url)
+  }
 
   return (
     <div className="page-stack plans-page">
@@ -54,15 +166,30 @@ export function PlaenePage() {
           FiBuFlow für Lernen, Üben und Klasse
         </h2>
         <p className="plans-intro-lead">
-          Wähle den Tarif, der zu dir passt. Zahlung und Freischaltung folgen in
-          einem späteren Schritt — hier siehst du Preise und Leistungen.
+          Flow einmalig, Ultra monatlich — Checkout über Stripe Testmodus.
+          Online-Anmeldung (handels) nötig; die Stripe-Checkout-Preview-Branch
+          kann Online sein, andere Previews bleiben Demo.
         </p>
       </section>
+
+      {statusNote ? (
+        <p className="panel-note" role="status">
+          {statusNote}
+        </p>
+      ) : null}
+      {actionError ? (
+        <p className="panel-note plans-action-error" role="alert">
+          {actionError}
+        </p>
+      ) : null}
 
       <section className="plans-grid" aria-label="Tarife">
         {PLAN_ORDER.map((id) => {
           const plan = PLANS[id]
           const isCurrent = id === currentPlanId
+          const paid = id === 'flow' || id === 'ultra'
+          const canCheckout =
+            paid && online && checkoutAvailable && !isCurrent
           return (
             <article
               key={plan.id}
@@ -116,19 +243,60 @@ export function PlaenePage() {
                   ? hasFullCatalog
                     ? 'Dein aktueller Tarif — voller Katalog freigeschaltet.'
                     : 'Dein aktueller Tarif — eine Aufgabe pro Themenkategorie.'
-                  : 'Checkout folgt mit Stripe — noch keine Zahlung.'}
+                  : !online
+                    ? 'Checkout nur im Online-Modus (angemeldet).'
+                    : !checkoutAvailable
+                      ? 'Stripe-Secrets fehlen — Preview/Demo ohne Zahlung.'
+                      : 'Weiterleitung zu Stripe Checkout (Testmodus).'}
               </p>
               <button
                 type="button"
                 className={`btn ${plan.highlighted ? 'btn-primary' : 'btn-secondary'} plan-card-cta`}
-                disabled
-                title="Checkout kommt mit Stripe (späterer PR)"
+                disabled={!canCheckout || busyPlan !== null || isCurrent}
+                title={
+                  canCheckout
+                    ? `Stripe Checkout für ${plan.label} (Test)`
+                    : 'Checkout nicht verfügbar in diesem Kontext'
+                }
+                onClick={() => {
+                  if (id === 'flow' || id === 'ultra') {
+                    void startCheckout(id)
+                  }
+                }}
               >
-                {isCurrent ? 'Aktueller Plan' : `${plan.label} wählen`}
+                {busyPlan === id
+                  ? 'Weiterleitung…'
+                  : ctaLabel({
+                      planId: id,
+                      isCurrent,
+                      checkoutAvailable,
+                      online,
+                    })}
               </button>
             </article>
           )
         })}
+      </section>
+
+      <section className="panel" aria-labelledby="plans-portal-title">
+        <header className="panel-header">
+          <h2 id="plans-portal-title" className="panel-title">
+            Abo verwalten
+          </h2>
+        </header>
+        <p className="panel-meta">
+          Ultra kündigen oder Zahlungsmethode ändern — Stripe Kundenportal
+          (Testmodus). Flow bleibt nach Kauf lifetime und wird durch Ultra-Kündigung
+          nicht entzogen.
+        </p>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={!online || !checkoutAvailable || portalBusy}
+          onClick={() => void openPortal()}
+        >
+          {portalBusy ? 'Öffne Portal…' : 'Stripe Kundenportal'}
+        </button>
       </section>
 
       <section className="panel plans-matrix-panel" aria-labelledby="plans-matrix-title">
