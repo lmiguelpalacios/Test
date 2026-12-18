@@ -350,7 +350,10 @@ export function PlaenePage() {
         }
       >
         <p className="panel-note" role="status">
-          Ultra-Coaching ist für deinen Tarif freigeschaltet.
+          Ultra-Coaching ist freigeschaltet.{' '}
+          <Link to="/ueben/generator" className="text-link">
+            Zum Aufgaben-Generator
+          </Link>
         </p>
       </FeatureGate>
 
