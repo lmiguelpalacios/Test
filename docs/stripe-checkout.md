@@ -100,6 +100,10 @@ Migration: `supabase/migrations/20261218130000_stripe_entitlements.sql`
 
 Depends on PR2 `user_entitlements`. **Do not apply to handels without Miguel OK.**
 
+## Wrangler / Pages note
+
+`wrangler.json` is a **Pages** config (`pages_build_output_dir`). It must **not** include Workers-only keys like `assets` or `previews` — those fail the Pages CI validation step. Price IDs live in `vars` (non-secret) and/or code defaults.
+
 ## Local check
 
 ```bash
