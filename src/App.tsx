@@ -54,6 +54,7 @@ import {
   UebenCatalogTaskPage,
   UebenTaskPage,
 } from './pages/UebenPage'
+import { UltraGeneratorPage } from './components/ultra/UltraGeneratorPage'
 import {
   CustomersPage,
   InvoiceDetailPage,
@@ -88,6 +89,7 @@ export default function App() {
                     />
                     <Route path="ueben" element={<UebenLayout />}>
                       <Route index element={<UebenOverviewPage />} />
+                      <Route path="generator" element={<UltraGeneratorPage />} />
                       <Route path="themen/:themeId" element={<UebenThemeOverviewPage />} />
                       <Route
                         path="themen/:themeId/:taskId"
