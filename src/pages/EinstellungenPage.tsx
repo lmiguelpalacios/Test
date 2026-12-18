@@ -69,7 +69,10 @@ export function EinstellungenPage() {
           </div>
           <div>
             <dt>Hinweis</dt>
-            <dd>Zahlung über Stripe folgt später (Testmodus).</dd>
+            <dd>
+              Stripe Checkout (Testmodus) unter Pläne — Preview ohne Secrets
+              bleibt Demo.
+            </dd>
           </div>
         </dl>
         <p className="panel-meta">{plan.tagline}</p>

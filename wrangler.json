@@ -1,9 +1,14 @@
 {
   "name": "test",
   "compatibility_date": "2026-10-09",
+  "pages_build_output_dir": "./dist",
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"
   },
-  "previews": {}
+  "previews": {},
+  "vars": {
+    "STRIPE_PRICE_FLOW": "price_1UnqgYBOEVsCfpd5awpLMmhY",
+    "STRIPE_PRICE_ULTRA": "price_1UnqgsBOEVsCfpd5uILO3QGJ"
+  }
 }
