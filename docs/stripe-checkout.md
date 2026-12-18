@@ -137,14 +137,18 @@ Idempotency: `stripe_webhook_events.event_id` unique insert (migration repo-only
 3. `/plaene` → Flow/Ultra CTAs enabled when signed in.
 4. Stripe test card Checkout completes; webhook hits Preview `/api/stripe/webhook`.
 
-## DB (repo only)
+## DB (repo only — blocked on handels until Freigabe)
 
-Migration: `supabase/migrations/20261218130000_stripe_entitlements.sql`
+**Root cause of “payment ok, plan unchanged” (2026-12-18):** nordlicht-handels has **neither** PR2 nor PR3 Stripe tables (`user_entitlements`, `stripe_customers`, `stripe_webhook_events` all missing). Checkout + webhook mapping work; grants cannot persist. Webhook returns **503 `schema_missing`** until migrations are applied (Stripe retries; no false 200 ack).
 
-- `stripe_customers` — user ↔ Stripe Customer
-- `stripe_webhook_events` — event idempotency
+Apply **in order** on handels only after Miguel OK:
 
-Depends on PR2 `user_entitlements`. **Do not apply to handels without Miguel OK.**
+1. `supabase/migrations/20261218120000_entitlements_v1.sql` — `user_entitlements`, Free opens, `get_effective_plan`
+2. `supabase/migrations/20261218130000_stripe_entitlements.sql` — `stripe_customers`, `stripe_webhook_events`
+
+Then resend recent `checkout.session.completed` from Stripe Dashboard (Workbench → webhook `we_1Unyx1…`) or wait for automatic retries.
+
+Findings: store `internal/pr3-webhook-entitlements.md`.
 
 ## Wrangler / Pages note
 
