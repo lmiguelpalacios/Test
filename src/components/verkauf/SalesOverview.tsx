@@ -21,7 +21,7 @@ const STATUS_FILTERS: Array<{ id: 'alle' | InvoiceStatus; label: string }> = [
 ]
 
 export function SalesOverview() {
-  const { sales, persistWarning, isLocalDemoMode, vatEnabled } = useAccounting()
+  const { sales, persistWarning, vatEnabled } = useAccounting()
   const [statusFilter, setStatusFilter] = useState<'alle' | InvoiceStatus>('alle')
   const [query, setQuery] = useState('')
 
@@ -57,21 +57,10 @@ export function SalesOverview() {
 
   return (
     <div className="page-stack">
-      <DemoBanner
-        detail={
-          persistWarning ??
-          (isLocalDemoMode
-            ? 'Verkauf erzeugt Buchungen nur über das zentrale Journal (localStorage).'
-            : 'Verkauf bucht und zahlt über Supabase-RPCs (book_sales_invoice / record_sales_payment). Online-Modus — nordlicht-handels.')
-        }
-      />
+      <DemoBanner detail={persistWarning} />
       <PageHeader
         title="Verkauf"
-        subtitle={
-          isLocalDemoMode
-            ? 'Kundenrechnungen · lokale Lernsimulation'
-            : 'Kundenrechnungen · Online-Modus (nordlicht-handels)'
-        }
+        subtitle="Kundenrechnungen und Zahlungseingänge"
         actions={
           <div className="page-actions-row">
             <Link to="/verkauf/neu" className="btn btn-primary">

@@ -90,12 +90,7 @@ export function DashboardPage() {
 
   return (
     <div className="page-stack learn-home">
-      <DemoBanner
-        detail={
-          persistWarning ??
-          'Fortschritt und Journal bleiben lokal im Demo-Modus bzw. in der Organisation online.'
-        }
-      />
+      <DemoBanner detail={persistWarning} />
 
       <section className="home-hero" aria-labelledby="home-greeting">
         <div className="home-hero-copy">
@@ -104,8 +99,8 @@ export function DashboardPage() {
             {greeting}, {displayName}
           </h1>
           <p className="home-lead">
-            {companyInfo.name} — lerne Buchungssätze am Schulkontenrahmen, übe nur mit
-            schlüsselreifen Aufgaben und behalte deinen Stand im Blick.
+            {companyInfo.name} — Buchungssätze lernen, üben und den Fortschritt im Blick
+            behalten.
           </p>
           <div className="home-cta-row">
             {continueUnit ? (

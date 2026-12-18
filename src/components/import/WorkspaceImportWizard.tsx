@@ -10,6 +10,21 @@ import {
 
 type Step = 'idle' | 'preview' | 'done'
 
+const COUNT_LABELS: Record<string, string> = {
+  journalEntries: 'Buchungen',
+  customers: 'Kunden',
+  products: 'Produkte',
+  salesInvoices: 'Ausgangsrechnungen',
+  salesPayments: 'Zahlungseingänge',
+  suppliers: 'Lieferanten',
+  purchaseOrders: 'Bestellungen',
+  goodsReceipts: 'Wareneingänge',
+  vendorInvoices: 'Eingangsrechnungen',
+  vendorPayments: 'Zahlungsausgänge',
+  stockMovements: 'Bestandsbewegungen',
+  learningProgress: 'Lernfortschritt',
+}
+
 export function WorkspaceImportWizard() {
   const { reloadFromBackend, isLocalDemoMode } = useAccounting()
   const { refresh } = useOrg()
@@ -38,10 +53,10 @@ export function WorkspaceImportWizard() {
   if (isLocalDemoMode || !available) {
     return (
       <div className="panel">
-        <h2 className="panel-title">Workspace-Import</h2>
+        <h2 className="panel-title">Übungsstand übernehmen</h2>
         <p className="panel-meta">
-          Nur im Supabase-Modus mit Owner-Organisation. Lokal bleibt der Demo-Stand im
-          Browser — kein Auto-Upload.
+          Online und als Inhaber kannst du einen lokalen Übungsstand in deine Klasse
+          übernehmen.
         </p>
       </div>
     )
@@ -52,7 +67,7 @@ export function WorkspaceImportWizard() {
     setInfo(undefined)
     setConfirmed(false)
     if (!localPreview) {
-      setError('Kein lokaler Workspace im Browser gefunden.')
+      setError('Kein lokaler Übungsstand gefunden.')
       return
     }
     const payload = {
@@ -92,9 +107,9 @@ export function WorkspaceImportWizard() {
       return
     }
     if (result.alreadyImported) {
-      setInfo('Dieser Stand wurde bereits importiert (gleicher Inhalt-Hash) — kein Doppelimport.')
+      setInfo('Dieser Stand wurde bereits übernommen — kein Doppelimport.')
     } else {
-      setInfo(`Import erfolgreich${result.batchId ? ` (Batch ${result.batchId})` : ''}.`)
+      setInfo('Import erfolgreich.')
     }
     await refresh()
     await reloadFromBackend()
@@ -103,27 +118,23 @@ export function WorkspaceImportWizard() {
 
   return (
     <div className="panel import-wizard">
-      <h2 className="panel-title">Lokalen Übungsstand importieren</h2>
+      <h2 className="panel-title">Lokalen Übungsstand übernehmen</h2>
       <p className="panel-meta">
-        Expliziter Wizard: Vorschau → Bestätigung → idempotenter Import (Hash). Kein
-        stiller Upload bei Login. localStorage wird danach nicht gelöscht.
+        Zuerst Vorschau, dann Bestätigung. Der lokale Stand bleibt im Browser erhalten.
       </p>
 
       {step === 'idle' || step === 'done' ? (
         <button type="button" className="btn btn-primary" onClick={() => void onPreview()}>
-          Vorschau aus localStorage laden
+          Vorschau laden
         </button>
       ) : null}
 
       {step === 'preview' && counts && contentHash ? (
         <div className="import-preview">
-          <p>
-            Inhalt-Hash: <code>{contentHash.slice(0, 16)}…</code>
-          </p>
           <ul className="import-counts">
             {Object.entries(counts).map(([key, value]) => (
               <li key={key}>
-                <strong>{key}</strong>: {value}
+                <strong>{COUNT_LABELS[key] ?? key}</strong>: {value}
               </li>
             ))}
           </ul>
@@ -133,7 +144,7 @@ export function WorkspaceImportWizard() {
               checked={confirmed}
               onChange={(event) => setConfirmed(event.target.checked)}
             />
-            Ich bestätige den Import in die aktive Organisation (Owner).
+            Ich bestätige den Import in die aktive Klasse (Inhaber).
           </label>
           <div className="auth-actions">
             <button

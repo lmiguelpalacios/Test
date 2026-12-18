@@ -9,19 +9,16 @@ export function ModeBadge({ compact = false }: { compact?: boolean }) {
 
   if (mode === 'local') {
     return (
-      <span className="demo-chip" title="Workspace v5 im Browser (localStorage)">
-        {compact ? 'Lokal' : 'Lokaler Demo-Modus'}
+      <span className="demo-chip" title="Übungsdaten bleiben in diesem Browser">
+        Demo
       </span>
     )
   }
 
   if (awaitingRemoteSession || !user) {
     return (
-      <span
-        className="mode-chip mode-chip-warn"
-        title="Online-Modus — Anmeldung nötig (nordlicht-handels)"
-      >
-        {compact ? 'Online…' : 'Online — Anmeldung erforderlich'}
+      <span className="mode-chip mode-chip-warn" title="Bitte anmelden">
+        {compact ? 'Online…' : 'Anmeldung erforderlich'}
       </span>
     )
   }
@@ -31,8 +28,8 @@ export function ModeBadge({ compact = false }: { compact?: boolean }) {
       className="mode-chip mode-chip-online"
       title={
         activeMembership
-          ? `Online · ${activeMembership.organizationName} (${activeMembership.role}) — nordlicht-handels`
-          : 'Online — nordlicht-handels'
+          ? `${activeMembership.organizationName} (${activeMembership.role})`
+          : 'Online'
       }
     >
       {compact

@@ -144,7 +144,7 @@ export class SupabaseWorkspaceRepository implements WorkspaceRepository {
         purchase: emptyPurchaseState(),
         learning: { progress: [], totalPoints: 0 },
         source: 'empty',
-        warning: `Supabase-Laden fehlgeschlagen: ${firstError.error.message}`,
+        warning: `Daten konnten nicht geladen werden: ${firstError.error.message}`,
       }
     }
 

@@ -12,7 +12,6 @@ export function AccountingOverview() {
     entries,
     totals,
     periodLabel,
-    persistSource,
     persistWarning,
     resetToDemo,
     isLocalDemoMode,
@@ -20,24 +19,13 @@ export function AccountingOverview() {
   } = useAccounting()
   const recent = entries.slice(0, 5)
 
-  const persistLabel =
-    persistSource === 'storage'
-      ? 'aus Browser-Speicher'
-      : persistSource === 'supabase'
-        ? 'aus Supabase-Organisation'
-        : persistSource === 'recovered-demo'
-          ? 'Demo nach Wiederherstellung'
-          : persistSource === 'empty'
-            ? 'noch keine Org-Daten'
-            : 'Demo-Daten'
-
   function handleReset() {
     if (!capabilities.resetDemo) {
-      window.alert('Demo-Reset ist im Supabase-Modus deaktiviert.')
+      window.alert('Zurücksetzen ist online nicht verfügbar.')
       return
     }
     const confirmed = window.confirm(
-      'Übungsstand zurücksetzen?\n\nAlle im Browser gespeicherten Journal-, Verkaufs-, Einkaufs- und Lernfortschrittsdaten werden durch die ursprünglichen Demo-Daten ersetzt.',
+      'Übungsstand zurücksetzen?\n\nJournal, Verkauf, Einkauf und Lernfortschritt werden durch die Demo-Daten ersetzt.',
     )
     if (confirmed) {
       resetToDemo()
@@ -46,17 +34,10 @@ export function AccountingOverview() {
 
   return (
     <div className="page-stack">
-      <DemoBanner
-        detail={
-          persistWarning ??
-          (isLocalDemoMode
-            ? `Journal ${persistLabel} · Änderungen werden lokal im Browser gespeichert.`
-            : `Journal ${persistLabel} · Buchungen/Zahlungen nur über freigeschaltete RPCs (kein manueller Journal-Editor).`)
-        }
-      />
+      <DemoBanner detail={persistWarning} />
       <PageHeader
         title="Buchhaltung"
-        subtitle={`${periodLabel} · gemeinsame Journal-Datenquelle`}
+        subtitle={`${periodLabel} · Journal und Konten`}
         actions={
           <div className="page-actions-row">
             {capabilities.manualJournal ? (
@@ -83,12 +64,12 @@ export function AccountingOverview() {
         <article className="kpi-card">
           <p className="kpi-label">Anzahl Buchungen</p>
           <p className="kpi-value">{totals.entryCount}</p>
-          <p className="kpi-hint">Aus gespeichertem Lernjournal</p>
+          <p className="kpi-hint">Im Journal</p>
         </article>
         <article className="kpi-card">
           <p className="kpi-label">Summe Soll</p>
           <p className="kpi-value">{formatCents(totals.totalDebitCents)}</p>
-          <p className="kpi-hint">Aus Buchungszeilen berechnet</p>
+          <p className="kpi-hint">Aus Buchungszeilen</p>
         </article>
         <article className="kpi-card">
           <p className="kpi-label">Summe Haben</p>
@@ -96,11 +77,13 @@ export function AccountingOverview() {
           <p className="kpi-hint">Muss der Summe Soll entsprechen</p>
         </article>
         <article className="kpi-card">
-          <p className="kpi-label">Persistenz</p>
+          <p className="kpi-label">Modus</p>
           <p className="kpi-value kpi-value-text">
-            {isLocalDemoMode ? 'localStorage' : 'Supabase'}
+            {isLocalDemoMode ? 'Demo' : 'Online'}
           </p>
-          <p className="kpi-hint">{persistLabel}</p>
+          <p className="kpi-hint">
+            {isLocalDemoMode ? 'In diesem Browser' : 'In deiner Organisation'}
+          </p>
         </article>
       </section>
 

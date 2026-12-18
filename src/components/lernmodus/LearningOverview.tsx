@@ -44,15 +44,10 @@ export function LearningOverview() {
 
   return (
     <div className="page-stack">
-      <DemoBanner
-        detail={
-          persistWarning ??
-          'Lernmodus: Antworten werden bewertet, erzeugen aber keine Journalbuchung — außer nach ausdrücklicher Bestätigung einer Übungsübernahme.'
-        }
-      />
+      <DemoBanner detail={persistWarning} />
       <PageHeader
         title="Üben"
-        subtitle="Nur schlüsselreife Demo-Aufgaben werden automatisch bewertet"
+        subtitle="Bewertete Übungsaufgaben"
         actions={
           <span className="panel-badge">
             <GraduationCap size={14} aria-hidden /> {completedCount}/
@@ -84,8 +79,8 @@ export function LearningOverview() {
 
       <section className="panel">
         <p className="panel-note">
-          Musterlösungen sind Lerninhalte. Workspace-Reset in der Buchhaltung löscht auch den
-          Lernfortschritt.
+          Prüfen speichert nur den Fortschritt. Eine Übernahme ins Journal brauchst du
+          extra zu bestätigen. Demo zurücksetzen löscht auch den Lernfortschritt.
         </p>
         <div className="sales-toolbar">
           <label className="form-field">

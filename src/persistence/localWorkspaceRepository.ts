@@ -69,7 +69,7 @@ export class LocalWorkspaceRepository implements WorkspaceRepository {
   async bookSalesInvoice(_invoiceId: string): Promise<ActionResult> {
     return {
       ok: false,
-      message: 'Lokaler Demo-Modus: Buchung läuft über AccountingContext.',
+      message: 'Buchung läuft im Demo-Modus lokal.',
     }
   }
 
@@ -79,14 +79,14 @@ export class LocalWorkspaceRepository implements WorkspaceRepository {
   ): Promise<ActionResult> {
     return {
       ok: false,
-      message: 'Lokaler Demo-Modus: Zahlung läuft über AccountingContext.',
+      message: 'Zahlung läuft im Demo-Modus lokal.',
     }
   }
 
   async bookVendorInvoice(_invoiceId: string): Promise<ActionResult> {
     return {
       ok: false,
-      message: 'Lokaler Demo-Modus: ER-Buchung läuft über AccountingContext.',
+      message: 'Eingangsrechnung wird im Demo-Modus lokal gebucht.',
     }
   }
 
@@ -96,7 +96,7 @@ export class LocalWorkspaceRepository implements WorkspaceRepository {
   ): Promise<ActionResult> {
     return {
       ok: false,
-      message: 'Lokaler Demo-Modus: ZA läuft über AccountingContext.',
+      message: 'Zahlungsausgang läuft im Demo-Modus lokal.',
     }
   }
 }

@@ -21,15 +21,10 @@ export function LernenOverviewPage() {
 
   return (
     <div className="page-stack">
-      <DemoBanner
-        detail={
-          persistWarning ??
-          'Inhalte stammen nur aus dem bestehenden Aufgabenkatalog und den Kursnotizen. Keine erfundenen Schlüssel.'
-        }
-      />
+      <DemoBanner detail={persistWarning} />
       <PageHeader
         title="Lernen"
-        subtitle="Elf Themen aus dem Kurskatalog — Theorie und Übungspfad"
+        subtitle="Themenbereiche mit Theorie und Übungspfad"
       />
 
       <section className="topic-grid" aria-label="Themenbereiche">
@@ -199,8 +194,8 @@ export function LernenUnitPage() {
           {unit.practicePath ? (
             <>
               <p className="learn-prose">
-                Diese Einheit hat eine schlüsselreife Demo-Aufgabe. Die Bewertung läuft im
-                Üben-Bereich; das Journal wird dabei nicht stillschweigend beschrieben.
+                Zu dieser Einheit gibt es eine bewertete Übung. Das Journal bleibt davon
+                unberührt, bis du eine Übernahme bestätigst.
               </p>
               {progress ? (
                 <p className="panel-note">
@@ -218,8 +213,7 @@ export function LernenUnitPage() {
             </>
           ) : (
             <p className="learn-prose">
-              Für diese Kursnotiz gibt es keinen Bewertungsschlüssel. Sie bleibt als
-              Hinweis sichtbar und wird nicht automatisch bewertet.
+              Für diese Einheit gibt es noch keine automatische Bewertung.
             </p>
           )}
         </article>

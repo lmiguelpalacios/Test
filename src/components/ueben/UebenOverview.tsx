@@ -19,15 +19,10 @@ export function UebenOverview() {
 
   return (
     <div className="page-stack">
-      <DemoBanner
-        detail={
-          persistWarning ??
-          'Themenbibliothek aus Kursquellen. Automatisch bewertet werden nur schlüsselreife Aufgaben. Ohne USt zuerst, dann mit USt.'
-        }
-      />
+      <DemoBanner detail={persistWarning} />
       <PageHeader
         title="Üben"
-        subtitle="Elf Themen · Filter nach Schwierigkeit, Typ und Umsatzsteuer"
+        subtitle="Themenbibliothek mit bewerteten Aufgaben"
         actions={
           <span className="panel-badge">
             <GraduationCap size={14} aria-hidden /> {completedCount}/{totalTasks} ·{' '}

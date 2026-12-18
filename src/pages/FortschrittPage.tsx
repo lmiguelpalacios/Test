@@ -25,15 +25,10 @@ export function FortschrittPage() {
 
   return (
     <div className="page-stack">
-      <DemoBanner
-        detail={
-          persistWarning ??
-          'Fortschritt je Aufgabe. Lehrer lesen später den Stand; die Punktzahl ändern sie nicht.'
-        }
-      />
+      <DemoBanner detail={persistWarning} />
       <PageHeader
         title="Fortschritt"
-        subtitle="Themenfortschritt und Aufgabenstand der Übungsbibliothek"
+        subtitle="Themen und Aufgaben auf einen Blick"
       />
 
       <section className="stat-row" aria-label="Kennzahlen">
@@ -154,8 +149,7 @@ export function FortschrittPage() {
           </table>
         </div>
         <p className="panel-footnote">
-          Nur schlüsselreife Aufgaben werden automatisch bewertet. Quellenkonflikte und
-          Aufgaben ohne Lösung bleiben sichtbar.
+          Nur schlüsselreife Aufgaben werden automatisch bewertet.
         </p>
       </section>
     </div>

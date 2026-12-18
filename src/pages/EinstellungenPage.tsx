@@ -7,7 +7,6 @@ import { WorkspaceImportWizard } from '../components/import/WorkspaceImportWizar
 import { PageHeader } from '../components/PageHeader'
 import { useAccounting } from '../accounting/AccountingContext'
 import { VAT_DISABLED_NOTE } from '../accounting/vat'
-import { isSupabaseConfigured } from '../supabase/env'
 
 export function EinstellungenPage() {
   const { mode, user, signOut } = useAuth()
@@ -17,7 +16,7 @@ export function EinstellungenPage() {
     activeMembership,
     setActiveOrganizationId,
   } = useOrg()
-  const { capabilities, persistSource, backendBusy, reloadFromBackend, vatEnabled, setVatEnabled } =
+  const { capabilities, backendBusy, reloadFromBackend, vatEnabled, setVatEnabled } =
     useAccounting()
   const [reloadMessage, setReloadMessage] = useState<string | undefined>()
   const [vatMessage, setVatMessage] = useState<string | undefined>()
@@ -26,18 +25,11 @@ export function EinstellungenPage() {
 
   return (
     <div className="page-stack">
-      {mode === 'local' ? (
-        <DemoBanner detail="Optionalen Online-Modus aktivieren: VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (siehe .env.example)." />
-      ) : (
-        <div className="demo-banner demo-banner-online" role="status">
-          Supabase-Modus — Daten kommen aus der Organisation; kein stiller Hybrid mit
-          localStorage-Journal.
-        </div>
-      )}
+      <DemoBanner />
 
       <PageHeader
         title="Einstellungen"
-        subtitle="Datenmodus, Organisation und Import"
+        subtitle="Konto, Klasse und Umsatzsteuer"
         actions={<ModeBadge />}
       />
 
@@ -45,28 +37,16 @@ export function EinstellungenPage() {
         <h2 className="panel-title">Über FiBuFlow</h2>
         <p className="panel-meta">
           FiBuFlow ist die Lern-App für Finanzbuchhaltung. Das Übungsunternehmen in den
-          Aufgaben bleibt Nordlicht Handels GmbH. Online-Backend: nur{' '}
-          <code>nordlicht-handels</code>.
+          Aufgaben bleibt Nordlicht Handels GmbH.
         </p>
       </section>
 
       <section className="panel">
-        <h2 className="panel-title">Datenmodus</h2>
+        <h2 className="panel-title">Konto</h2>
         <dl className="settings-dl">
           <div>
-            <dt>Aktiv</dt>
-            <dd>{mode === 'local' ? 'Lokal (Demo / localStorage v5)' : 'Supabase'}</dd>
-          </div>
-          <div>
-            <dt>Env konfiguriert</dt>
-            <dd>{isSupabaseConfigured() ? 'ja (URL + Anon-Key)' : 'nein → Demo'}</dd>
-          </div>
-          <div>
-            <dt>Persistenzquelle</dt>
-            <dd>
-              {persistSource}
-              {backendBusy ? ' · synchronisiert…' : ''}
-            </dd>
+            <dt>Modus</dt>
+            <dd>{mode === 'local' ? 'Demo' : 'Online'}</dd>
           </div>
           <div>
             <dt>Benutzer</dt>
@@ -82,9 +62,9 @@ export function EinstellungenPage() {
 
       {mode === 'supabase' ? (
         <section className="panel">
-          <h2 className="panel-title">Organisation</h2>
+          <h2 className="panel-title">Klasse</h2>
           {memberships.length === 0 ? (
-            <p className="panel-meta">Keine Mitgliedschaften — bitte über Auth-Gate anlegen.</p>
+            <p className="panel-meta">Noch keine Klasse — lass dich von deiner Lehrkraft einladen.</p>
           ) : (
             <ul className="org-list">
               {memberships.map((item) => (
@@ -112,13 +92,14 @@ export function EinstellungenPage() {
           <button
             type="button"
             className="btn btn-secondary"
+            disabled={backendBusy}
             onClick={() => {
               void reloadFromBackend().then(() =>
-                setReloadMessage('Org-Daten neu geladen.'),
+                setReloadMessage('Daten neu geladen.'),
               )
             }}
           >
-            Neu laden
+            {backendBusy ? 'Lädt…' : 'Neu laden'}
           </button>
           {reloadMessage ? <p className="auth-info">{reloadMessage}</p> : null}
         </section>
@@ -151,7 +132,7 @@ export function EinstellungenPage() {
         </label>
         <p className="panel-meta">
           {vatEnabled
-            ? 'Neue Buchungen in Verkauf, Einkauf, Produktstamm, manuellem Journal und Lernmodus erfassen 0 %, 7 % oder 19 %.'
+            ? 'Neue Buchungen erfassen 0 %, 7 % oder 19 %.'
             : VAT_DISABLED_NOTE}
         </p>
         {!canEditVat ? (
@@ -160,27 +141,23 @@ export function EinstellungenPage() {
         {vatMessage ? <p className="auth-info">{vatMessage}</p> : null}
       </section>
 
-      <section className="panel">
-        <h2 className="panel-title">Modul-Fähigkeiten</h2>
-        <ul className="capability-list">
-          {Object.entries(capabilities).map(([key, enabled]) => (
-            <li key={key} className={enabled ? 'cap-on' : 'cap-off'}>
-              <code>{key}</code>: {enabled ? 'aktiv' : 'lokal/gesperrt'}
-            </li>
-          ))}
-        </ul>
-        {!capabilities.learningPracticeJournal ? (
-          <p className="panel-meta">
-            Lern-Übungsbuchung ins Journal bleibt im Online-Modus gesperrt (RPC noch nicht
-            produktiv). Bewertung/Fortschritt sind möglich.
-          </p>
-        ) : null}
-        {!capabilities.manualJournal ? (
-          <p className="panel-meta">
-            Manuelle Journalbuchungen nur im lokalen Demo-Modus — online nur Booking-/Zahlungs-RPCs.
-          </p>
-        ) : null}
-      </section>
+      {!capabilities.learningPracticeJournal || !capabilities.manualJournal ? (
+        <section className="panel">
+          <h2 className="panel-title">Hinweise</h2>
+          {!capabilities.learningPracticeJournal ? (
+            <p className="panel-meta">
+              Übungsbuchungen ins Journal sind online noch nicht verfügbar. Bewertung und
+              Fortschritt funktionieren weiterhin.
+            </p>
+          ) : null}
+          {!capabilities.manualJournal ? (
+            <p className="panel-meta">
+              Manuelle Journalbuchungen sind online nicht verfügbar — Buchungen laufen über
+              Verkauf und Einkauf.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       <WorkspaceImportWizard />
     </div>

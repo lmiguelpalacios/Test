@@ -16,7 +16,7 @@ import { deriveVendorInvoiceStatus } from '../../purchase/recordVendorPayment'
 import { InvoiceStatusBadge } from '../verkauf/InvoiceStatusBadge'
 
 export function PurchaseOverview() {
-  const { purchase, persistWarning, isLocalDemoMode } = useAccounting()
+  const { purchase, persistWarning } = useAccounting()
   const openOrders = purchase.orders.filter((order) => {
     const status = derivePurchaseOrderStatus(order, purchase.receipts)
     return status === 'bestellt' || status === 'teilweise_geliefert'
@@ -31,16 +31,12 @@ export function PurchaseOverview() {
       <DemoBanner
         detail={
           persistWarning ??
-          'Eingangsrechnungen buchen ins zentrale Journal; Bestellung/WE allein erzeugen keine Buchung.'
+          'Bestellung und Wareneingang allein erzeugen keine Buchung.'
         }
       />
       <PageHeader
         title="Einkauf"
-        subtitle={
-          isLocalDemoMode
-            ? 'Bestellungen, Wareneingang, Eingangsrechnungen · lokale Lernsimulation'
-            : 'Bestellungen, Wareneingang, Eingangsrechnungen · Online-Modus (nordlicht-handels)'
-        }
+        subtitle="Bestellungen, Wareneingang und Eingangsrechnungen"
       />
 
       <section className="kpi-grid accounting-kpi-grid" aria-label="Einkaufskennzahlen">

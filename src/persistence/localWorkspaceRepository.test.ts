@@ -23,6 +23,6 @@ describe('LocalWorkspaceRepository', () => {
     const repo = new LocalWorkspaceRepository(createMemoryStorage())
     const book = await repo.bookSalesInvoice('inv-demo')
     expect(book.ok).toBe(false)
-    if (!book.ok) expect(book.message).toMatch(/AccountingContext/)
+    if (!book.ok) expect(book.message).toMatch(/Demo-Modus lokal/)
   })
 })

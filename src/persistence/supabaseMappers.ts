@@ -280,6 +280,6 @@ export function rpcErrorMessage(error: { message?: string } | null): string {
   if (/forbidden/i.test(raw)) return 'Keine Berechtigung für diese Organisation.'
   if (/not authenticated/i.test(raw)) return 'Nicht angemeldet.'
   if (/overpay|exceeds/i.test(raw)) return 'Zahlung würde den offenen Betrag überschreiten.'
-  if (/duplicate|unique/i.test(raw)) return 'Datensatz existiert bereits (Idempotenz).'
+  if (/duplicate|unique/i.test(raw)) return 'Datensatz existiert bereits.'
   return raw
 }
