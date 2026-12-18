@@ -3266,3 +3266,92 @@ button.text-link {
     width: 100%;
   }
 }
+
+/* --- Testgruppen (PR8) --- */
+.test-groups-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-end;
+}
+
+.test-groups-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: min(100%, 14rem);
+  flex: 1;
+}
+
+.test-groups-field span {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.test-groups-field input,
+.test-groups-assign select {
+  border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.12));
+  border-radius: 0.4rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--surface-raised, #fff);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.test-groups-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.test-groups-subtitle {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.test-groups-assign {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.test-groups-assign select {
+  min-width: min(100%, 18rem);
+  flex: 1;
+}
+
+.test-groups-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.test-groups-members li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08));
+}
+
+.test-groups-status-draft {
+  opacity: 0.85;
+}
+
+.test-groups-status-active {
+  color: var(--text-primary);
+}
+
+.test-groups-status-expired {
+  opacity: 0.7;
+}
