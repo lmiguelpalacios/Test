@@ -1,9 +1,16 @@
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react'
 import { DemoBanner } from '../components/DemoBanner'
 import { PageHeader } from '../components/PageHeader'
 import { useAccounting } from '../accounting/AccountingContext'
+import {
+  CatalogLockBadge,
+  UpgradeCallout,
+  claimReasonLabel,
+  useEntitlement,
+  type ClaimResult,
+} from '../entitlements'
 import {
   buildCurriculum,
   getCurriculumUnit,
@@ -72,6 +79,7 @@ export function LernenOverviewPage() {
 export function LernenTopicPage() {
   const { topicId = '' } = useParams()
   const { learning, persistWarning, vatEnabled } = useAccounting()
+  const { hasFullCatalog, canOpenCatalogTask, freeOpens } = useEntitlement()
   const area = useMemo(
     () => getTopicArea(topicId, vatEnabled, learning),
     [topicId, vatEnabled, learning],
@@ -99,29 +107,59 @@ export function LernenTopicPage() {
         }
       />
 
+      {!hasFullCatalog ? (
+        <UpgradeCallout
+          requiredPlan="flow"
+          compact
+          title="Free: eine Einheit in diesem Thema"
+          detail={
+            freeOpens[topicId]
+              ? `Freigeschaltet: ${freeOpens[topicId]}. Weitere Einheiten mit Flow oder Ultra.`
+              : 'Öffne eine Einheit — danach bleibt nur diese im Free-Tarif freigeschaltet.'
+          }
+        />
+      ) : null}
+
       <ul className="unit-list">
         {area.units.map((unit) => {
           const progress = progressById.get(unit.id)
+          const allowed = canOpenCatalogTask(area.id, unit.id)
           return (
             <li key={unit.id}>
-              <Link to={`/lernen/${area.id}/${unit.id}`} className="unit-row">
-                <div className="unit-row-main">
-                  <p className="unit-row-title">
-                    {unit.number != null ? `${unit.number}. ` : ''}
-                    {unit.title}
-                  </p>
-                  <p className="unit-row-meta">
-                    {LEARNING_DIFFICULTY_LABELS[unit.difficulty]} ·{' '}
-                    {statusLabel(unit.validationStatus)}
-                    {progress?.completed
-                      ? ' · abgeschlossen'
-                      : progress
-                        ? ` · ${progress.attempts}× versucht`
-                        : ''}
-                  </p>
+              {allowed ? (
+                <Link to={`/lernen/${area.id}/${unit.id}`} className="unit-row">
+                  <div className="unit-row-main">
+                    <p className="unit-row-title">
+                      {unit.number != null ? `${unit.number}. ` : ''}
+                      {unit.title}
+                    </p>
+                    <p className="unit-row-meta">
+                      {LEARNING_DIFFICULTY_LABELS[unit.difficulty]} ·{' '}
+                      {statusLabel(unit.validationStatus)}
+                      {progress?.completed
+                        ? ' · abgeschlossen'
+                        : progress
+                          ? ` · ${progress.attempts}× versucht`
+                          : ''}
+                    </p>
+                  </div>
+                  <ArrowRight size={18} aria-hidden />
+                </Link>
+              ) : (
+                <div className="unit-row catalog-task-locked">
+                  <div className="unit-row-main">
+                    <p className="unit-row-title catalog-task-locked-title">
+                      {unit.number != null ? `${unit.number}. ` : ''}
+                      {unit.title}
+                    </p>
+                    <p className="unit-row-meta">
+                      {LEARNING_DIFFICULTY_LABELS[unit.difficulty]} ·{' '}
+                      {statusLabel(unit.validationStatus)}
+                    </p>
+                    <CatalogLockBadge categoryId={area.id} taskId={unit.id} />
+                  </div>
                 </div>
-                <ArrowRight size={18} aria-hidden />
-              </Link>
+              )}
             </li>
           )
         })}
@@ -133,10 +171,30 @@ export function LernenTopicPage() {
 export function LernenUnitPage() {
   const { topicId = '', unitId = '' } = useParams()
   const { learning, persistWarning, vatEnabled } = useAccounting()
+  const { claimCatalogTask, canOpenCatalogTask, hasFullCatalog } = useEntitlement()
   const found = useMemo(
     () => getCurriculumUnit(unitId, vatEnabled, learning),
     [unitId, vatEnabled, learning],
   )
+  const [claim, setClaim] = useState<ClaimResult | null>(null)
+  const [claimLoading, setClaimLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    if (!found || found.area.id !== topicId) {
+      setClaimLoading(false)
+      return
+    }
+    setClaimLoading(true)
+    void claimCatalogTask(topicId, unitId).then((result) => {
+      if (cancelled) return
+      setClaim(result)
+      setClaimLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [found, topicId, unitId, claimCatalogTask])
 
   if (!found || found.area.id !== topicId) {
     return <Navigate to={topicId ? `/lernen/${topicId}` : '/lernen'} replace />
@@ -144,6 +202,43 @@ export function LernenUnitPage() {
 
   const { area, unit } = found
   const progress = learning.progress.find((item) => item.taskId === unit.id)
+  const blocked =
+    !hasFullCatalog &&
+    !claimLoading &&
+    claim != null &&
+    !claim.allowed &&
+    !canOpenCatalogTask(topicId, unitId)
+
+  if (blocked) {
+    return (
+      <div className="page-stack">
+        <DemoBanner detail={persistWarning} />
+        <PageHeader
+          title={unit.title}
+          subtitle="Free-Limit erreicht"
+          actions={
+            <Link to={`/lernen/${area.id}`} className="btn btn-secondary">
+              <ArrowLeft size={16} aria-hidden />
+              Zurück
+            </Link>
+          }
+        />
+        <UpgradeCallout
+          requiredPlan="flow"
+          title="Einheit im Free-Tarif gesperrt"
+          detail={
+            claim
+              ? `${claimReasonLabel(claim.reason)}${
+                  claim.openedTaskId
+                    ? ` Freigeschaltet ist „${claim.openedTaskId}“.`
+                    : ''
+                }`
+              : claimReasonLabel('category_limit')
+          }
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="page-stack">

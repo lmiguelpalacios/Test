@@ -3,6 +3,7 @@ import { AccountingProvider } from './accounting/AccountingContext'
 import { AuthProvider } from './auth/AuthContext'
 import { OrgProvider } from './auth/OrgContext'
 import { AuthGate } from './components/auth/AuthGate'
+import { EntitlementProvider } from './entitlements'
 import { AppLayout } from './layout/AppLayout'
 import { DataBackendProvider } from './persistence/DataBackendContext'
 import {
@@ -72,10 +73,11 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <OrgProvider>
-          <DataBackendProvider>
-            <AuthGate>
-              <AccountingProvider>
-                <Routes>
+          <EntitlementProvider>
+            <DataBackendProvider>
+              <AuthGate>
+                <AccountingProvider>
+                  <Routes>
                   <Route element={<AppLayout />}>
                     <Route index element={<DashboardPage />} />
                     <Route path="lernen" element={<LernenOverviewPage />} />
@@ -159,10 +161,11 @@ export default function App() {
                     />
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Route>
-                </Routes>
-              </AccountingProvider>
-            </AuthGate>
-          </DataBackendProvider>
+                  </Routes>
+                </AccountingProvider>
+              </AuthGate>
+            </DataBackendProvider>
+          </EntitlementProvider>
         </OrgProvider>
       </AuthProvider>
     </BrowserRouter>

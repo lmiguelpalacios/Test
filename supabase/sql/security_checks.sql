@@ -21,7 +21,8 @@ where n.nspname = 'public'
     'vendor_invoices', 'vendor_invoice_lines', 'vendor_payments',
     'stock_movements', 'journal_entries', 'journal_lines',
     'document_journal_links', 'document_sequences', 'learning_tasks',
-    'learning_progress', 'import_batches'
+    'learning_progress', 'import_batches',
+    'user_entitlements', 'free_catalog_opens'
   )
   and not c.relrowsecurity;
 
@@ -32,7 +33,8 @@ join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public'
   and p.proname in (
     'is_org_member', 'org_member_role', 'has_org_role', 'can_write_org',
-    'seed_organization_accounts', 'create_organization'
+    'seed_organization_accounts', 'create_organization',
+    'get_effective_plan', 'claim_free_catalog_task'
   )
   and (
     p.prosecdef is not true
@@ -176,7 +178,8 @@ where table_schema = 'public'
     'vendor_invoices', 'vendor_invoice_lines', 'vendor_payments',
     'stock_movements', 'journal_entries', 'journal_lines',
     'document_journal_links', 'document_sequences', 'learning_tasks',
-    'learning_progress', 'import_batches'
+    'learning_progress', 'import_batches',
+    'user_entitlements', 'free_catalog_opens'
   );
 
 -- Expect: 0 rows — anon must not hold sequence privileges in public
