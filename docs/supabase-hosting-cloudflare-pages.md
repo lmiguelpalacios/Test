@@ -41,9 +41,17 @@ Pages production branch is currently `main`. Direct uploads have used `--branch 
 
 ---
 
+## Stripe Functions secrets (Pages — runtime)
+
+Checkout / Portal / webhook live under `/api/stripe/*` (see `docs/stripe-checkout.md`). Bind as **Pages secrets** (Production; Preview only if Miguel wants test charges on Preview):
+
+`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, optional `STRIPE_PUBLISHABLE_KEY`, `STRIPE_PRICE_FLOW`, `STRIPE_PRICE_ULTRA`, `APP_ORIGIN`.
+
+Never put those on `VITE_*`. Preview without them must stay demo-safe (config → `available: false`).
+
 ## Environment variables (Pages)
 
-**Never** set `service_role`.
+**Never** set `service_role` as a `VITE_*` build var. `SUPABASE_SERVICE_ROLE_KEY` is allowed only as a **Pages Function / Worker secret** for the Stripe webhook.
 
 ### Production (keep)
 
