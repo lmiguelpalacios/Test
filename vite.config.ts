@@ -1,18 +1,11 @@
 import react from '@vitejs/plugin-react'
 import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
-
-const HANDELS_HOST = 'kicwytgtrdadrhhlfrnn.supabase.co'
-const PAGES_PRODUCTION_BRANCH = 'main'
-
-function isPreviewDemoBuild(): boolean {
-  if (process.env.NORDLICHT_PREVIEW_BUILD === '1') return true
-  if (process.env.CF_PAGES === '1') {
-    const branch = (process.env.CF_PAGES_BRANCH || '').trim()
-    return branch !== '' && branch !== PAGES_PRODUCTION_BRANCH
-  }
-  return false
-}
+import {
+  HANDELS_HOST,
+  isPreviewDemoBuild,
+  isPreviewOnlineBranch,
+} from './src/build/previewDemoBuild.ts'
 
 function assertHandelsSupabaseUrl(rawUrl: string | undefined): void {
   const url = rawUrl?.trim()
@@ -25,17 +18,51 @@ function assertHandelsSupabaseUrl(rawUrl: string | undefined): void {
   }
   if (hostname !== HANDELS_HOST) {
     throw new Error(
-      'VITE_SUPABASE_URL must point at nordlicht-handels. Preview and local demo builds must omit VITE_SUPABASE_*.',
+      'VITE_SUPABASE_URL must point at nordlicht-handels only (never TrueFuel or security-review).',
     )
+  }
+}
+
+function requireHandelsPublicEnv(options: {
+  url: string | undefined
+  anonKey: string | undefined
+  context: string
+}): void {
+  const url = options.url?.trim()
+  const anonKey = options.anonKey?.trim()
+  if (!url || !anonKey) {
+    throw new Error(
+      `${options.context} requires VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (handels anon/publishable only — never service_role).`,
+    )
+  }
+  assertHandelsSupabaseUrl(url)
+  if (anonKey.length < 20) {
+    throw new Error('VITE_SUPABASE_ANON_KEY looks invalid (too short).')
   }
 }
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  const previewDemo = isPreviewDemoBuild()
+  const previewDemo = isPreviewDemoBuild(process.env)
+  const branch = (process.env.CF_PAGES_BRANCH || '').trim()
+  const fileEnv = loadEnv(mode, process.cwd(), '')
+  const viteUrl = process.env.VITE_SUPABASE_URL || fileEnv.VITE_SUPABASE_URL
+  const viteAnon =
+    process.env.VITE_SUPABASE_ANON_KEY || fileEnv.VITE_SUPABASE_ANON_KEY
+
   if (!previewDemo) {
-    const fileEnv = loadEnv(mode, process.cwd(), '')
-    assertHandelsSupabaseUrl(process.env.VITE_SUPABASE_URL || fileEnv.VITE_SUPABASE_URL)
+    if (
+      process.env.CF_PAGES === '1' &&
+      isPreviewOnlineBranch(branch)
+    ) {
+      requireHandelsPublicEnv({
+        url: viteUrl,
+        anonKey: viteAnon,
+        context: `Preview Online allowlist branch "${branch}"`,
+      })
+    } else {
+      assertHandelsSupabaseUrl(viteUrl)
+    }
   }
 
   return {

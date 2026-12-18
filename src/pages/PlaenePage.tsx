@@ -162,8 +162,9 @@ export function PlaenePage() {
           FiBuFlow für Lernen, Üben und Klasse
         </h2>
         <p className="plans-intro-lead">
-          Flow einmalig, Ultra monatlich — Checkout läuft über Stripe Testmodus.
-          Preview ohne Secrets bleibt Demo und startet keine Zahlung.
+          Flow einmalig, Ultra monatlich — Checkout über Stripe Testmodus.
+          Online-Anmeldung (handels) nötig; die Stripe-Checkout-Preview-Branch
+          kann Online sein, andere Previews bleiben Demo.
         </p>
       </section>
 
