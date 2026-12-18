@@ -1,7 +1,7 @@
 # FiBuFlow — FiBu lernen
 
 Professionelle Webanwendung für Finanzbuchhaltung im Übungsunternehmen **Nordlicht Handels GmbH** (kaufmännische Ausbildung).  
-Aktueller Stand: Frontend mit Dashboard, Lernmodus, Üben und navigierbaren Bereichen.
+Aktueller Stand: Frontend mit Dashboard, Lernmodus, Üben und navigierbaren Bereichen. Das ist eine Testnachricht.
 
 ## Stack
 
