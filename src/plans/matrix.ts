@@ -1,9 +1,9 @@
 import type { FeatureAvailability, FeatureRow, PlanId } from './types'
 
 /**
- * Entitlement matrix for marketing copy (PR1).
- * Enforcement lands in the entitlements PR — Free’s “one task per category”
- * is documented here as `limited`, not enforced yet.
+ * Entitlement matrix (marketing + client gates).
+ * Free’s “one task per category” is `limited` here and enforced via
+ * `useEntitlement` / `claim_free_catalog_task` (see src/entitlements).
  */
 export const FEATURE_MATRIX: FeatureRow[] = [
   {

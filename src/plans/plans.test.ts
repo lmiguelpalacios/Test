@@ -18,7 +18,7 @@ describe('plans model', () => {
     expect(Object.keys(PLANS).sort()).toEqual(['flow', 'free', 'ultra'])
   })
 
-  it('defaults everyone to free until entitlements', () => {
+  it('defaults to free without grants', () => {
     expect(DEFAULT_PLAN_ID).toBe('free')
   })
 

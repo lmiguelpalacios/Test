@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 import { DemoBanner } from '../components/DemoBanner'
 import { PageHeader } from '../components/PageHeader'
 import { PlanBadge } from '../components/PlanBadge'
+import { FeatureGate, UpgradeCallout, useEntitlement } from '../entitlements'
 import {
-  DEFAULT_PLAN_ID,
   FEATURE_MATRIX,
   PLAN_ORDER,
   PLANS,
@@ -12,7 +12,6 @@ import {
   formatPlanBillingNote,
   formatPlanPrice,
   type FeatureAvailability,
-  type PlanId,
 } from '../plans'
 
 function AvailabilityMark({ value }: { value: FeatureAvailability }) {
@@ -38,7 +37,7 @@ function AvailabilityMark({ value }: { value: FeatureAvailability }) {
 }
 
 export function PlaenePage() {
-  const currentPlanId: PlanId = DEFAULT_PLAN_ID
+  const { planId: currentPlanId, hasFullCatalog } = useEntitlement()
 
   return (
     <div className="page-stack plans-page">
@@ -47,7 +46,7 @@ export function PlaenePage() {
       <PageHeader
         title="Pläne"
         subtitle="Free, Flow und Ultra — klar, was jeder Tarif freischaltet."
-        actions={<PlanBadge planId={currentPlanId} />}
+        actions={<PlanBadge />}
       />
 
       <section className="plans-intro" aria-labelledby="plans-intro-title">
@@ -114,8 +113,10 @@ export function PlaenePage() {
 
               <p className="plan-card-cta-note">
                 {isCurrent
-                  ? 'Dein aktueller Tarif. Limits werden später durchgesetzt.'
-                  : 'Checkout folgt — noch keine Zahlung.'}
+                  ? hasFullCatalog
+                    ? 'Dein aktueller Tarif — voller Katalog freigeschaltet.'
+                    : 'Dein aktueller Tarif — eine Aufgabe pro Themenkategorie.'
+                  : 'Checkout folgt mit Stripe — noch keine Zahlung.'}
               </p>
               <button
                 type="button"
@@ -168,11 +169,27 @@ export function PlaenePage() {
           </table>
         </div>
         <p className="panel-footnote">
-          Free begrenzt den Katalog auf eine geöffnete Aufgabe pro Themenkategorie.
-          Die Durchsetzung kommt mit Entitlements; Ultra-Funktionen (Generator,
-          Diagnose, Hinweise, adaptiv) sind nur in Ultra vorgesehen.
+          Free begrenzt den Katalog auf eine geöffnete Aufgabe pro Themenkategorie
+          (clientseitig und per RPC, sobald die Migration auf handels angewendet
+          ist). Ultra-Funktionen (Generator, Diagnose, Hinweise, adaptiv) sind
+          nur in Ultra vorgesehen.
         </p>
       </section>
+
+      <FeatureGate
+        feature="ultra_generator"
+        fallback={
+          <UpgradeCallout
+            requiredPlan="ultra"
+            title="Ultra-Coaching noch gesperrt"
+            detail="Generator, Diagnose, Hinweise und adaptives Lernen erscheinen hier, sobald Ultra freigeschaltet ist."
+          />
+        }
+      >
+        <p className="panel-note" role="status">
+          Ultra-Coaching ist für deinen Tarif freigeschaltet.
+        </p>
+      </FeatureGate>
 
       <p className="plans-back">
         <Link to="/einstellungen" className="text-link">
