@@ -31,13 +31,21 @@ function requireHandelsPublicEnv(options: {
   const url = options.url?.trim()
   const anonKey = options.anonKey?.trim()
   if (!url || !anonKey) {
+    const missing = [
+      !url ? 'VITE_SUPABASE_URL' : null,
+      !anonKey ? 'VITE_SUPABASE_ANON_KEY' : null,
+    ].filter(Boolean)
     throw new Error(
-      `${options.context} requires VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (handels anon/publishable only — never service_role).`,
+      `${options.context} build blocked — missing Cloudflare Pages Preview env: ${missing.join(', ')}. ` +
+        `Set them to nordlicht-handels only (host kicwytgtrdadrhhlfrnn.supabase.co; anon/publishable key only — never service_role, never TrueFuel/security-review). ` +
+        `CI stays red until those Preview build vars exist, then redeploy this branch.`,
     )
   }
   assertHandelsSupabaseUrl(url)
   if (anonKey.length < 20) {
-    throw new Error('VITE_SUPABASE_ANON_KEY looks invalid (too short).')
+    throw new Error(
+      'VITE_SUPABASE_ANON_KEY looks invalid (too short). Use handels anon/publishable only — never service_role.',
+    )
   }
 }
 
