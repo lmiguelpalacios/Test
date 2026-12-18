@@ -7,11 +7,22 @@ import { validateBookingLines } from '../../accounting/booking'
 import { chartOfAccounts } from '../../data/chart-of-accounts'
 import { FeatureGate, UpgradeCallout, useEntitlement } from '../../entitlements'
 import {
+  buildAttempt,
+  emptySession,
+  recommendNextTasks,
+  recommendationToGeneratorOptions,
+  recordAttempt,
+  type AdaptiveRecommendation,
+  type AdaptiveSession,
+  type RecommendResult,
+} from '../../ultra/adaptive'
+import {
   generateValidatedExercise,
   GENERATOR_AMOUNT_LABELS,
   GENERATOR_VAT_LABELS,
   listGeneratorTemplates,
   type GeneratedExercise,
+  type GeneratorOptions,
   type GeneratorVatCase,
 } from '../../ultra/generator'
 import {
@@ -23,6 +34,7 @@ import { AccountList, JournalLines, LineEditor } from '../abschluss/training/edi
 import { DemoBanner } from '../DemoBanner'
 import { PageHeader } from '../PageHeader'
 import { useAccounting } from '../../accounting/AccountingContext'
+import { AdaptivePanel } from './AdaptivePanel'
 import { DiagnosisPanel } from './DiagnosisPanel'
 import { HintsPanel } from './HintsPanel'
 
@@ -48,8 +60,10 @@ function GeneratorWorkspace() {
   const [diagnosis, setDiagnosis] = useState<DiagnosisResult | null>(null)
   const [hintsInput, setHintsInput] = useState<BuildHintsInput | null>(null)
   const [hintsResetKey, setHintsResetKey] = useState(0)
+  const [session, setSession] = useState<AdaptiveSession>(() => emptySession())
+  const [adaptive, setAdaptive] = useState<RecommendResult | null>(null)
 
-  function onGenerate() {
+  function resetExerciseUi() {
     setGenError(null)
     setFeedback(null)
     setOk(null)
@@ -58,15 +72,36 @@ function GeneratorWorkspace() {
     setHintsInput(null)
     setHintsResetKey(0)
     setLines(emptyLines())
-    const result = generateValidatedExercise(
-      vatFilter === 'alle' ? {} : { vatCase: vatFilter },
-    )
+  }
+
+  function runGenerate(options: GeneratorOptions = {}) {
+    resetExerciseUi()
+    const merged: GeneratorOptions =
+      options.templateId || options.vatCase
+        ? options
+        : vatFilter === 'alle'
+          ? {}
+          : { vatCase: vatFilter }
+    const result = generateValidatedExercise(merged)
     if (!result.ok) {
       setExercise(null)
       setGenError(result.issues.join(' ') || result.reason)
       return
     }
     setExercise(result.exercise)
+  }
+
+  function onGenerate() {
+    runGenerate()
+  }
+
+  function onAdaptiveSelect(recommendation: AdaptiveRecommendation) {
+    const options = recommendationToGeneratorOptions(recommendation)
+    if (!options) {
+      setGenError('Empfohlene Vorlage ist nicht verfügbar.')
+      return
+    }
+    runGenerate(options)
   }
 
   function onCheck() {
@@ -81,6 +116,9 @@ function GeneratorWorkspace() {
     }
     const match = sameBookingLineSet(booking.bookingLines, exercise.expectedLines)
     setOk(match)
+    const vatCase: GeneratorVatCase =
+      exercise.vatMode === 'mit' ? 'mit' : 'ohne'
+
     if (match) {
       setDiagnosis(null)
       setHintsInput(null)
@@ -88,6 +126,22 @@ function GeneratorWorkspace() {
         'Richtig — die Zeilen entsprechen dem generierten Schlüssel (Konto, Betrag, Soll/Haben).',
       )
       setShowSolution(true)
+      const nextSession = recordAttempt(
+        session,
+        buildAttempt({
+          templateId: exercise.templateId,
+          vatCase,
+          correct: true,
+        }),
+      )
+      setSession(nextSession)
+      setAdaptive(
+        recommendNextTasks({
+          session: nextSession,
+          lastTemplateId: exercise.templateId,
+          lastVatCase: vatCase,
+        }),
+      )
       return
     }
     const context = {
@@ -110,6 +164,25 @@ function GeneratorWorkspace() {
     })
     setHintsResetKey((value) => value + 1)
     setFeedback(next.summary)
+    const nextSession = recordAttempt(
+      session,
+      buildAttempt({
+        templateId: exercise.templateId,
+        vatCase,
+        correct: false,
+        diagnosisKinds: next.findings.map((item) => item.kind),
+        relevantAccounts: exercise.relevantAccounts,
+      }),
+    )
+    setSession(nextSession)
+    setAdaptive(
+      recommendNextTasks({
+        session: nextSession,
+        lastDiagnosis: next,
+        lastTemplateId: exercise.templateId,
+        lastVatCase: vatCase,
+      }),
+    )
   }
 
   return (
@@ -217,12 +290,17 @@ function GeneratorWorkspace() {
           ) : null}
           <DiagnosisPanel diagnosis={diagnosis} />
           <HintsPanel input={hintsInput} resetKey={hintsResetKey} />
+          <AdaptivePanel result={adaptive} onSelect={onAdaptiveSelect} />
           {showSolution ? (
             <JournalLines
               lines={exercise.expectedLines.map(bookingLineToJournalLine)}
             />
           ) : null}
         </section>
+      ) : null}
+
+      {!exercise && adaptive ? (
+        <AdaptivePanel result={adaptive} onSelect={onAdaptiveSelect} />
       ) : null}
     </div>
   )
