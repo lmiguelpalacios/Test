@@ -59,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithPassword = useCallback(
     async (email: string, password: string) => {
-      if (!client) return { ok: false as const, message: 'Supabase ist nicht konfiguriert.' }
+      if (!client) return { ok: false as const, message: 'Anmeldung ist gerade nicht verfügbar.' }
       const { error } = await client.auth.signInWithPassword({ email, password })
       if (error) return { ok: false as const, message: error.message }
       return { ok: true as const }
@@ -69,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUpWithPassword = useCallback(
     async (email: string, password: string) => {
-      if (!client) return { ok: false as const, message: 'Supabase ist nicht konfiguriert.' }
+      if (!client) return { ok: false as const, message: 'Anmeldung ist gerade nicht verfügbar.' }
       const { error } = await client.auth.signUp({
         email,
         password,

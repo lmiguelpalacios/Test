@@ -257,7 +257,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         vatEnabled: true,
         source: 'empty' as PersistSource,
         warning: awaitingRemoteSession
-          ? 'Supabase-Modus: warte auf Anmeldung/Organisation…'
+          ? 'Warte auf Anmeldung oder Klasse…'
           : undefined,
       }
     }
@@ -266,7 +266,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       const loaded = loadWorkspace(noopStorage())
       return {
         ...loaded,
-        warning: 'localStorage ist nicht verfügbar — Änderungen bleiben nicht erhalten.',
+        warning: 'Speichern im Browser ist nicht möglich — Änderungen bleiben nicht erhalten.',
       }
     }
     return loadWorkspace(storage)
@@ -313,8 +313,8 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       setPersistWarning(
         error instanceof Error
-          ? `Supabase-Laden fehlgeschlagen: ${error.message}`
-          : 'Supabase-Laden fehlgeschlagen.',
+          ? `Daten konnten nicht geladen werden: ${error.message}`
+          : 'Daten konnten nicht geladen werden.',
       )
     } finally {
       setBackendBusy(false)
@@ -334,7 +334,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       saveWorkspace({ entries, sales, purchase, learning, vatEnabled: localVatEnabled }, storage)
     } catch {
       setPersistWarning(
-        'Daten konnten nicht im Browser gespeichert werden (localStorage voll oder blockiert).',
+        'Daten konnten nicht im Browser gespeichert werden (Speicher voll oder blockiert).',
       )
     }
   }, [isLocal, entries, sales, purchase, learning, localVatEnabled])
@@ -358,7 +358,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
           {
             field: 'general',
             message:
-              'Manuelle Journalbuchungen sind im Supabase-Modus nicht freigeschaltet (nur DEFINER-RPCs).',
+              'Manuelle Journalbuchungen sind online nicht verfügbar.',
           },
         ],
       }
@@ -377,7 +377,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
 
   const resetToDemo = useCallback(() => {
     if (!capabilities.resetDemo) {
-      setPersistWarning('Demo-Reset ist im Supabase-Modus deaktiviert (Org-Daten bleiben).')
+      setPersistWarning('Zurücksetzen ist online nicht verfügbar — Organisationsdaten bleiben.')
       return
     }
     const storage = getBrowserStorage() ?? noopStorage()
@@ -391,7 +391,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     setPersistWarning(
       getBrowserStorage()
         ? undefined
-        : 'localStorage ist nicht verfügbar — Demo nur im Arbeitsspeicher geladen.',
+        : 'Speichern im Browser ist nicht möglich — Demo nur im Arbeitsspeicher geladen.',
     )
   }, [capabilities.resetDemo])
 
@@ -534,7 +534,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           message:
-            'Übungsbuchung ins Journal ist im Supabase-Modus noch nicht freigeschaltet (RPC stub).',
+            'Übungsbuchung ins Journal ist online noch nicht verfügbar.',
         }
       }
       const task = getLearningTaskById(taskId)
@@ -753,7 +753,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
   const bookInvoice = useCallback(
     async (invoiceId: string): Promise<ActionResult> => {
       if (!isLocal) {
-        if (!repository) return { ok: false, message: 'Supabase-Repository nicht bereit.' }
+        if (!repository) return { ok: false, message: 'Verbindung zur Organisation ist nicht bereit.' }
         setBackendBusy(true)
         try {
           const result = await repository.bookSalesInvoice(invoiceId)
@@ -854,7 +854,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       },
     ): Promise<ActionResult> => {
       if (!isLocal) {
-        if (!repository) return { ok: false, message: 'Supabase-Repository nicht bereit.' }
+        if (!repository) return { ok: false, message: 'Verbindung zur Organisation ist nicht bereit.' }
         setBackendBusy(true)
         try {
           const result = await repository.recordSalesPayment(invoiceId, input)
@@ -1088,7 +1088,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     ): Promise<ActionResult & { receipt?: GoodsReceipt }> => {
       if (!isLocal) {
         if (!repository?.recordGoodsReceipt) {
-          return { ok: false, message: 'Wareneingang-RPC nicht verfügbar.' }
+          return { ok: false, message: 'Wareneingang ist online nicht verfügbar.' }
         }
         setBackendBusy(true)
         try {
@@ -1264,7 +1264,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
   const bookVendorInvoice = useCallback(
     async (invoiceId: string): Promise<ActionResult> => {
       if (!isLocal) {
-        if (!repository) return { ok: false, message: 'Supabase-Repository nicht bereit.' }
+        if (!repository) return { ok: false, message: 'Verbindung zur Organisation ist nicht bereit.' }
         setBackendBusy(true)
         try {
           const result = await repository.bookVendorInvoice(invoiceId)
@@ -1356,7 +1356,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       },
     ): Promise<ActionResult> => {
       if (!isLocal) {
-        if (!repository) return { ok: false, message: 'Supabase-Repository nicht bereit.' }
+        if (!repository) return { ok: false, message: 'Verbindung zur Organisation ist nicht bereit.' }
         setBackendBusy(true)
         try {
           const result = await repository.recordVendorPayment(invoiceId, input)

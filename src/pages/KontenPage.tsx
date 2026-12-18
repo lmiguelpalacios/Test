@@ -6,7 +6,7 @@ import { ChartOfAccountsPanel } from '../components/buchhaltung/ChartOfAccountsP
 export function KontenPage() {
   return (
     <div className="page-stack">
-      <DemoBanner detail="Schulkontenrahmen Industrie — unverändert aus Phase 1." />
+      <DemoBanner detail="Schulkontenrahmen Industrie." />
       <PageHeader
         title="Konten"
         subtitle="Kontenplan für Nordlicht Handels GmbH"

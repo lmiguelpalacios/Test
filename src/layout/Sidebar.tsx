@@ -11,7 +11,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ open, onClose }: SidebarProps) {
-  const { isLocalDemoMode, dataMode } = useAccounting()
+  const { isLocalDemoMode } = useAccounting()
 
   return (
     <>
@@ -63,8 +63,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           <ModeBadge />
           <p className="sidebar-footnote">
             {isLocalDemoMode
-              ? `${companyInfo.name} · Demo im Browser`
-              : `Online (${dataMode}) · ${companyInfo.name}`}
+              ? `${companyInfo.name} · Demo`
+              : `${companyInfo.name} · Online`}
           </p>
         </div>
       </aside>

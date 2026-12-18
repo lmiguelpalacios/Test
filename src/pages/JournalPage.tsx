@@ -11,31 +11,18 @@ export function JournalPage() {
     entries,
     totals,
     periodLabel,
-    persistSource,
     persistWarning,
     resetToDemo,
-    isLocalDemoMode,
     capabilities,
   } = useAccounting()
 
-  const persistLabel =
-    persistSource === 'storage'
-      ? 'aus Browser-Speicher'
-      : persistSource === 'supabase'
-        ? 'aus Supabase-Organisation'
-        : persistSource === 'recovered-demo'
-          ? 'Demo nach Wiederherstellung'
-          : persistSource === 'empty'
-            ? 'noch keine Org-Daten'
-            : 'Demo-Daten'
-
   function handleReset() {
     if (!capabilities.resetDemo) {
-      window.alert('Demo-Reset ist im Supabase-Modus deaktiviert.')
+      window.alert('Zurücksetzen ist online nicht verfügbar.')
       return
     }
     const confirmed = window.confirm(
-      'Übungsstand zurücksetzen?\n\nAlle im Browser gespeicherten Journal-, Verkaufs-, Einkaufs- und Lernfortschrittsdaten werden durch die ursprünglichen Demo-Daten ersetzt.',
+      'Übungsstand zurücksetzen?\n\nJournal, Verkauf, Einkauf und Lernfortschritt werden durch die Demo-Daten ersetzt.',
     )
     if (confirmed) {
       resetToDemo()
@@ -44,14 +31,7 @@ export function JournalPage() {
 
   return (
     <div className="page-stack">
-      <DemoBanner
-        detail={
-          persistWarning ??
-          (isLocalDemoMode
-            ? `Journal ${persistLabel} · Änderungen werden lokal im Browser gespeichert.`
-            : `Journal ${persistLabel} · Buchungen/Zahlungen nur über freigeschaltete RPCs.`)
-        }
-      />
+      <DemoBanner detail={persistWarning} />
       <PageHeader
         title="Journal"
         subtitle={`${periodLabel} · ${totals.entryCount} Buchungen · Soll ${formatCents(totals.totalDebitCents)} · Haben ${formatCents(totals.totalCreditCents)}`}

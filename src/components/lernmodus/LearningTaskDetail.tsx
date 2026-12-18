@@ -197,13 +197,13 @@ export function LearningTaskDetail() {
       return
     }
     setMessage(
-      'Übungsbuchung wurde ins Journal übernommen (Beleg LERN-…). Lernmodus und Journal bleiben getrennte Schritte.',
+      'Übungsbuchung wurde ins Journal übernommen.',
     )
   }
 
   return (
     <div className="page-stack">
-      <DemoBanner detail="Prüfen speichert nur den Lernfortschritt — keine Journalbuchung ohne späteren Bestätigungsschritt." />
+      <DemoBanner detail="Prüfen speichert nur den Fortschritt — Journal erst nach Bestätigung." />
       <AccountList />
       <PageHeader
         title={`Aufgabe ${task.number}: ${task.title}`}
@@ -220,25 +220,24 @@ export function LearningTaskDetail() {
           <h2 className="panel-title">
             {task.kind === 'booking' ? 'Geschäftsvorfall' : 'Aufgabenstellung'}
           </h2>
-          <span className="panel-badge">Demo-Lernaufgabe</span>
+          <span className="panel-badge">Lernaufgabe</span>
         </div>
         <p>{task.scenario}</p>
         {task.kind === 'booking' ? (
           <p className="panel-note">
-            Mehrzeilige Buchung: bei USt, Skonto und Preisnachlässen gehören alle
-            Zeilen (inkl. 260/480) in dieselbe Antwort
+            Bei USt, Skonto und Preisnachlässen gehören alle Zeilen in dieselbe Antwort
             {vatEnabled
               ? '.'
               : '. Umsatzsteuer ist aus — keine Vorsteuer-/USt-Zeilen.'}
           </p>
         ) : (
           <p className="panel-note">
-            Bewertung gegen eingebettetes Mini-Journal (
+            Bewertung gegen die Übungsdaten dieser Aufgabe (
             {task.fixtureEntries.length} Buchungen
             {task.kind === 'guv'
               ? ` · ${task.range.from}–${task.range.to}`
               : ` · Stichtag ${task.asOf}`}
-            ) — nicht gegen das Live-Org-Journal.
+            ), nicht gegen dein Journal.
           </p>
         )}
         {progress ? (
@@ -318,7 +317,7 @@ export function LearningTaskDetail() {
                   ? 'Bilanz aufstellen'
                   : 'GuV aufstellen'}
             </h2>
-            <span className="panel-badge">Mini-Journal · Prüfen ohne Spoilern</span>
+            <span className="panel-badge">Übungsjournal</span>
           </div>
           {error ? (
             <div className="form-alert error" role="alert">
@@ -452,9 +451,8 @@ export function LearningTaskDetail() {
           task.allowPracticeJournalPost &&
           !capabilities.learningPracticeJournal ? (
             <p className="form-hint">
-              Übungsbuchung ins Journal ist im Online-Modus für v1 deaktiviert
-              (RPC <code>post_learning_practice</code> noch Stub). Bewertung und
-              Lernfortschritt funktionieren weiterhin.
+              Übungsbuchung ins Journal ist online noch nicht verfügbar. Bewertung und
+              Fortschritt funktionieren weiterhin.
             </p>
           ) : null}
         </section>

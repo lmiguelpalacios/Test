@@ -143,7 +143,7 @@ export function TrainingStudio({
       <DemoBanner
         detail={
           TRAINING_PERSISTENCE === 'local'
-            ? 'Geführter Fall, nur in diesem Browser gespeichert. Es wird nichts an Supabase geschrieben.'
+            ? 'Geführter Fall — Fortschritt bleibt in diesem Browser.'
             : 'Geführter Fall.'
         }
       />

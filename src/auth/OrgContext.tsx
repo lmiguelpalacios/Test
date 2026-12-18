@@ -125,7 +125,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
 
   const createOrganization = useCallback(
     async (name: string, slug: string) => {
-      if (!client) return { ok: false as const, message: 'Supabase ist nicht konfiguriert.' }
+      if (!client) return { ok: false as const, message: 'Organisationen sind gerade nicht verfügbar.' }
       const { data, error } = await client.rpc('create_organization', {
         p_name: name.trim(),
         p_slug: slug.trim(),

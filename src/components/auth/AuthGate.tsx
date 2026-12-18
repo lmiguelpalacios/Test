@@ -40,9 +40,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       setBusy(false)
       if (!result.ok) setMessage(result.message)
       else if (kind === 'up') {
-        setMessage(
-          'Konto angelegt — bitte Bestätigungs-E-Mail prüfen. Nach dem Klick landest du wieder auf dieser Seite und kannst dich anmelden.',
-        )
+        setMessage('Konto angelegt — bitte Bestätigungs-E-Mail prüfen, dann anmelden.')
       }
     }
 
@@ -52,11 +50,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <p className="home-kicker">FiBuFlow · FiBu lernen</p>
           <h1>Anmelden</h1>
           <p className="auth-lead">
-            Online-Modus ist aktiv — Backend ist{' '}
-            <strong>nordlicht-handels</strong>. Kein stiller Hybrid mit localStorage.
-            Schüler:innen: Konto anlegen, dann von der Lehrkraft in die
-            Klassen-Organisation einladen lassen (oder selbst eine Übungs-Org
-            anlegen).
+            Konto anlegen und anmelden. Lass dich von deiner Lehrkraft einladen.
           </p>
           <form className="auth-form" onSubmit={(event) => void onSubmit(event, 'in')}>
             <label>
@@ -121,11 +115,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return (
       <div className="auth-gate">
         <div className="auth-card">
-          <h1>Organisation wählen</h1>
+          <h1>Klasse wählen</h1>
           <p className="auth-lead">
-            Angemeldet als {user.email}. Noch keine Mitgliedschaft — für den
-            Klassen-Unterricht braucht ihr eine Einladung der Lehrkraft in die gemeinsame
-            Org. Alternativ: eigene Übungsorganisation als Owner anlegen (private Demo).
+            Angemeldet als {user.email}. Lass dich von deiner Lehrkraft einladen —
+            oder lege eine eigene Übungsklasse an.
           </p>
           {memberships.length > 0 ? (
             <ul className="org-list">
@@ -163,7 +156,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             {message ? <p className="auth-error">{message}</p> : null}
             <div className="auth-actions">
               <button type="submit" className="btn btn-primary" disabled={busy}>
-                Organisation anlegen
+                Übungsklasse anlegen
               </button>
               <button type="button" className="btn btn-secondary" onClick={() => void signOut()}>
                 Abmelden

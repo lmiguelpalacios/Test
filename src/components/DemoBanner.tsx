@@ -2,20 +2,19 @@ import { Info } from 'lucide-react'
 import { useAccounting } from '../accounting/AccountingContext'
 
 interface DemoBannerProps {
-  /** Zusätzlicher Hinweis z. B. zu localStorage. */
+  /** Optionaler Kurzhinweis für die aktuelle Seite. */
   detail?: string
 }
 
 export function DemoBanner({ detail }: DemoBannerProps) {
-  const { isLocalDemoMode, dataMode } = useAccounting()
+  const { isLocalDemoMode } = useAccounting()
 
   if (!isLocalDemoMode) {
     return (
       <div className="demo-banner demo-banner-online" role="status">
         <Info size={16} aria-hidden />
         <span>
-          Supabase-Modus ({dataMode}) — Buchungen/Zahlungen über RPC; kein
-          localStorage-Hybrid.
+          Online — Daten gehören zu deiner Organisation.
           {detail ? ` ${detail}` : ''}
         </span>
       </div>
@@ -26,8 +25,7 @@ export function DemoBanner({ detail }: DemoBannerProps) {
     <div className="demo-banner" role="status">
       <Info size={16} aria-hidden />
       <span>
-        Lokaler Demo-Modus — keine echte Buchhaltung und kein Backend/Supabase.
-        Übungsdaten liegen bei Bedarf im Browser (localStorage).
+        Demo — Übungsdaten bleiben in diesem Browser.
         {detail ? ` ${detail}` : ''}
       </span>
     </div>
