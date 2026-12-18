@@ -3046,3 +3046,77 @@ button.text-link {
   align-items: flex-end;
   margin-top: 0.75rem;
 }
+
+/* —— Ultra diagnosis —— */
+
+.ultra-diagnosis-panel {
+  margin-top: 1rem;
+}
+
+.ultra-diagnosis-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ultra-diagnosis-item {
+  display: grid;
+  grid-template-columns: minmax(7rem, auto) 1fr auto;
+  gap: 0.5rem 0.75rem;
+  align-items: start;
+  padding: 0.55rem 0.65rem;
+  border-left: 3px solid var(--border-strong, #c5c0b8);
+  background: color-mix(in srgb, var(--surface-elevated, #f7f5f1) 88%, transparent);
+}
+
+.ultra-diagnosis-kind {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.ultra-diagnosis-message {
+  font-size: 0.92rem;
+  color: var(--text-primary);
+}
+
+.ultra-diagnosis-points {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.ultra-diagnosis-match {
+  border-left-color: var(--success, #2f6f4e);
+}
+
+.ultra-diagnosis-unclear {
+  border-left-color: var(--warning, #a67c2a);
+}
+
+.ultra-diagnosis-side_swap,
+.ultra-diagnosis-wrong_account,
+.ultra-diagnosis-wrong_amount,
+.ultra-diagnosis-missing_line,
+.ultra-diagnosis-extra_line,
+.ultra-diagnosis-missing_vat,
+.ultra-diagnosis-wrong_vat_rate,
+.ultra-diagnosis-net_gross_mixup {
+  border-left-color: var(--danger, #9b3b2e);
+}
+
+@media (max-width: 640px) {
+  .ultra-diagnosis-item {
+    grid-template-columns: 1fr auto;
+  }
+
+  .ultra-diagnosis-kind {
+    grid-column: 1 / -1;
+  }
+}
