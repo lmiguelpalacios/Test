@@ -80,8 +80,10 @@ Same names as the Functions secrets above. Legacy unbound Lite/Standard/Premium/
 | Ultra Checkout / subscription active | Grant/renew `ultra` with `ends_at` = period end |
 | Ultra cancel / `customer.subscription.deleted` | **Revoke Ultra immediately**; Flow grants untouched |
 | `invoice.payment_failed` | Revoke Ultra (test-mode clear signal) |
-| `charge.refunded` | Revoke matching `source_ref` (Flow payment_intent / Ultra sub) |
+| `charge.refunded` | Revoke matching `source_ref` (Flow payment_intent / Ultra sub); also revoke+block referral Ultra tied to that purchase |
 | Failed / expired checkout | No grant |
+| First Flow grant / first Ultra grant (not renew) | If purchaser has a pending referral attribution → grant referrer 1 month Ultra (`source=referral`) |
+| Ultra `renew` | Never triggers referral reward |
 
 Idempotency: `stripe_webhook_events.event_id` unique insert (migration repo-only). Duplicate Stripe deliveries → no-op. Grants also skip when `source_ref` already active.
 
