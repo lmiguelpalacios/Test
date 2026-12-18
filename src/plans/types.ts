@@ -32,6 +32,7 @@ export type FeatureId =
   | 'private_referral'
   | 'school_contact'
   | 'school_admin'
+  | 'school_referral'
   | 'ultra_generator'
   | 'ultra_diagnosis'
   | 'ultra_hints'
