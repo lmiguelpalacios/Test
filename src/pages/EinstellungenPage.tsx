@@ -9,7 +9,7 @@ import { WorkspaceImportWizard } from '../components/import/WorkspaceImportWizar
 import { PageHeader } from '../components/PageHeader'
 import { useAccounting } from '../accounting/AccountingContext'
 import { VAT_DISABLED_NOTE } from '../accounting/vat'
-import { FeatureGate, UpgradeCallout, useEntitlement } from '../entitlements'
+import { UpgradeCallout, useEntitlement } from '../entitlements'
 import { getPlan } from '../plans'
 
 export function EinstellungenPage() {
@@ -22,7 +22,8 @@ export function EinstellungenPage() {
   } = useOrg()
   const { capabilities, backendBusy, reloadFromBackend, vatEnabled, setVatEnabled } =
     useAccounting()
-  const { planId, hasFullCatalog } = useEntitlement()
+  const { planId, hasFullCatalog, canAccess } = useEntitlement()
+  const testGroupsUnlocked = canAccess('test_groups') || mode === 'local'
   const [reloadMessage, setReloadMessage] = useState<string | undefined>()
   const [vatMessage, setVatMessage] = useState<string | undefined>()
   const [vatBusy, setVatBusy] = useState(false)
@@ -76,21 +77,24 @@ export function EinstellungenPage() {
           </div>
         </dl>
         <p className="panel-meta">{plan.tagline}</p>
-        <FeatureGate
-          feature="test_groups"
-          fallback={
-            <UpgradeCallout
-              requiredPlan="flow"
-              compact
-              title="Testgruppen mit Flow"
-              detail="Im Free-Tarif sind Testgruppen noch gesperrt."
-            />
-          }
-        >
-          <p className="panel-meta" role="status">
-            Testgruppen sind für deinen Tarif freigeschaltet (UI folgt).
-          </p>
-        </FeatureGate>
+        {testGroupsUnlocked ? (
+          <>
+            <p className="panel-meta" role="status">
+              Testgruppen: Kohorte anlegen, Nutzer zuweisen, Ultra für 3 Monate
+              freischalten (ohne Stripe). Flow bleibt danach bestehen.
+            </p>
+            <Link to="/testgruppen" className="btn btn-secondary">
+              Testgruppen öffnen
+            </Link>
+          </>
+        ) : (
+          <UpgradeCallout
+            requiredPlan="flow"
+            compact
+            title="Testgruppen mit Flow"
+            detail="Im Free-Tarif sind Testgruppen noch gesperrt."
+          />
+        )}
         <Link to="/plaene" className="btn btn-secondary">
           Pläne vergleichen
         </Link>
