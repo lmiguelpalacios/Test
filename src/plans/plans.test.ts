@@ -72,4 +72,19 @@ describe('plans model', () => {
     expect(isPlanId('flow')).toBe(true)
     expect(isPlanId('premium')).toBe(false)
   })
+
+  it('exposes school contact for all plans without LMS seat', () => {
+    const contact = FEATURE_MATRIX.find((row) => row.id === 'school_contact')
+    expect(contact?.availability).toEqual({
+      free: 'yes',
+      flow: 'yes',
+      ultra: 'yes',
+    })
+    expect(contact?.description?.toLowerCase()).toContain('kein lms')
+    expect(planHasFeature('free', 'school_contact')).toBe(true)
+
+    const admin = FEATURE_MATRIX.find((row) => row.id === 'school_admin')
+    expect(admin?.availability.free).toBe('no')
+    expect(admin?.availability.flow).toBe('school')
+  })
 })

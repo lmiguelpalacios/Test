@@ -102,6 +102,16 @@ export function EinstellungenPage() {
         <Link to="/empfehlung" className="btn btn-secondary">
           Empfehlungen öffnen
         </Link>
+        <p className="panel-meta" role="status">
+          Schul-Kontakt: Anfrageformular für Schulen. Kein LMS — Verträge
+          manuell außerhalb der Plattform. Admins pflegen den Status.
+        </p>
+        <Link to="/schule" className="btn btn-secondary">
+          Schule anfragen
+        </Link>
+        <Link to="/schule/admin" className="btn btn-secondary">
+          Schulkontakte (Admin)
+        </Link>
         <Link to="/plaene" className="btn btn-secondary">
           Pläne vergleichen
         </Link>
