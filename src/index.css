@@ -3429,6 +3429,17 @@ button.text-link {
   flex: 1;
 }
 
+.school-referral-dl {
+  margin-top: 1rem;
+}
+
+.school-referral-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
 @media (max-width: 720px) {
   .school-contact-grid {
     grid-template-columns: 1fr;
