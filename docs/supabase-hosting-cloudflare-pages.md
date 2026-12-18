@@ -62,16 +62,21 @@ Never put those on `VITE_*`. Preview without them must stay demo-safe (config �
 | `VITE_DATA_BACKEND` | `supabase` |
 | `VITE_APP_LABEL` | optional label; the app does not read it |
 
-### Preview (must be demo)
+### Preview (default: demo)
 
-Preview must **not** have handels or retired-review credentials. Clear:
+**Default:** all Preview branches stay Demo. Vite strips `VITE_SUPABASE_*` when `CF_PAGES=1` and branch ≠ `main` — **except** the allowlisted Stripe Checkout Preview branch `cursor/stripe-checkout-573c` (see `src/build/previewDemoBuild.ts` + `docs/stripe-checkout.md`).
 
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-- `VITE_DATA_BACKEND` (or set `local`)
-- `VITE_APP_LABEL` if it still says Review Backend
+For **all other** Preview branches / the `preview` alias: must **not** rely on handels or retired-review credentials for the SPA. Prefer clearing leftover wrong Preview `VITE_*` so non-allowlisted builds stay demo-safe.
 
-Until those vars are cleared **and** Preview is rebuilt without them, the live Preview alias can still serve an old bundle.
+### Preview Online exception (Stripe Checkout branch only)
+
+For Git Preview deployments of **`cursor/stripe-checkout-573c` only**, Miguel sets Preview **build** vars (names only):
+
+- `VITE_SUPABASE_URL` = handels (`kicwytgtrdadrhhlfrnn.supabase.co`)
+- `VITE_SUPABASE_ANON_KEY` = handels anon (never `service_role`)
+- optional `VITE_DATA_BACKEND=supabase`
+
+Production env unchanged. Auth redirect allowlist: see `docs/stripe-checkout.md`.
 
 ---
 

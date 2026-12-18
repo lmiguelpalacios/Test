@@ -64,9 +64,44 @@ Copy the signing secret into `STRIPE_WEBHOOK_SECRET` (Pages secret / Worker secr
 
 | Name | Required | Purpose |
 |------|----------|---------|
-| `VITE_STRIPE_PUBLISHABLE_KEY` | optional | `pk_test_…` if client needs publishable; Checkout redirect works without it |
+| `VITE_SUPABASE_URL` | Production; **and** Stripe Checkout Preview Online branch | `https://kicwytgtrdadrhhlfrnn.supabase.co` (handels only) |
+| `VITE_SUPABASE_ANON_KEY` | same | handels **anon / publishable** only |
+| `VITE_DATA_BACKEND` | optional | `supabase` when Online; omit/local for Demo |
+| `VITE_STRIPE_PUBLISHABLE_KEY` | optional | `pk_test_…`; Checkout redirect works without it |
 
 **Do not** set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, or `SUPABASE_SERVICE_ROLE_KEY` as `VITE_*`.
+
+### Preview Online exception (Option B — this PR only)
+
+Code allowlist in `src/build/previewDemoBuild.ts`: branch **`cursor/stripe-checkout-573c`** only.
+
+- On Cloudflare Pages Git builds for that branch: Vite does **not** strip `VITE_SUPABASE_*` (unlike other Preview branches).
+- Build **requires** Preview env `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` (handels host enforced).
+- All other Preview branches stay Demo. Production `main` unchanged.
+- Local `npm run build:preview` (`NORDLICHT_PREVIEW_BUILD=1`) stays Demo.
+
+#### Cloudflare Pages → Preview (names only) for this branch
+
+| Name | Notes |
+|------|--------|
+| `VITE_SUPABASE_URL` | handels URL host `kicwytgtrdadrhhlfrnn.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | handels anon only |
+| `VITE_DATA_BACKEND` | optional `supabase` |
+| Function secrets | already documented above (`STRIPE_*`, `SUPABASE_*` runtime — not Vite) |
+
+#### Supabase Auth redirects Miguel must add (handels project only)
+
+In Supabase Dashboard → **nordlicht-handels** → Authentication → URL configuration:
+
+| Setting | Exact value |
+|---------|-------------|
+| Additional Redirect URL | `https://cursor-stripe-checkout-573c.nordlicht-preview.pages.dev/**` |
+| Additional Redirect URL (optional commit alias) | `https://*.nordlicht-preview.pages.dev/**` only if Miguel wants all commit Previews; prefer the branch URL above for least privilege |
+| Site URL | keep Production `https://fibuflow.cloud` (do not switch Site URL to Preview) |
+
+Also ensure Auth email redirects / `emailRedirectTo` from the app (`${origin}/`) work against that allowlist.
+
+Never add TrueFuel or `nordlicht-security-review` URLs.
 
 ### Cursor App Secrets (optional bind for published apps)
 
@@ -87,9 +122,16 @@ Idempotency: `stripe_webhook_events.event_id` unique insert (migration repo-only
 
 ## Demo / Preview degrade
 
-- Without secrets: `GET /api/stripe/config` → `{ available: false }`; Pläne CTAs stay disabled / Demo labels; **no crash**.
-- If Functions are unreachable: client treats Checkout as unavailable.
-- Local demo (`VITE_SUPABASE_*` unset): Checkout requires online auth → blocked with clear copy.
+- Other Preview branches / local `build:preview`: SPA Demo; Checkout CTAs need Online login → blocked with clear copy.
+- Without Function secrets: `GET /api/stripe/config` → `{ available: false }`; **no crash**.
+- Stripe Checkout Preview Online branch: SPA can be Online when Preview `VITE_SUPABASE_*` set; Checkout still needs JWT; Functions keep JWT + test Stripe keys.
+
+### Verification (Stripe Checkout Preview)
+
+1. Preview SPA shows Online after login (not Demo banner for local-only).
+2. `GET /api/stripe/config` → `available: true`.
+3. `/plaene` → Flow/Ultra CTAs enabled when signed in.
+4. Stripe test card Checkout completes; webhook hits Preview `/api/stripe/webhook`.
 
 ## DB (repo only)
 
