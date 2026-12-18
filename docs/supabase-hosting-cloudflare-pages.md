@@ -70,6 +70,8 @@ For **all other** Preview branches / the `preview` alias: must **not** rely on h
 
 ### Preview Online exception (Stripe Checkout branch only)
 
+Allowlisted branch `cursor/stripe-checkout-573c` bakes handels public config into the SPA. Prefer Preview `VITE_SUPABASE_*`; if those are absent, Vite falls back to Preview Function secrets `SUPABASE_URL` + `SUPABASE_ANON_KEY` (anon only). Production `VITE_*` does not apply to Preview builds.
+
 For Git Preview deployments of **`cursor/stripe-checkout-573c` only**, Miguel sets Preview **build** vars (names only):
 
 - `VITE_SUPABASE_URL` = handels (`kicwytgtrdadrhhlfrnn.supabase.co`)

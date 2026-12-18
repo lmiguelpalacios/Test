@@ -4,6 +4,7 @@ import {
   isPreviewOnlineBranch,
   PAGES_PRODUCTION_BRANCH,
   PREVIEW_ONLINE_BRANCHES,
+  resolvePublicSupabaseEnvForBake,
 } from './previewDemoBuild'
 
 describe('previewDemoBuild', () => {
@@ -59,5 +60,47 @@ describe('previewDemoBuild', () => {
 
   it('defaults to non-demo outside CF Pages', () => {
     expect(isPreviewDemoBuild({})).toBe(false)
+  })
+
+  it('prefers VITE_SUPABASE_* for Online bake', () => {
+    expect(
+      resolvePublicSupabaseEnvForBake({
+        VITE_SUPABASE_URL: 'https://kicwytgtrdadrhhlfrnn.supabase.co',
+        VITE_SUPABASE_ANON_KEY: 'anon-key-at-least-twenty',
+        SUPABASE_URL: 'https://other.supabase.co',
+        SUPABASE_ANON_KEY: 'runtime-anon-key-twentyxx',
+      }),
+    ).toEqual({
+      url: 'https://kicwytgtrdadrhhlfrnn.supabase.co',
+      anonKey: 'anon-key-at-least-twenty',
+      source: 'vite',
+    })
+  })
+
+  it('falls back to Function SUPABASE_URL + SUPABASE_ANON_KEY', () => {
+    expect(
+      resolvePublicSupabaseEnvForBake({
+        SUPABASE_URL: 'https://kicwytgtrdadrhhlfrnn.supabase.co',
+        SUPABASE_ANON_KEY: 'runtime-anon-key-twentyxx',
+        SUPABASE_SERVICE_ROLE_KEY: 'service-role-must-never-bake',
+      }),
+    ).toEqual({
+      url: 'https://kicwytgtrdadrhhlfrnn.supabase.co',
+      anonKey: 'runtime-anon-key-twentyxx',
+      source: 'supabase_runtime',
+    })
+  })
+
+  it('returns null when public pair is incomplete', () => {
+    expect(
+      resolvePublicSupabaseEnvForBake({
+        SUPABASE_URL: 'https://kicwytgtrdadrhhlfrnn.supabase.co',
+      }),
+    ).toBeNull()
+    expect(
+      resolvePublicSupabaseEnvForBake({
+        VITE_SUPABASE_ANON_KEY: 'anon-key-at-least-twenty',
+      }),
+    ).toBeNull()
   })
 })
