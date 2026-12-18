@@ -1,12 +1,15 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useOrg } from '../auth/OrgContext'
 import { DemoBanner } from '../components/DemoBanner'
 import { ModeBadge } from '../components/ModeBadge'
+import { PlanBadge } from '../components/PlanBadge'
 import { WorkspaceImportWizard } from '../components/import/WorkspaceImportWizard'
 import { PageHeader } from '../components/PageHeader'
 import { useAccounting } from '../accounting/AccountingContext'
 import { VAT_DISABLED_NOTE } from '../accounting/vat'
+import { DEFAULT_PLAN_ID, getPlan } from '../plans'
 
 export function EinstellungenPage() {
   const { mode, user, signOut } = useAuth()
@@ -30,7 +33,12 @@ export function EinstellungenPage() {
       <PageHeader
         title="Einstellungen"
         subtitle="Konto, Klasse und Umsatzsteuer"
-        actions={<ModeBadge />}
+        actions={
+          <>
+            <PlanBadge planId={DEFAULT_PLAN_ID} />
+            <ModeBadge />
+          </>
+        }
       />
 
       <section className="panel">
@@ -39,6 +47,26 @@ export function EinstellungenPage() {
           FiBuFlow ist die Lern-App für Finanzbuchhaltung. Das Übungsunternehmen in den
           Aufgaben bleibt Nordlicht Handels GmbH.
         </p>
+      </section>
+
+      <section className="panel">
+        <h2 className="panel-title">Plan</h2>
+        <dl className="settings-dl">
+          <div>
+            <dt>Aktuell</dt>
+            <dd>{getPlan(DEFAULT_PLAN_ID).label}</dd>
+          </div>
+          <div>
+            <dt>Hinweis</dt>
+            <dd>Free, Flow und Ultra — Zahlung folgt später.</dd>
+          </div>
+        </dl>
+        <p className="panel-meta">
+          {getPlan(DEFAULT_PLAN_ID).tagline}
+        </p>
+        <Link to="/plaene" className="btn btn-secondary">
+          Pläne vergleichen
+        </Link>
       </section>
 
       <section className="panel">
