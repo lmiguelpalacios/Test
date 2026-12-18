@@ -179,7 +179,10 @@ where table_schema = 'public'
     'stock_movements', 'journal_entries', 'journal_lines',
     'document_journal_links', 'document_sequences', 'learning_tasks',
     'learning_progress', 'import_batches',
-    'user_entitlements', 'free_catalog_opens'
+    'user_entitlements', 'free_catalog_opens',
+    'referral_codes', 'referral_attributions', 'referral_audit_log',
+    'test_groups', 'test_group_members',
+    'stripe_customers', 'stripe_webhook_events'
   );
 
 -- Expect: 0 rows — anon must not hold sequence privileges in public

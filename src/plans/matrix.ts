@@ -31,6 +31,8 @@ export const FEATURE_MATRIX: FeatureRow[] = [
   {
     id: 'private_referral',
     label: 'Privates Empfehlungsprogramm',
+    description:
+      'Persönlicher Link: 1 Monat Ultra bei erstem erfolgreichem Flow-Kauf oder Ultra-Abo. Keine Selbstempfehlung, keine Belohnung bei Verlängerung; Erstattung widerruft.',
     availability: {
       free: 'yes',
       flow: 'yes',

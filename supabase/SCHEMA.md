@@ -17,6 +17,7 @@
 | `migrations/20261218120000_entitlements_v1.sql` | Plans `free`\|`flow`\|`ultra`: `user_entitlements`, `free_catalog_opens`, RLS, `get_effective_plan` / `claim_free_catalog_task` — **repo only; no handels apply without Miguel OK** |
 | `migrations/20261218130000_stripe_entitlements.sql` | Stripe bridge: `stripe_customers`, `stripe_webhook_events` (idempotency). Writes via service_role from Pages Function webhook — **repo only; no handels apply without Miguel OK** |
 | `migrations/20261218140000_test_groups.sql` | Test cohorts: `test_groups`, `test_group_members`; RPCs create/assign/unassign/activate; activate grants Ultra 3 months via `user_entitlements` `source=test_group` (not Stripe). Flow lifetime independent — **repo only; no handels apply without Miguel OK** |
+| `migrations/20261218150000_private_referral.sql` | Private referral: `referral_codes`, `referral_attributions`, `referral_audit_log`; 1 month Ultra (`source=referral`) on first Flow purchase or Ultra subscribe; no self-ref; no renew reward; refund revokes+blocks — **repo only; no handels apply without Miguel OK** |
 | `sql/rpc_booking_stubs.sql` | Rest-Stubs (goods/learning/import); Kern-RPCs in Migration |
 | `sql/security_checks.sql` | Prüfabfragen für isolierte Review-DB |
 | Store-Spiegel | `/cursor/stores/self/docs/supabase-schema-v1.md` |

@@ -37,7 +37,9 @@ import {
   VendorInvoicesPage,
   VendorPaymentsPage,
 } from './pages/EinkaufPage'
+import { EmpfehlungPage } from './pages/EmpfehlungPage'
 import { EinstellungenPage } from './pages/EinstellungenPage'
+import { ReferralCapture } from './referral/ReferralCapture'
 import { FortschrittPage } from './pages/FortschrittPage'
 import { PlaenePage } from './pages/PlaenePage'
 import { TestgruppenPage } from './pages/TestgruppenPage'
@@ -77,6 +79,7 @@ export default function App() {
         <OrgProvider>
           <EntitlementProvider>
             <DataBackendProvider>
+              <ReferralCapture />
               <AuthGate>
                 <AccountingProvider>
                   <Routes>
@@ -103,6 +106,7 @@ export default function App() {
                     <Route path="fortschritt" element={<FortschrittPage />} />
                     <Route path="plaene" element={<PlaenePage />} />
                     <Route path="testgruppen" element={<TestgruppenPage />} />
+                    <Route path="empfehlung" element={<EmpfehlungPage />} />
                     <Route path="einstellungen" element={<EinstellungenPage />} />
 
                     {/* Legacy ERP routes — reachable, hidden from main nav */}
