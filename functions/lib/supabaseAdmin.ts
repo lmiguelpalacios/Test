@@ -52,6 +52,17 @@ export async function upsertStripeCustomer(options: {
   })
 }
 
+function looksLikeMissingRelation(status: number, body: string): boolean {
+  if (status === 404 || status === 406) return true
+  const lower = body.toLowerCase()
+  return (
+    lower.includes('does not exist') ||
+    lower.includes('pgrst205') ||
+    lower.includes('could not find the table') ||
+    lower.includes('relation') && lower.includes('not find')
+  )
+}
+
 export async function claimWebhookEvent(options: {
   admin: AdminOptions
   eventId: string
@@ -69,9 +80,9 @@ export async function claimWebhookEvent(options: {
   })
   if (response.status === 201 || response.status === 200) return 'new'
   if (response.status === 409) return 'duplicate'
-  // Table missing (migration not applied) or other error — continue without hard fail.
+  // Table missing (migration not applied) or other error — continue without claiming.
   const text = await response.text()
-  if (response.status === 404 || text.includes('stripe_webhook_events')) {
+  if (looksLikeMissingRelation(response.status, text) || text.includes('stripe_webhook_events')) {
     return 'unavailable'
   }
   // Unique violation often 409; PostgREST may return 23505 in body with 409.
@@ -96,7 +107,7 @@ export async function applyEntitlementAction(options: {
   admin: AdminOptions
   userId: string
   action: EntitlementAction
-}): Promise<{ applied: boolean; detail: string }> {
+}): Promise<{ applied: boolean; detail: string; schemaMissing?: boolean }> {
   const { action, userId, admin } = options
   if (action.type === 'ignore') {
     return { applied: false, detail: action.reason }
@@ -112,6 +123,15 @@ export async function applyEntitlementAction(options: {
       const rows = (await existing.json()) as unknown[]
       if (rows.length > 0) {
         return { applied: false, detail: 'already_granted' }
+      }
+    } else {
+      const body = await existing.text()
+      if (looksLikeMissingRelation(existing.status, body)) {
+        return {
+          applied: false,
+          detail: 'schema_missing_user_entitlements',
+          schemaMissing: true,
+        }
       }
     }
 
@@ -129,6 +149,14 @@ export async function applyEntitlementAction(options: {
       }),
     })
     if (!insert.ok) {
+      const body = await insert.text()
+      if (looksLikeMissingRelation(insert.status, body)) {
+        return {
+          applied: false,
+          detail: 'schema_missing_user_entitlements',
+          schemaMissing: true,
+        }
+      }
       return { applied: false, detail: `grant_failed_${insert.status}` }
     }
     return { applied: true, detail: `granted_${action.planId}` }
@@ -148,6 +176,16 @@ export async function applyEntitlementAction(options: {
         }),
       },
     )
+    if (!patch.ok) {
+      const body = await patch.text()
+      if (looksLikeMissingRelation(patch.status, body)) {
+        return {
+          applied: false,
+          detail: 'schema_missing_user_entitlements',
+          schemaMissing: true,
+        }
+      }
+    }
     if (patch.ok) {
       // If no row matched, grant fresh.
       const check = await rest(
@@ -176,6 +214,14 @@ export async function applyEntitlementAction(options: {
       }),
     })
     if (!insert.ok) {
+      const body = await insert.text()
+      if (looksLikeMissingRelation(insert.status, body)) {
+        return {
+          applied: false,
+          detail: 'schema_missing_user_entitlements',
+          schemaMissing: true,
+        }
+      }
       return { applied: false, detail: `renew_failed_${insert.status}` }
     }
     return { applied: true, detail: 'granted_ultra_on_renew' }
@@ -206,6 +252,14 @@ export async function applyEntitlementAction(options: {
     }),
   })
   if (!response.ok) {
+    const body = await response.text()
+    if (looksLikeMissingRelation(response.status, body)) {
+      return {
+        applied: false,
+        detail: 'schema_missing_user_entitlements',
+        schemaMissing: true,
+      }
+    }
     return { applied: false, detail: `revoke_failed_${response.status}` }
   }
   return { applied: true, detail: `revoked_${action.reason}` }
