@@ -42,6 +42,15 @@ export function EinstellungenPage() {
       />
 
       <section className="panel">
+        <h2 className="panel-title">Über FiBuFlow</h2>
+        <p className="panel-meta">
+          FiBuFlow ist die Lern-App für Finanzbuchhaltung. Das Übungsunternehmen in den
+          Aufgaben bleibt Nordlicht Handels GmbH. Online-Backend: nur{' '}
+          <code>nordlicht-handels</code>.
+        </p>
+      </section>
+
+      <section className="panel">
         <h2 className="panel-title">Datenmodus</h2>
         <dl className="settings-dl">
           <div>

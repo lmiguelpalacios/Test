@@ -35,7 +35,7 @@ export function Topbar({ onMenuClick }: TopbarProps) {
       : activeMembership?.role
         ? `${activeMembership.role} · Online`
         : 'Online'
-  const avatarLabel = (displayName.slice(0, 2) || 'NL').toUpperCase()
+  const avatarLabel = (displayName.slice(0, 2) || 'FF').toUpperCase()
 
   useEffect(() => {
     setMenuOpen(false)

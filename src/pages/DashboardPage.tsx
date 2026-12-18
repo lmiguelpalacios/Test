@@ -99,7 +99,7 @@ export function DashboardPage() {
 
       <section className="home-hero" aria-labelledby="home-greeting">
         <div className="home-hero-copy">
-          <p className="home-kicker">Nordlicht · Finanzbuchhaltung</p>
+          <p className="home-kicker">FiBuFlow · Finanzbuchhaltung</p>
           <h1 id="home-greeting" className="home-title">
             {greeting}, {displayName}
           </h1>

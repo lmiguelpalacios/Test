@@ -15,8 +15,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState<string | undefined>()
-  const [orgName, setOrgName] = useState('Nordlicht Übungsklasse')
-  const [orgSlug, setOrgSlug] = useState('nordlicht-uebung')
+  const [orgName, setOrgName] = useState('FiBuFlow Übungsklasse')
+  const [orgSlug, setOrgSlug] = useState('fibuflow-uebung')
   const [busy, setBusy] = useState(false)
 
   if (mode === 'local') return <>{children}</>
@@ -49,7 +49,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return (
       <div className="auth-gate">
         <div className="auth-card">
-          <p className="home-kicker">Nordlicht · FiBu lernen</p>
+          <p className="home-kicker">FiBuFlow · FiBu lernen</p>
           <h1>Anmelden</h1>
           <p className="auth-lead">
             Online-Modus ist aktiv — Backend ist{' '}
