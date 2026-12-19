@@ -85,9 +85,13 @@ export function PlaenePage() {
     if (!checkout) return
     if (checkout === 'success') {
       setStatusNote(
-        'Zahlung abgeschlossen — Entitlement erscheint nach Webhook (kurz warten, dann aktualisieren).',
+        'Zahlung bei Stripe ok — Plan erscheint, sobald der Webhook `user_entitlements` schreiben kann (handels-Migrationen nötig). Kurz warten, dann Seite neu laden.',
       )
       void refresh()
+      // Second refresh after Stripe → Preview webhook latency.
+      window.setTimeout(() => {
+        void refresh()
+      }, 2500)
     } else if (checkout === 'cancel') {
       setStatusNote('Checkout abgebrochen — es wurde nichts berechnet.')
     }
@@ -162,8 +166,9 @@ export function PlaenePage() {
           FiBuFlow für Lernen, Üben und Klasse
         </h2>
         <p className="plans-intro-lead">
-          Flow einmalig, Ultra monatlich — Checkout läuft über Stripe Testmodus.
-          Preview ohne Secrets bleibt Demo und startet keine Zahlung.
+          Flow einmalig, Ultra monatlich — Checkout über Stripe Testmodus.
+          Online-Anmeldung (handels) nötig; die Stripe-Checkout-Preview-Branch
+          kann Online sein, andere Previews bleiben Demo.
         </p>
       </section>
 
