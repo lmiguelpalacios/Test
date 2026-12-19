@@ -117,6 +117,23 @@ async function handleWebhook(context: {
     action,
   })
 
+  // Missing handels migrations: do not ack 200 — Stripe retries after Miguel applies schema.
+  // Idempotency table is also absent, so retries are safe until claim succeeds.
+  if (result.schemaMissing) {
+    return json(
+      {
+        received: false,
+        applied: false,
+        error: 'schema_missing',
+        detail: result.detail,
+        action: action.type,
+        idempotency: claim,
+        hint: 'Apply repo migrations 20261218120000_entitlements_v1.sql then 20261218130000_stripe_entitlements.sql to nordlicht-handels (Miguel Freigabe).',
+      },
+      { status: 503 },
+    )
+  }
+
   let referral: { ok: boolean; detail: string } | null = null
 
   // First successful Flow purchase or Ultra subscribe → referrer Ultra (1 month).
