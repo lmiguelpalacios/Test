@@ -105,6 +105,9 @@ describe('school contact API supabase fail-closed', () => {
         data: null,
         error: { message: 'function missing' },
       })),
+      auth: {
+        getSession: vi.fn(async () => ({ data: { session: null } })),
+      },
     })
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ ok: false, code: 'rpc_unavailable' }), {
@@ -142,5 +145,49 @@ describe('school contact API supabase fail-closed', () => {
     // Prove demo path still works in local mode, but was not used above.
     submitDemoSchoolContact(validInput, 'local-only')
     expect(listDemoSchoolContacts()).toHaveLength(1)
+  })
+
+  it('sends Authorization Bearer from session and never userId in the body', async () => {
+    getSupabaseClient.mockReturnValue({
+      auth: {
+        getSession: vi.fn(async () => ({
+          data: {
+            session: { access_token: 'session-access-token' },
+          },
+        })),
+      },
+    })
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          id: '11111111-1111-4111-8111-111111111111',
+          status: 'neu',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+
+    const { submitSchoolContact } = await import('./api')
+    const result = await submitSchoolContact({
+      mode: 'supabase',
+      input: validInput,
+      userId: 'should-not-appear-in-body',
+    })
+    expect(result).toEqual({
+      ok: true,
+      id: '11111111-1111-4111-8111-111111111111',
+      status: 'neu',
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const call = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit | undefined,
+    ]
+    const headers = call[1]?.headers as Record<string, string>
+    expect(headers.Authorization).toBe('Bearer session-access-token')
+    const body = JSON.parse(String(call[1]?.body)) as Record<string, unknown>
+    expect(body.userId).toBeUndefined()
+    expect(body.schoolName).toBe('Online Schule')
   })
 })

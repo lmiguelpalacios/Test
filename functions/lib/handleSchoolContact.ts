@@ -8,6 +8,8 @@ import { json, readJsonBody } from './http'
 export type SchoolContactEnv = {
   SUPABASE_URL?: string
   SUPABASE_SERVICE_ROLE_KEY?: string
+  /** Used to verify optional Bearer tokens via Auth `/user`. */
+  SUPABASE_ANON_KEY?: string
   /** Optional salt for IP hashing. Falls back to a fixed app label (still hashed). */
   SCHOOL_CONTACT_IP_SALT?: string
 }
@@ -15,6 +17,7 @@ export type SchoolContactEnv = {
 type SubmitBody = SchoolContactInput & {
   /** Honeypot — must be empty. */
   companyUrl?: string
+  /** Ignored if present — never trust client-supplied user ids. */
   userId?: string | null
 }
 
@@ -66,6 +69,41 @@ function tooLong(input: SchoolContactInput): boolean {
     [input.referrerNote, 300],
   ]
   return checks.some(([value, max]) => (value?.length ?? 0) > max)
+}
+
+/**
+ * Derive submitted_by only from a verified Supabase Auth Bearer token.
+ * Never trust body.userId. Invalid/expired tokens → null (anonymous).
+ */
+export async function resolveSubmittedBy(options: {
+  request: Request
+  supabaseUrl: string
+  /** anon or service_role key for Auth `/user` apikey header */
+  supabaseApiKey: string
+  fetchImpl: typeof fetch
+}): Promise<string | null> {
+  const header = options.request.headers.get('Authorization')
+  if (!header?.startsWith('Bearer ')) return null
+  const token = header.slice('Bearer '.length).trim()
+  if (!token) return null
+
+  try {
+    const response = await options.fetchImpl(
+      `${options.supabaseUrl}/auth/v1/user`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          apikey: options.supabaseApiKey,
+        },
+      },
+    )
+    if (!response.ok) return null
+    const body = (await response.json()) as { id?: unknown }
+    return typeof body.id === 'string' && body.id.trim() ? body.id.trim() : null
+  } catch {
+    return null
+  }
 }
 
 async function callSubmitRpc(options: {
@@ -179,13 +217,20 @@ export async function handleSchoolContact(
   const salt =
     context.env.SCHOOL_CONTACT_IP_SALT?.trim() || 'fibuflow-school-contact-v1'
   const ipHash = await hashSubmitterIp(clientIp(context.request), salt)
-  const submittedBy =
-    typeof body.userId === 'string' && body.userId.trim()
-      ? body.userId.trim()
-      : null
 
   const supabaseUrl = context.env.SUPABASE_URL!.trim().replace(/\/$/, '')
   const serviceRoleKey = context.env.SUPABASE_SERVICE_ROLE_KEY!.trim()
+  // Prefer anon key for Auth user lookup; service_role also works as apikey.
+  const authApiKey =
+    context.env.SUPABASE_ANON_KEY?.trim() || serviceRoleKey
+
+  // Never trust body.userId — only a verified Bearer session may set submitted_by.
+  const submittedBy = await resolveSubmittedBy({
+    request: context.request,
+    supabaseUrl,
+    supabaseApiKey: authApiKey,
+    fetchImpl,
+  })
 
   let rpcResult: { status: number; body: Record<string, unknown> | null }
   try {

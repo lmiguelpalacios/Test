@@ -96,6 +96,7 @@ async function readJson(
 export async function submitSchoolContact(options: {
   mode: DataBackendMode
   input: SchoolContactInput
+  /** Local/demo only — never sent to the online API (server verifies Bearer). */
   userId?: string | null
   /** Honeypot — must be empty for humans. */
   companyUrl?: string
@@ -105,17 +106,27 @@ export async function submitSchoolContact(options: {
   }
 
   // Online: Pages Function only — never silent demo fallback (A1 / A4).
+  // Never send userId in the body; attach a verified session Bearer if present.
   try {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    }
+    const client = getSupabaseClient()
+    if (client) {
+      const { data } = await client.auth.getSession()
+      const accessToken = data.session?.access_token?.trim()
+      if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`
+      }
+    }
+
     const response = await fetch(SCHOOL_CONTACT_API_PATH, {
       method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify({
         ...normalizeSchoolContactInput(options.input),
         companyUrl: options.companyUrl ?? '',
-        userId: options.userId ?? null,
       }),
     })
     const payload = await readJson(response)

@@ -188,6 +188,45 @@ begin
   );
   reset role;
 
+  -- Advisory-lock serialization: global lock before per-IP lock before counts.
+  declare
+    v_fn text;
+    v_global_pos int;
+    v_ip_pos int;
+    v_count_pos int;
+  begin
+    v_fn := pg_get_functiondef(
+      'public.submit_school_contact(text, text, text, text, text, text, text, text, text, text, integer, text, text, text, uuid)'::regprocedure
+    );
+    v_global_pos := position(
+      'hashtextextended(''school_contact:global'', 0)' in v_fn
+    );
+    v_ip_pos := position(
+      'hashtextextended(''school_contact:ip:'' || v_ip_hash, 0)' in v_fn
+    );
+    v_count_pos := position(
+      'count(*)::integer into v_global_count' in v_fn
+    );
+    if v_count_pos = 0 then
+      v_count_pos := position('into v_global_count' in v_fn);
+    end if;
+    perform public.school_contact_expect(
+      'advisory_locks_present_and_ordered',
+      position('pg_advisory_xact_lock' in v_fn) > 0
+        and v_global_pos > 0
+        and v_ip_pos > 0
+        and v_count_pos > 0
+        and v_global_pos < v_ip_pos
+        and v_ip_pos < v_count_pos,
+      format(
+        'global_pos=%s ip_pos=%s count_pos=%s',
+        v_global_pos,
+        v_ip_pos,
+        v_count_pos
+      )
+    );
+  end;
+
   -- Org owner cannot list / update / is_school_contact_admin
   perform set_config('request.jwt.claim.sub', v_owner::text, false);
   set local role authenticated;

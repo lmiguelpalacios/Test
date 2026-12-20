@@ -344,7 +344,16 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'invalid_users');
   end if;
 
-  -- Global safety cap
+  -- Serialize count checks + insert with transaction-scoped advisory locks
+  -- (deterministic order: global first, then per-IP — prevents deadlocks).
+  perform pg_advisory_xact_lock(hashtextextended('school_contact:global', 0));
+  if v_ip_hash is not null then
+    perform pg_advisory_xact_lock(
+      hashtextextended('school_contact:ip:' || v_ip_hash, 0)
+    );
+  end if;
+
+  -- Global safety cap (after locks)
   select count(*)::integer into v_global_count
   from public.school_contact_requests r
   where r.created_at > now() - public.school_contact_rate_window();
@@ -353,7 +362,7 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'rate_limited');
   end if;
 
-  -- Per-IP sliding window
+  -- Per-IP sliding window (after locks)
   if v_ip_hash is not null then
     select count(*)::integer into v_ip_count
     from public.school_contact_requests r
