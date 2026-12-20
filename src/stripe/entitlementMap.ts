@@ -1,4 +1,10 @@
 import type { StripeCheckoutPlanId } from './types'
+import {
+  subscriptionCancellationScheduled,
+  subscriptionPeriodEndIso,
+  subscriptionTerminalStatus,
+  unixToIso,
+} from './subscriptionState'
 
 /** How a Stripe lifecycle event should change user_entitlements. */
 export type EntitlementAction =
@@ -26,6 +32,10 @@ export type EntitlementAction =
       sourceRef: string
       endsAt: string
       metadata: Record<string, string>
+      /** Allow creating a row when none exists (subscription.created before checkout grant). */
+      insertIfMissing?: boolean
+      /** Clear a prior revoke only after live Stripe confirms the sub is not canceled. */
+      allowReactivate?: boolean
     }
   | { type: 'ignore'; reason: string }
 
@@ -37,11 +47,6 @@ export type StripeLikeEvent = {
 
 function asString(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
-}
-
-function unixToIso(value: unknown): string | null {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return null
-  return new Date(value * 1000).toISOString()
 }
 
 function metadataPlan(
@@ -159,11 +164,7 @@ export function mapStripeEventToEntitlementAction(
         return { type: 'ignore', reason: 'non_ultra_subscription' }
       }
 
-      if (
-        status === 'canceled' ||
-        status === 'unpaid' ||
-        status === 'incomplete_expired'
-      ) {
+      if (subscriptionTerminalStatus(status)) {
         return {
           type: 'revoke',
           sourceRef: subscriptionId,
@@ -173,20 +174,41 @@ export function mapStripeEventToEntitlementAction(
         }
       }
 
-      const endsAt = unixToIso(obj.current_period_end)
+      if (subscriptionCancellationScheduled(obj)) {
+        return {
+          type: 'revoke',
+          sourceRef: subscriptionId,
+          planId: 'ultra',
+          ultraOnly: true,
+          reason:
+            obj.cancel_at_period_end === true
+              ? 'subscription_cancel_at_period_end'
+              : 'subscription_canceled_scheduled',
+        }
+      }
+
+      const endsAt = subscriptionPeriodEndIso(obj)
       if (!endsAt) return { type: 'ignore', reason: 'missing_period_end' }
 
       if (status === 'active' || status === 'trialing' || status === 'past_due') {
-        return {
-          type: 'renew',
-          planId: 'ultra',
+        const baseMetadata = {
+          stripe_event_id: event.id,
+          subscription_status: status ?? '',
+          customer: asString(obj.customer) ?? '',
+        }
+        const renewOrGrant = {
+          planId: 'ultra' as const,
           sourceRef: subscriptionId,
           endsAt,
-          metadata: {
-            stripe_event_id: event.id,
-            subscription_status: status ?? '',
-            customer: asString(obj.customer) ?? '',
-          },
+          metadata:
+            event.type === 'customer.subscription.created'
+              ? { ...baseMetadata, subscription_id: subscriptionId }
+              : baseMetadata,
+        }
+        return {
+          type: 'renew',
+          ...renewOrGrant,
+          insertIfMissing: event.type === 'customer.subscription.created',
         }
       }
 

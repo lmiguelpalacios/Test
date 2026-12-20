@@ -119,6 +119,68 @@ describe('mapStripeEventToEntitlementAction', () => {
     })
   })
 
+  it('revokes Ultra when cancel_at_period_end is true while status stays active', () => {
+    const action = mapStripeEventToEntitlementAction(
+      {
+        id: 'evt_cancel_period',
+        type: 'customer.subscription.updated',
+        data: {
+          object: {
+            id: 'sub_ultra_1',
+            status: 'active',
+            cancel_at_period_end: true,
+            current_period_end: 1_800_000_000,
+            metadata: { plan_id: 'ultra' },
+            items: { data: [{ price: { id: prices.ultra } }] },
+          },
+        },
+      },
+      prices,
+    )
+    expect(action).toEqual({
+      type: 'revoke',
+      sourceRef: 'sub_ultra_1',
+      planId: 'ultra',
+      ultraOnly: true,
+      reason: 'subscription_cancel_at_period_end',
+    })
+  })
+
+  it('revokes Ultra when canceled_at is set (flexible billing portal cancel)', () => {
+    const action = mapStripeEventToEntitlementAction(
+      {
+        id: 'evt_cancel_flex',
+        type: 'customer.subscription.updated',
+        data: {
+          object: {
+            id: 'sub_1UolsWBOEVsCfpd56PGRnyuF',
+            status: 'active',
+            cancel_at_period_end: false,
+            cancel_at: 1_800_458_306,
+            canceled_at: 1_797_780_007,
+            metadata: { plan_id: 'ultra' },
+            items: {
+              data: [
+                {
+                  price: { id: prices.ultra },
+                  current_period_end: 1_800_458_306,
+                },
+              ],
+            },
+          },
+        },
+      },
+      prices,
+    )
+    expect(action).toEqual({
+      type: 'revoke',
+      sourceRef: 'sub_1UolsWBOEVsCfpd56PGRnyuF',
+      planId: 'ultra',
+      ultraOnly: true,
+      reason: 'subscription_canceled_scheduled',
+    })
+  })
+
   it('renews Ultra period end on subscription.updated', () => {
     const action = mapStripeEventToEntitlementAction(
       {
@@ -139,6 +201,32 @@ describe('mapStripeEventToEntitlementAction', () => {
     expect(action.type).toBe('renew')
     if (action.type === 'renew') {
       expect(action.endsAt).toBe(new Date(1_800_000_000 * 1000).toISOString())
+      expect(action.insertIfMissing).toBe(false)
+    }
+  })
+
+  it('uses renew with insertIfMissing on subscription.created for checkout race', () => {
+    const action = mapStripeEventToEntitlementAction(
+      {
+        id: 'evt_sub_created',
+        type: 'customer.subscription.created',
+        data: {
+          object: {
+            id: 'sub_ultra_new',
+            status: 'active',
+            current_period_end: 1_800_000_000,
+            metadata: { plan_id: 'ultra' },
+            items: { data: [{ price: { id: prices.ultra } }] },
+          },
+        },
+      },
+      prices,
+    )
+    expect(action.type).toBe('renew')
+    if (action.type === 'renew') {
+      expect(action.planId).toBe('ultra')
+      expect(action.sourceRef).toBe('sub_ultra_new')
+      expect(action.insertIfMissing).toBe(true)
     }
   })
 

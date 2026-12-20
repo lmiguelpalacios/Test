@@ -117,7 +117,7 @@ Same names as the Functions secrets above. Legacy unbound Lite/Standard/Premium/
 |----------------|-------------------|
 | Flow Checkout paid | Grant `flow`, `ends_at` null (lifetime), `source=stripe` |
 | Ultra Checkout / subscription active | Grant/renew `ultra` with `ends_at` = period end |
-| Ultra cancel / `customer.subscription.deleted` | **Revoke Ultra immediately**; Flow grants untouched |
+| Ultra cancel (`cancel_at_period_end`, `canceled_at` while still `active`) or `customer.subscription.deleted` | **Revoke Ultra immediately**; Flow grants untouched |
 | `invoice.payment_failed` | Revoke Ultra (test-mode clear signal) |
 | `charge.refunded` | Revoke matching `source_ref` (Flow payment_intent / Ultra sub) |
 | Failed / expired checkout | No grant |

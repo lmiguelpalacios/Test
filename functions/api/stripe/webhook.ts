@@ -1,6 +1,13 @@
 import { mapStripeEventToEntitlementAction } from '../../../src/stripe/entitlementMap'
-import type { StripeLikeEvent } from '../../../src/stripe/entitlementMap'
+import type { EntitlementAction, StripeLikeEvent } from '../../../src/stripe/entitlementMap'
+import { refineUltraActionWithLiveSubscription } from '../../../src/stripe/refineEntitlementAction'
+import { asSubscriptionId } from '../../../src/stripe/subscriptionState'
+import {
+  liveSubscriptionMatchesRequest,
+  shouldAbortOnLiveLookupFailure,
+} from '../../../src/stripe/webhookUltraPolicy'
 import { resolveStripeConfig, type StripeEnv } from '../../lib/env'
+import { getSubscription } from '../../lib/stripeApi'
 import { json, methodNotAllowed, withCors } from '../../lib/http'
 import { resolveStripeUser } from '../../lib/resolveUser'
 import {
@@ -32,8 +39,77 @@ function applyFailed(detail: string): boolean {
     detail.startsWith('grant_failed_') ||
     detail.startsWith('grant_lookup_failed_') ||
     detail.startsWith('renew_failed_') ||
-    detail.startsWith('revoke_failed_')
+    detail.startsWith('revoke_failed_') ||
+    detail.startsWith('reactivate_failed_') ||
+    detail.startsWith('revoked_lookup_failed_') ||
+    detail.startsWith('reactivate_lookup_failed_')
   )
+}
+
+function applyRetryable(detail: string): boolean {
+  return (
+    detail.startsWith('revoked_lookup_failed_') ||
+    detail.startsWith('reactivate_lookup_failed_')
+  )
+}
+
+function applyHttpStatus(detail: string): number {
+  if (applyRetryable(detail)) return 503
+  if (applyFailed(detail)) return 500
+  return 200
+}
+
+function ultraSubscriptionIdFromAction(action: EntitlementAction): string | null {
+  if (action.type === 'ignore') return null
+  if (action.type === 'revoke' && action.ultraOnly) {
+    return asSubscriptionId(action.sourceRef)
+  }
+  if (
+    (action.type === 'grant' || action.type === 'renew') &&
+    action.planId === 'ultra'
+  ) {
+    return asSubscriptionId(action.sourceRef)
+  }
+  return null
+}
+
+async function failLiveSubscriptionVerification(options: {
+  admin: { supabaseUrl: string; serviceRoleKey: string }
+  eventId: string
+  claim: string
+  action: EntitlementAction
+  detail: string
+  error: string
+}): Promise<Response> {
+  await markWebhookEvent({
+    admin: options.admin,
+    eventId: options.eventId,
+    status: 'failed',
+  })
+  return json(
+    {
+      received: false,
+      applied: false,
+      error: options.error,
+      detail: options.detail,
+      action: options.action.type,
+      idempotency: options.claim,
+    },
+    { status: 503 },
+  )
+}
+
+function ultraSubscriptionIdFromObject(
+  eventType: string,
+  object: Record<string, unknown>,
+): string | null {
+  if (eventType.startsWith('customer.subscription.')) {
+    return asSubscriptionId(object.id)
+  }
+  if (eventType === 'checkout.session.completed') {
+    return asSubscriptionId(object.subscription)
+  }
+  return null
 }
 
 async function handleWebhook(context: {
@@ -119,7 +195,59 @@ async function handleWebhook(context: {
     }
   }
 
-  const action = mapStripeEventToEntitlementAction(event, config.prices)
+  let action = mapStripeEventToEntitlementAction(event, config.prices)
+
+  const subscriptionId =
+    ultraSubscriptionIdFromAction(action) ??
+    ultraSubscriptionIdFromObject(event.type, object)
+  let liveSubscriptionVerified = false
+  if (subscriptionId) {
+    try {
+      const live = await getSubscription(config.secretKey, subscriptionId)
+      const liveRecord = live as unknown as Record<string, unknown>
+      if (!liveSubscriptionMatchesRequest(subscriptionId, liveRecord)) {
+        return failLiveSubscriptionVerification({
+          admin,
+          eventId: event.id,
+          claim,
+          action,
+          error: 'live_subscription_id_mismatch',
+          detail: 'live_subscription_id_mismatch',
+        })
+      }
+      liveSubscriptionVerified = true
+      action = refineUltraActionWithLiveSubscription(action, liveRecord, {
+        stripeEventType: event.type,
+      })
+      if (
+        action.type === 'ignore' &&
+        action.reason === 'live_subscription_id_mismatch'
+      ) {
+        return failLiveSubscriptionVerification({
+          admin,
+          eventId: event.id,
+          claim,
+          action,
+          error: 'live_subscription_id_mismatch',
+          detail: 'live_subscription_id_mismatch',
+        })
+      }
+    } catch {
+      if (shouldAbortOnLiveLookupFailure(subscriptionId, action, event.type)) {
+        return failLiveSubscriptionVerification({
+          admin,
+          eventId: event.id,
+          claim,
+          action,
+          error: 'live_subscription_lookup_failed',
+          detail: 'live_subscription_lookup_failed',
+        })
+      }
+    }
+  }
+  if (action.type === 'renew') {
+    action = { ...action, allowReactivate: liveSubscriptionVerified }
+  }
 
   if (!user.ok) {
     // Do not grant. Mark processed so Stripe does not retry forever on garbage ids.
@@ -165,7 +293,7 @@ async function handleWebhook(context: {
         action: action.type,
         idempotency: claim,
       },
-      { status: 500 },
+      { status: applyHttpStatus(result.detail) },
     )
   }
 
