@@ -164,6 +164,30 @@ export async function createCheckoutSession(options: {
   )
 }
 
+export type StripeSubscription = {
+  id: string
+  status?: string
+  cancel_at_period_end?: boolean
+  cancel_at?: number | null
+  canceled_at?: number | null
+  current_period_end?: number
+  items?: {
+    data?: Array<{ current_period_end?: number }>
+  }
+  metadata?: Record<string, string>
+}
+
+export async function getSubscription(
+  secretKey: string,
+  subscriptionId: string,
+): Promise<StripeSubscription> {
+  return stripeRequest<StripeSubscription>(
+    secretKey,
+    'GET',
+    `/subscriptions/${encodeURIComponent(subscriptionId)}`,
+  )
+}
+
 export async function createBillingPortalSession(options: {
   secretKey: string
   customerId: string

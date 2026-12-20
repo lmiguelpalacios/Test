@@ -1,4 +1,10 @@
 import type { StripeCheckoutPlanId } from './types'
+import {
+  subscriptionCancellationScheduled,
+  subscriptionPeriodEndIso,
+  subscriptionTerminalStatus,
+  unixToIso,
+} from './subscriptionState'
 
 /** How a Stripe lifecycle event should change user_entitlements. */
 export type EntitlementAction =
@@ -28,6 +34,8 @@ export type EntitlementAction =
       metadata: Record<string, string>
       /** Allow creating a row when none exists (subscription.created before checkout grant). */
       insertIfMissing?: boolean
+      /** Clear a prior revoke only after live Stripe confirms the sub is not canceled. */
+      allowReactivate?: boolean
     }
   | { type: 'ignore'; reason: string }
 
@@ -41,36 +49,12 @@ function asString(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
 }
 
-function unixToIso(value: unknown): string | null {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return null
-  return new Date(value * 1000).toISOString()
-}
-
 function metadataPlan(
   metadata: Record<string, unknown> | null | undefined,
 ): StripeCheckoutPlanId | null {
   const raw = metadata && asString(metadata.plan_id)
   if (raw === 'flow' || raw === 'ultra') return raw
   return null
-}
-
-/** Stripe portal cancel often keeps status `active` with `canceled_at` / `cancel_at` set. */
-function subscriptionCancellationScheduled(obj: Record<string, unknown>): boolean {
-  if (obj.cancel_at_period_end === true) return true
-  if (typeof obj.canceled_at === 'number' && Number.isFinite(obj.canceled_at)) {
-    return true
-  }
-  return false
-}
-
-function subscriptionPeriodEndIso(obj: Record<string, unknown>): string | null {
-  const top = unixToIso(obj.current_period_end)
-  if (top) return top
-  const items = obj.items as
-    | { data?: Array<{ current_period_end?: number }> }
-    | undefined
-  const itemEnd = items?.data?.[0]?.current_period_end
-  return unixToIso(itemEnd)
 }
 
 function checkoutIsPaid(obj: Record<string, unknown>): boolean {
@@ -180,11 +164,7 @@ export function mapStripeEventToEntitlementAction(
         return { type: 'ignore', reason: 'non_ultra_subscription' }
       }
 
-      if (
-        status === 'canceled' ||
-        status === 'unpaid' ||
-        status === 'incomplete_expired'
-      ) {
+      if (subscriptionTerminalStatus(status)) {
         return {
           type: 'revoke',
           sourceRef: subscriptionId,
@@ -200,9 +180,10 @@ export function mapStripeEventToEntitlementAction(
           sourceRef: subscriptionId,
           planId: 'ultra',
           ultraOnly: true,
-          reason: obj.cancel_at_period_end === true
-            ? 'subscription_cancel_at_period_end'
-            : 'subscription_canceled_scheduled',
+          reason:
+            obj.cancel_at_period_end === true
+              ? 'subscription_cancel_at_period_end'
+              : 'subscription_canceled_scheduled',
         }
       }
 
@@ -215,25 +196,19 @@ export function mapStripeEventToEntitlementAction(
           subscription_status: status ?? '',
           customer: asString(obj.customer) ?? '',
         }
-        if (event.type === 'customer.subscription.created') {
-          return {
-            type: 'grant',
-            planId: 'ultra',
-            sourceRef: subscriptionId,
-            endsAt,
-            metadata: {
-              ...baseMetadata,
-              subscription_id: subscriptionId,
-            },
-          }
+        const renewOrGrant = {
+          planId: 'ultra' as const,
+          sourceRef: subscriptionId,
+          endsAt,
+          metadata:
+            event.type === 'customer.subscription.created'
+              ? { ...baseMetadata, subscription_id: subscriptionId }
+              : baseMetadata,
         }
         return {
           type: 'renew',
-          planId: 'ultra',
-          sourceRef: subscriptionId,
-          endsAt,
-          metadata: baseMetadata,
-          insertIfMissing: false,
+          ...renewOrGrant,
+          insertIfMissing: event.type === 'customer.subscription.created',
         }
       }
 

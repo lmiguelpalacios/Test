@@ -143,6 +143,21 @@ export async function markWebhookEvent(options: {
   )
 }
 
+async function hasRevokedStripeGrant(
+  admin: AdminOptions,
+  userId: string,
+  sourceRef: string,
+  planId: 'flow' | 'ultra',
+): Promise<boolean> {
+  const response = await rest(
+    admin,
+    `user_entitlements?user_id=eq.${encodeURIComponent(userId)}&source=eq.stripe&source_ref=eq.${encodeURIComponent(sourceRef)}&plan_id=eq.${planId}&revoked_at=not.is.null&select=id&limit=1`,
+  )
+  if (!response.ok) return false
+  const rows = (await response.json()) as unknown[]
+  return rows.length > 0
+}
+
 export async function findUserIdForCustomer(
   options: AdminOptions,
   stripeCustomerId: string,
@@ -186,6 +201,14 @@ export async function applyEntitlementAction(options: {
         }
       }
       return { applied: false, detail: `grant_lookup_failed_${existing.status}` }
+    }
+
+    if (
+      action.planId === 'ultra' &&
+      action.sourceRef.startsWith('sub_') &&
+      (await hasRevokedStripeGrant(admin, userId, action.sourceRef, 'ultra'))
+    ) {
+      return { applied: false, detail: 'grant_blocked_prior_revoke' }
     }
 
     const insert = await rest(admin, 'user_entitlements', {
@@ -258,8 +281,40 @@ export async function applyEntitlementAction(options: {
       }
     }
 
+    const reactivate = await rest(
+      admin,
+      `user_entitlements?user_id=eq.${encodeURIComponent(userId)}&source=eq.stripe&source_ref=eq.${encodeURIComponent(action.sourceRef)}&plan_id=eq.ultra&revoked_at=not.is.null&select=id&limit=1`,
+    )
+    if (action.allowReactivate === true && reactivate.ok) {
+      const revokedRows = (await reactivate.json()) as unknown[]
+      if (revokedRows.length > 0) {
+        const unrevoke = await rest(
+          admin,
+          `user_entitlements?user_id=eq.${encodeURIComponent(userId)}&source=eq.stripe&source_ref=eq.${encodeURIComponent(action.sourceRef)}&plan_id=eq.ultra&revoked_at=not.is.null`,
+          {
+            method: 'PATCH',
+            prefer: 'return=minimal',
+            body: JSON.stringify({
+              revoked_at: null,
+              ends_at: action.endsAt,
+              metadata: action.metadata,
+              updated_at: new Date().toISOString(),
+            }),
+          },
+        )
+        if (!unrevoke.ok) {
+          return { applied: false, detail: `reactivate_failed_${unrevoke.status}` }
+        }
+        return { applied: true, detail: 'reactivated_ultra' }
+      }
+    }
+
     if (action.insertIfMissing !== true) {
       return { applied: false, detail: 'renew_no_active_grant' }
+    }
+
+    if (await hasRevokedStripeGrant(admin, userId, action.sourceRef, 'ultra')) {
+      return { applied: false, detail: 'grant_blocked_prior_revoke' }
     }
 
     const insert = await rest(admin, 'user_entitlements', {

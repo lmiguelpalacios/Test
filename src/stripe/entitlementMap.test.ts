@@ -205,7 +205,7 @@ describe('mapStripeEventToEntitlementAction', () => {
     }
   })
 
-  it('grants Ultra on subscription.created for checkout race', () => {
+  it('uses renew with insertIfMissing on subscription.created for checkout race', () => {
     const action = mapStripeEventToEntitlementAction(
       {
         id: 'evt_sub_created',
@@ -222,10 +222,11 @@ describe('mapStripeEventToEntitlementAction', () => {
       },
       prices,
     )
-    expect(action.type).toBe('grant')
-    if (action.type === 'grant') {
+    expect(action.type).toBe('renew')
+    if (action.type === 'renew') {
       expect(action.planId).toBe('ultra')
       expect(action.sourceRef).toBe('sub_ultra_new')
+      expect(action.insertIfMissing).toBe(true)
     }
   })
 

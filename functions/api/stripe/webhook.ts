@@ -1,6 +1,9 @@
 import { mapStripeEventToEntitlementAction } from '../../../src/stripe/entitlementMap'
-import type { StripeLikeEvent } from '../../../src/stripe/entitlementMap'
+import type { EntitlementAction, StripeLikeEvent } from '../../../src/stripe/entitlementMap'
+import { refineUltraActionWithLiveSubscription } from '../../../src/stripe/refineEntitlementAction'
+import { asSubscriptionId } from '../../../src/stripe/subscriptionState'
 import { resolveStripeConfig, type StripeEnv } from '../../lib/env'
+import { getSubscription } from '../../lib/stripeApi'
 import { json, methodNotAllowed, withCors } from '../../lib/http'
 import { resolveStripeUser } from '../../lib/resolveUser'
 import {
@@ -32,8 +35,36 @@ function applyFailed(detail: string): boolean {
     detail.startsWith('grant_failed_') ||
     detail.startsWith('grant_lookup_failed_') ||
     detail.startsWith('renew_failed_') ||
-    detail.startsWith('revoke_failed_')
+    detail.startsWith('revoke_failed_') ||
+    detail.startsWith('reactivate_failed_')
   )
+}
+
+function ultraSubscriptionIdFromAction(action: EntitlementAction): string | null {
+  if (action.type === 'ignore') return null
+  if (action.type === 'revoke' && action.ultraOnly) {
+    return asSubscriptionId(action.sourceRef)
+  }
+  if (
+    (action.type === 'grant' || action.type === 'renew') &&
+    action.planId === 'ultra'
+  ) {
+    return asSubscriptionId(action.sourceRef)
+  }
+  return null
+}
+
+function ultraSubscriptionIdFromObject(
+  eventType: string,
+  object: Record<string, unknown>,
+): string | null {
+  if (eventType.startsWith('customer.subscription.')) {
+    return asSubscriptionId(object.id)
+  }
+  if (eventType === 'checkout.session.completed') {
+    return asSubscriptionId(object.subscription)
+  }
+  return null
 }
 
 async function handleWebhook(context: {
@@ -119,7 +150,27 @@ async function handleWebhook(context: {
     }
   }
 
-  const action = mapStripeEventToEntitlementAction(event, config.prices)
+  let action = mapStripeEventToEntitlementAction(event, config.prices)
+
+  const subscriptionId =
+    ultraSubscriptionIdFromAction(action) ??
+    ultraSubscriptionIdFromObject(event.type, object)
+  let liveSubscriptionVerified = false
+  if (subscriptionId) {
+    try {
+      const live = await getSubscription(config.secretKey, subscriptionId)
+      liveSubscriptionVerified = true
+      action = refineUltraActionWithLiveSubscription(
+        action,
+        live as unknown as Record<string, unknown>,
+      )
+    } catch {
+      // Live lookup failed: apply using mapped action only (DB guards still apply).
+    }
+  }
+  if (action.type === 'renew') {
+    action = { ...action, allowReactivate: liveSubscriptionVerified }
+  }
 
   if (!user.ok) {
     // Do not grant. Mark processed so Stripe does not retry forever on garbage ids.
