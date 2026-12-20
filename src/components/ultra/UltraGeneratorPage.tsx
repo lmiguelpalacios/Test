@@ -14,10 +14,15 @@ import {
   type GeneratedExercise,
   type GeneratorVatCase,
 } from '../../ultra/generator'
+import {
+  diagnoseBookingLines,
+  type DiagnosisResult,
+} from '../../ultra/diagnosis'
 import { AccountList, JournalLines, LineEditor } from '../abschluss/training/editors'
 import { DemoBanner } from '../DemoBanner'
 import { PageHeader } from '../PageHeader'
 import { useAccounting } from '../../accounting/AccountingContext'
+import { DiagnosisPanel } from './DiagnosisPanel'
 
 function emptyLines(): TrainingLine[] {
   return [
@@ -38,12 +43,14 @@ function GeneratorWorkspace() {
   const [feedback, setFeedback] = useState<string | null>(null)
   const [ok, setOk] = useState<boolean | null>(null)
   const [showSolution, setShowSolution] = useState(false)
+  const [diagnosis, setDiagnosis] = useState<DiagnosisResult | null>(null)
 
   function onGenerate() {
     setGenError(null)
     setFeedback(null)
     setOk(null)
     setShowSolution(false)
+    setDiagnosis(null)
     setLines(emptyLines())
     const result = generateValidatedExercise(
       vatFilter === 'alle' ? {} : { vatCase: vatFilter },
@@ -61,17 +68,32 @@ function GeneratorWorkspace() {
     const booking = validateBookingLines(lines, chartOfAccounts)
     if (!booking.ok) {
       setOk(false)
+      setDiagnosis(null)
       setFeedback(booking.issues.map((issue) => issue.message).join(' '))
       return
     }
     const match = sameBookingLineSet(booking.bookingLines, exercise.expectedLines)
     setOk(match)
-    setFeedback(
-      match
-        ? 'Richtig — die Zeilen entsprechen dem generierten Schlüssel (Konto, Betrag, Soll/Haben).'
-        : 'Noch nicht — Konten, Beträge oder Soll/Haben weichen ab.',
-    )
-    if (match) setShowSolution(true)
+    if (match) {
+      setDiagnosis(null)
+      setFeedback(
+        'Richtig — die Zeilen entsprechen dem generierten Schlüssel (Konto, Betrag, Soll/Haben).',
+      )
+      setShowSolution(true)
+      return
+    }
+    const next = diagnoseBookingLines({
+      actual: booking.bookingLines,
+      expected: exercise.expectedLines,
+      context: {
+        netCents: exercise.netCents,
+        vatRate: exercise.vatRate,
+        amountKind: exercise.amountKind,
+        relevantAccounts: exercise.relevantAccounts,
+      },
+    })
+    setDiagnosis(next)
+    setFeedback(next.summary)
   }
 
   return (
@@ -154,6 +176,7 @@ function GeneratorWorkspace() {
                 setFeedback(null)
                 setOk(null)
                 setShowSolution(false)
+                setDiagnosis(null)
               }}
             >
               Zurücksetzen
@@ -175,6 +198,7 @@ function GeneratorWorkspace() {
               {feedback}
             </p>
           ) : null}
+          <DiagnosisPanel diagnosis={diagnosis} />
           {showSolution ? (
             <JournalLines
               lines={exercise.expectedLines.map(bookingLineToJournalLine)}
