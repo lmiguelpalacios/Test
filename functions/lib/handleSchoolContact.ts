@@ -82,13 +82,14 @@ export async function resolveSubmittedBy(options: {
   supabaseApiKey: string
   fetchImpl: typeof fetch
 }): Promise<string | null> {
+  const { fetchImpl } = options
   const header = options.request.headers.get('Authorization')
   if (!header?.startsWith('Bearer ')) return null
   const token = header.slice('Bearer '.length).trim()
   if (!token) return null
 
   try {
-    const response = await options.fetchImpl(
+    const response = await fetchImpl(
       `${options.supabaseUrl}/auth/v1/user`,
       {
         method: 'GET',
@@ -114,7 +115,8 @@ async function callSubmitRpc(options: {
   submittedBy: string | null
   fetchImpl: typeof fetch
 }): Promise<{ status: number; body: Record<string, unknown> | null }> {
-  const response = await options.fetchImpl(
+  const { fetchImpl } = options
+  const response = await fetchImpl(
     `${options.supabaseUrl}/rest/v1/rpc/submit_school_contact`,
     {
       method: 'POST',
@@ -161,7 +163,8 @@ export async function handleSchoolContact(
   context: { request: Request; env: SchoolContactEnv },
   deps: SchoolContactHandlerDeps = {},
 ): Promise<Response> {
-  const fetchImpl = deps.fetchImpl ?? fetch
+  const fetchImpl: typeof fetch =
+    deps.fetchImpl ?? ((input, init) => fetch(input, init))
   const missing = missingSecrets(context.env)
   if (missing.length > 0) {
     return json(
