@@ -178,11 +178,12 @@ export function skillsFromDiagnosisKinds(
         break
       case 'unclear':
         // Soft signal: keep practicing the current family, not a guessed account.
+        // No usable account signals → add no concrete skill.
         if (hasVorsteuer) skills.add('vat_input')
         if (hasUmsatzsteuer) skills.add('vat_output')
         if (hasExpenseSignal(accounts)) skills.add('expense')
         else if (hasRevenueSignal(accounts)) skills.add('revenue')
-        else skills.add('balance_sheet')
+        else if (accounts.size > 0) skills.add('balance_sheet')
         break
     }
   }

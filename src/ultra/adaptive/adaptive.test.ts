@@ -11,6 +11,7 @@ import {
   recommendNextTasks,
   recommendationToGeneratorOptions,
   recordAttempt,
+  mitVatBookingNoun,
   ohneVatOmittedReason,
   skillsFromDiagnosisKinds,
   skillsForTemplateCase,
@@ -64,7 +65,19 @@ describe('skillsFromDiagnosisKinds', () => {
 
   it('never invents skills from empty unclear without accounts', () => {
     const skills = skillsFromDiagnosisKinds(['unclear'], [])
-    expect(skills).toEqual(['balance_sheet'])
+    expect(skills).toEqual([])
+    expect(skills).not.toContain('balance_sheet')
+  })
+
+  it('unclear with no account info returns no invented balance_sheet skill', () => {
+    expect(skillsFromDiagnosisKinds(['unclear'])).toEqual([])
+    expect(skillsFromDiagnosisKinds(['unclear'], [])).not.toContain('balance_sheet')
+  })
+
+  it('unclear with Bestand accounts still maps to balance_sheet', () => {
+    const skills = skillsFromDiagnosisKinds(['unclear'], ['280', '240'])
+    expect(skills).toContain('balance_sheet')
+    expect(skills).not.toContain('revenue')
   })
 })
 
@@ -310,5 +323,87 @@ describe('ohneVatOmittedReason', () => {
       expect(item.reason).not.toContain('Bestands- oder Aufwandbuchung')
       expect(item.reason.toLowerCase()).not.toMatch(/befreit|steuerfrei/)
     }
+  })
+})
+
+describe('mit VAT reason copy', () => {
+  it('uses Vorsteuerbuchung for purchase/expense mit templates', () => {
+    expect(mitVatBookingNoun(skillsForTemplateCase('rent_bank', 'mit'))).toBe(
+      'Vorsteuerbuchung',
+    )
+    expect(mitVatBookingNoun(skillsForTemplateCase('goods_purchase', 'mit'))).toBe(
+      'Vorsteuerbuchung',
+    )
+  })
+
+  it('uses Umsatzsteuerbuchung for sales/revenue mit templates', () => {
+    expect(mitVatBookingNoun(skillsForTemplateCase('goods_sale', 'mit'))).toBe(
+      'Umsatzsteuerbuchung',
+    )
+    expect(mitVatBookingNoun(skillsForTemplateCase('products_sale', 'mit'))).toBe(
+      'Umsatzsteuerbuchung',
+    )
+  })
+
+  it('sameFamily purchase mit reasons say Vorsteuerbuchung', () => {
+    const session = recordAttempt(
+      emptySession(),
+      buildAttempt({
+        templateId: 'rent_bank',
+        vatCase: 'mit',
+        correct: false,
+        diagnosisKinds: ['missing_vat'],
+        relevantAccounts: ['670', '260', '280'],
+      }),
+    )
+    const result = recommendNextTasks({
+      session,
+      lastTemplateId: 'rent_bank',
+      lastVatCase: 'mit',
+      limit: 20,
+    })
+    const purchaseMit = result.recommendations.filter(
+      (item) =>
+        item.preferredVatCase === 'mit' &&
+        ['goods_purchase', 'repair_credit', 'energy_bank'].includes(item.templateId),
+    )
+    expect(purchaseMit.length).toBeGreaterThan(0)
+    for (const item of purchaseMit) {
+      expect(item.reason).toContain('Vorsteuerbuchung')
+      expect(item.reason).not.toContain('Umsatzsteuerbuchung')
+    }
+    expect(purchaseMit.some((item) => item.reason.includes('Ähnliche Buchung'))).toBe(
+      true,
+    )
+  })
+
+  it('sameFamily sales mit reasons say Umsatzsteuerbuchung', () => {
+    const session = recordAttempt(
+      emptySession(),
+      buildAttempt({
+        templateId: 'goods_sale',
+        vatCase: 'mit',
+        correct: false,
+        diagnosisKinds: ['missing_vat'],
+        relevantAccounts: ['240', '501', '480'],
+      }),
+    )
+    const result = recommendNextTasks({
+      session,
+      lastTemplateId: 'goods_sale',
+      lastVatCase: 'mit',
+      limit: 20,
+    })
+    const saleMit = result.recommendations.filter(
+      (item) =>
+        item.preferredVatCase === 'mit' &&
+        (item.templateId === 'goods_sale' || item.templateId === 'products_sale'),
+    )
+    expect(saleMit.length).toBeGreaterThan(0)
+    for (const item of saleMit) {
+      expect(item.reason).toContain('Umsatzsteuerbuchung')
+      expect(item.reason).not.toContain('Vorsteuerbuchung')
+    }
+    expect(saleMit.some((item) => item.reason.includes('Ähnliche Buchung'))).toBe(true)
   })
 })

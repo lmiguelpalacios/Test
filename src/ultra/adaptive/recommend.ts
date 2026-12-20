@@ -316,9 +316,10 @@ function buildReason(options: {
     sharesFamily(options.lastTemplateId, options.candidate.templateId)
 
   if (focusText && options.candidate.vatCase === 'mit') {
+    const booking = mitVatBookingNoun(options.candidate.skills)
     return sameFamily
-      ? `Ähnliche Buchung mit Umsatzsteuerbuchung — trainiert ${focusText}.`
-      : `Nächste Übung mit 19 % Umsatzsteuerbuchung, weil ${focusText} noch unsicher war.`
+      ? `Ähnliche Buchung mit ${booking} — trainiert ${focusText}.`
+      : `Nächste Übung mit 19 % ${booking}, weil ${focusText} noch unsicher war.`
   }
   if (focusText) {
     return sameFamily
@@ -326,9 +327,22 @@ function buildReason(options: {
       : `Empfohlen wegen deiner Fehler bei ${focusText}.`
   }
   if (options.candidate.vatCase === 'mit') {
-    return 'Fall mit Umsatzsteuerbuchung aus dem Schulkontenrahmen — Vorsteuer oder Umsatzsteuer üben.'
+    const booking = mitVatBookingNoun(options.candidate.skills)
+    return `Fall mit ${booking} aus dem Schulkontenrahmen — ${
+      booking === 'Vorsteuerbuchung' ? 'Vorsteuer' : 'Umsatzsteuer'
+    } üben.`
   }
   return ohneVatOmittedReason(options.candidate.skills)
+}
+
+/** Purchase/expense mit-cases book Vorsteuer 260; sales book Umsatzsteuer 480. */
+export function mitVatBookingNoun(
+  skills: readonly AdaptiveSkill[],
+): 'Vorsteuerbuchung' | 'Umsatzsteuerbuchung' {
+  if (skills.includes('vat_input') || skills.includes('expense')) {
+    return 'Vorsteuerbuchung'
+  }
+  return 'Umsatzsteuerbuchung'
 }
 
 /**
