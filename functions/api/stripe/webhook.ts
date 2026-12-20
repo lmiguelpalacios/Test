@@ -2,6 +2,7 @@ import { mapStripeEventToEntitlementAction } from '../../../src/stripe/entitleme
 import type { EntitlementAction, StripeLikeEvent } from '../../../src/stripe/entitlementMap'
 import { refineUltraActionWithLiveSubscription } from '../../../src/stripe/refineEntitlementAction'
 import { asSubscriptionId } from '../../../src/stripe/subscriptionState'
+import { shouldAbortOnLiveLookupFailure } from '../../../src/stripe/webhookUltraPolicy'
 import { resolveStripeConfig, type StripeEnv } from '../../lib/env'
 import { getSubscription } from '../../lib/stripeApi'
 import { json, methodNotAllowed, withCors } from '../../lib/http'
@@ -36,8 +37,19 @@ function applyFailed(detail: string): boolean {
     detail.startsWith('grant_lookup_failed_') ||
     detail.startsWith('renew_failed_') ||
     detail.startsWith('revoke_failed_') ||
-    detail.startsWith('reactivate_failed_')
+    detail.startsWith('reactivate_failed_') ||
+    detail.startsWith('revoked_lookup_failed_')
   )
+}
+
+function applyRetryable(detail: string): boolean {
+  return detail.startsWith('revoked_lookup_failed_')
+}
+
+function applyHttpStatus(detail: string): number {
+  if (applyRetryable(detail)) return 503
+  if (applyFailed(detail)) return 500
+  return 200
 }
 
 function ultraSubscriptionIdFromAction(action: EntitlementAction): string | null {
@@ -163,9 +175,23 @@ async function handleWebhook(context: {
       action = refineUltraActionWithLiveSubscription(
         action,
         live as unknown as Record<string, unknown>,
+        { stripeEventType: event.type },
       )
     } catch {
-      // Live lookup failed: apply using mapped action only (DB guards still apply).
+      if (shouldAbortOnLiveLookupFailure(subscriptionId, action)) {
+        await markWebhookEvent({ admin, eventId: event.id, status: 'failed' })
+        return json(
+          {
+            received: false,
+            applied: false,
+            error: 'live_subscription_lookup_failed',
+            detail: 'live_subscription_lookup_failed',
+            action: action.type,
+            idempotency: claim,
+          },
+          { status: 503 },
+        )
+      }
     }
   }
   if (action.type === 'renew') {
@@ -216,7 +242,7 @@ async function handleWebhook(context: {
         action: action.type,
         idempotency: claim,
       },
-      { status: 500 },
+      { status: applyHttpStatus(result.detail) },
     )
   }
 

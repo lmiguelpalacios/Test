@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   applyEntitlementAction,
   claimWebhookEvent,
+  lookupRevokedStripeGrant,
   markWebhookEvent,
 } from '../../functions/lib/supabaseAdmin'
 
@@ -181,6 +182,55 @@ describe('webhook idempotency — test 10', () => {
       },
     })
     expect(result).toEqual({ applied: true, detail: 'granted_ultra' })
+  })
+
+  it('fails closed when revoked lookup returns a DB error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('upstream error', { status: 502 })),
+    )
+
+    const result = await lookupRevokedStripeGrant(
+      admin,
+      'user-1',
+      'sub_ultra_1',
+      'ultra',
+    )
+    expect(result).toEqual({
+      ok: false,
+      detail: 'revoked_lookup_failed_502',
+    })
+  })
+
+  it('propagates revoked lookup failure from applyEntitlementAction grant', async () => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (method === 'GET' && url.includes('revoked_at=is.null')) {
+        return new Response(JSON.stringify([]), { status: 200 })
+      }
+      if (method === 'GET' && url.includes('revoked_at=not.is.null')) {
+        return new Response('db down', { status: 503 })
+      }
+      throw new Error(`unexpected ${method} ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await applyEntitlementAction({
+      admin,
+      userId: 'user-1',
+      action: {
+        type: 'grant',
+        planId: 'ultra',
+        sourceRef: 'sub_ultra_1',
+        endsAt: null,
+        metadata: {},
+      },
+    })
+    expect(result).toEqual({
+      applied: false,
+      detail: 'revoked_lookup_failed_503',
+    })
   })
 
   it('blocks Ultra grant when source_ref was previously revoked (late created)', async () => {

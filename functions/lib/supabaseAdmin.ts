@@ -143,19 +143,33 @@ export async function markWebhookEvent(options: {
   )
 }
 
-async function hasRevokedStripeGrant(
+export type RevokedGrantLookup =
+  | { ok: true; revoked: boolean }
+  | { ok: false; detail: string; schemaMissing?: boolean }
+
+export async function lookupRevokedStripeGrant(
   admin: AdminOptions,
   userId: string,
   sourceRef: string,
   planId: 'flow' | 'ultra',
-): Promise<boolean> {
+): Promise<RevokedGrantLookup> {
   const response = await rest(
     admin,
     `user_entitlements?user_id=eq.${encodeURIComponent(userId)}&source=eq.stripe&source_ref=eq.${encodeURIComponent(sourceRef)}&plan_id=eq.${planId}&revoked_at=not.is.null&select=id&limit=1`,
   )
-  if (!response.ok) return false
+  if (!response.ok) {
+    const body = await response.text()
+    if (looksLikeMissingRelation(response.status, body)) {
+      return {
+        ok: false,
+        detail: 'schema_missing_user_entitlements',
+        schemaMissing: true,
+      }
+    }
+    return { ok: false, detail: `revoked_lookup_failed_${response.status}` }
+  }
   const rows = (await response.json()) as unknown[]
-  return rows.length > 0
+  return { ok: true, revoked: rows.length > 0 }
 }
 
 export async function findUserIdForCustomer(
@@ -203,12 +217,23 @@ export async function applyEntitlementAction(options: {
       return { applied: false, detail: `grant_lookup_failed_${existing.status}` }
     }
 
-    if (
-      action.planId === 'ultra' &&
-      action.sourceRef.startsWith('sub_') &&
-      (await hasRevokedStripeGrant(admin, userId, action.sourceRef, 'ultra'))
-    ) {
-      return { applied: false, detail: 'grant_blocked_prior_revoke' }
+    if (action.planId === 'ultra' && action.sourceRef.startsWith('sub_')) {
+      const revokedCheck = await lookupRevokedStripeGrant(
+        admin,
+        userId,
+        action.sourceRef,
+        'ultra',
+      )
+      if (!revokedCheck.ok) {
+        return {
+          applied: false,
+          detail: revokedCheck.detail,
+          schemaMissing: revokedCheck.schemaMissing,
+        }
+      }
+      if (revokedCheck.revoked) {
+        return { applied: false, detail: 'grant_blocked_prior_revoke' }
+      }
     }
 
     const insert = await rest(admin, 'user_entitlements', {
@@ -313,7 +338,20 @@ export async function applyEntitlementAction(options: {
       return { applied: false, detail: 'renew_no_active_grant' }
     }
 
-    if (await hasRevokedStripeGrant(admin, userId, action.sourceRef, 'ultra')) {
+    const revokedCheck = await lookupRevokedStripeGrant(
+      admin,
+      userId,
+      action.sourceRef,
+      'ultra',
+    )
+    if (!revokedCheck.ok) {
+      return {
+        applied: false,
+        detail: revokedCheck.detail,
+        schemaMissing: revokedCheck.schemaMissing,
+      }
+    }
+    if (revokedCheck.revoked) {
       return { applied: false, detail: 'grant_blocked_prior_revoke' }
     }
 
