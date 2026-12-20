@@ -40,6 +40,7 @@ import {
 import { EinstellungenPage } from './pages/EinstellungenPage'
 import { FortschrittPage } from './pages/FortschrittPage'
 import { PlaenePage } from './pages/PlaenePage'
+import { TestgruppenPage } from './pages/TestgruppenPage'
 import { JournalPage } from './pages/JournalPage'
 import { KontenPage } from './pages/KontenPage'
 import {
@@ -101,6 +102,7 @@ export default function App() {
                     <Route path="journal" element={<JournalPage />} />
                     <Route path="fortschritt" element={<FortschrittPage />} />
                     <Route path="plaene" element={<PlaenePage />} />
+                    <Route path="testgruppen" element={<TestgruppenPage />} />
                     <Route path="einstellungen" element={<EinstellungenPage />} />
 
                     {/* Legacy ERP routes — reachable, hidden from main nav */}

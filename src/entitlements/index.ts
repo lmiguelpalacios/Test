@@ -18,6 +18,7 @@ export {
   resolveEffectivePlan,
 } from './resolve'
 export { DEBUG_PLAN_KEY } from './localStore'
+export { demoGrantsForSession } from './sessionGrants'
 export type {
   ClaimReason,
   ClaimResult,

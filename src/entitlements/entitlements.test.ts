@@ -1,8 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { planHasFeature } from '../plans'
+import {
+  activateDemoTestGroup,
+  assignDemoMember,
+  createDemoTestGroup,
+  setDemoTestGroupStorage,
+  writeDemoEntitlementGrants,
+  writeDemoTestGroupMembers,
+  writeDemoTestGroups,
+} from '../testGroups/localStore'
 import {
   canOpenCatalogTask,
   claimCatalogTaskLocal,
+  demoGrantsForSession,
   hasFullCatalogAccess,
   isEntitlementActive,
   planRank,
@@ -144,5 +154,85 @@ describe('free catalog limit', () => {
     expect(planHasFeature('flow', 'ultra_hints')).toBe(false)
     expect(planHasFeature('ultra', 'ultra_adaptive')).toBe(true)
     expect(planHasFeature('flow', 'test_groups')).toBe(true)
+  })
+})
+
+function createMemoryStorage(): Storage {
+  const map = new Map<string, string>()
+  return {
+    get length() {
+      return map.size
+    },
+    clear() {
+      map.clear()
+    },
+    getItem(key: string) {
+      return map.has(key) ? map.get(key)! : null
+    },
+    key(index: number) {
+      return [...map.keys()][index] ?? null
+    },
+    removeItem(key: string) {
+      map.delete(key)
+    },
+    setItem(key: string, value: string) {
+      map.set(key, value)
+    },
+  }
+}
+
+describe('demo grants stay local-only', () => {
+  beforeEach(() => {
+    setDemoTestGroupStorage(createMemoryStorage())
+  })
+
+  afterEach(() => {
+    writeDemoTestGroups([])
+    writeDemoTestGroupMembers([])
+    writeDemoEntitlementGrants([])
+    setDemoTestGroupStorage(null)
+  })
+
+  it('does not load demo Ultra grants in signed-out supabase mode', () => {
+    const group = createDemoTestGroup({
+      organizationId: 'demo-org',
+      name: 'Fail-closed',
+      createdBy: 'demo-admin',
+    })
+    assignDemoMember({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      assignedBy: 'demo-admin',
+    })
+    activateDemoTestGroup(group.id, new Date('2026-03-01T00:00:00.000Z'))
+
+    const localGrants = demoGrantsForSession('local')
+    expect(localGrants.some((item) => item.planId === 'ultra')).toBe(true)
+
+    const signedOutOnline = demoGrantsForSession('supabase')
+    expect(signedOutOnline).toEqual([])
+    expect(resolveEffectivePlan(signedOutOnline, 'demo-org')).toBe('free')
+  })
+
+  it('loads demo Ultra grants in local mode', () => {
+    const group = createDemoTestGroup({
+      organizationId: 'demo-org',
+      name: 'Local QA',
+      createdBy: 'demo-admin',
+    })
+    assignDemoMember({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      assignedBy: 'demo-admin',
+    })
+    activateDemoTestGroup(group.id, new Date('2026-03-01T00:00:00.000Z'))
+
+    const grants = demoGrantsForSession('local')
+    expect(grants).toHaveLength(1)
+    expect(grants[0]?.planId).toBe('ultra')
+    expect(grants[0]?.source).toBe('test_group')
+    expect(
+      resolveEffectivePlan(grants, 'demo-org', new Date('2026-03-15T00:00:00.000Z')),
+    ).toBe('ultra')
   })
 })
