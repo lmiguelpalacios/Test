@@ -149,7 +149,7 @@ describe('recommendNextTasks', () => {
       context: {
         netCents: net,
         vatRate: 0,
-        amountKind: 'ohne USt',
+        amountKind: 'aufgabenbetrag',
         relevantAccounts: ['280', '240'],
       },
     })

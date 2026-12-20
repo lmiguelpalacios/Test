@@ -63,7 +63,7 @@ export const TEMPLATE_SKILL_PROFILES: readonly TemplateSkillProfile[] = [
     id: 'office_cash',
     baseSkills: ['expense', 'sides'],
     mitSkills: [],
-    label: 'Bürobedarf bar ohne USt',
+    label: 'Bürobedarf bar',
   },
   {
     id: 'rent_bank',

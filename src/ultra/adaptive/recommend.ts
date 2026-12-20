@@ -1,6 +1,6 @@
 import type { DiagnosisKind } from '../diagnosis'
 import type { GeneratorTemplateId, GeneratorVatCase } from '../generator'
-import { GENERATOR_TEMPLATES } from '../generator'
+import { GENERATOR_TEMPLATES, GENERATOR_VAT_LABELS } from '../generator'
 import {
   SKILL_LABELS,
   TEMPLATE_SKILL_PROFILES,
@@ -317,18 +317,18 @@ function buildReason(options: {
 
   if (focusText && options.candidate.vatCase === 'mit') {
     return sameFamily
-      ? `Ähnliche Buchung mit USt — trainiert ${focusText}.`
-      : `Nächste Übung mit 19 % USt, weil ${focusText} noch unsicher war.`
+      ? `Ähnliche Buchung mit Umsatzsteuerbuchung — trainiert ${focusText}.`
+      : `Nächste Übung mit 19 % Umsatzsteuerbuchung, weil ${focusText} noch unsicher war.`
   }
   if (focusText) {
     return sameFamily
-      ? `Verwandte Vorlage ohne USt — Fokus ${focusText}.`
+      ? `Verwandte Vorlage, Umsatzsteuerbuchung nicht berücksichtigt — Fokus ${focusText}.`
       : `Empfohlen wegen deiner Fehler bei ${focusText}.`
   }
   if (options.candidate.vatCase === 'mit') {
-    return 'USt-Fall aus dem Schulkontenrahmen — Vorsteuer oder Umsatzsteuer üben.'
+    return 'Fall mit Umsatzsteuerbuchung aus dem Schulkontenrahmen — Vorsteuer oder Umsatzsteuer üben.'
   }
-  return 'Bestands- oder Aufwandbuchung ohne USt — Soll/Haben und Kontenwahl festigen.'
+  return 'Bestands- oder Aufwandbuchung, Umsatzsteuerbuchung nicht berücksichtigt — Soll/Haben und Kontenwahl festigen.'
 }
 
 function sharesFamily(
@@ -343,9 +343,7 @@ function sharesFamily(
 }
 
 function formatLabel(candidate: Candidate): string {
-  const vat =
-    candidate.vatCase === 'mit' ? 'mit 19 % USt' : 'ohne USt'
-  return `${candidate.label} (${vat})`
+  return `${candidate.label} (${GENERATOR_VAT_LABELS[candidate.vatCase]})`
 }
 
 function blankSkillScores(): Record<AdaptiveSkill, number> {
