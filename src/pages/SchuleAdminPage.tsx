@@ -15,6 +15,18 @@ import {
   type SchoolContactRequest,
   type SchoolContactStatus,
 } from '../schoolContact'
+import {
+  SCHOOL_REFERRAL_NO_AUTO_PAYOUT_NOTE,
+  SCHOOL_REFERRAL_PRIZE_COPY,
+  approveSchoolReferralPrize,
+  formatPrizeAmountDe,
+  listSchoolReferralPrizes,
+  markSchoolReferralPaidOutside,
+  markSchoolReferralPayment,
+  prizeStatusLabel,
+  rejectSchoolReferralPrize,
+  type SchoolReferralPrize,
+} from '../schoolReferral'
 
 function formatDeDate(iso: string | null | undefined): string {
   if (!iso) return '—'
@@ -31,10 +43,13 @@ export function SchuleAdminPage() {
   const { mode, user } = useAuth()
   const [allowed, setAllowed] = useState(mode === 'local')
   const [items, setItems] = useState<SchoolContactRequest[]>([])
+  const [prizes, setPrizes] = useState<SchoolReferralPrize[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedPrizeId, setSelectedPrizeId] = useState<string | null>(null)
   const [filter, setFilter] = useState<SchoolContactStatus | 'alle'>('alle')
   const [nextStatus, setNextStatus] = useState<SchoolContactStatus>('kontaktiert')
   const [statusNote, setStatusNote] = useState('')
+  const [prizeNote, setPrizeNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [listBusy, setListBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -45,6 +60,18 @@ export function SchuleAdminPage() {
     () => items.find((item) => item.id === selectedId) ?? null,
     [items, selectedId],
   )
+
+  const selectedPrize = useMemo(() => {
+    if (selectedPrizeId) {
+      return prizes.find((item) => item.id === selectedPrizeId) ?? null
+    }
+    if (selected) {
+      return (
+        prizes.find((item) => item.schoolContactId === selected.id) ?? null
+      )
+    }
+    return prizes[0] ?? null
+  }, [prizes, selectedPrizeId, selected])
 
   const filtered = useMemo(() => {
     if (filter === 'alle') return items
@@ -59,25 +86,50 @@ export function SchuleAdminPage() {
       setAllowed(can)
       if (!can) {
         setItems([])
+        setPrizes([])
         setSelectedId(null)
+        setSelectedPrizeId(null)
         return
       }
-      const result = await listSchoolContacts({ mode })
-      if (!result.ok) {
+      const [contactsResult, prizesResult] = await Promise.all([
+        listSchoolContacts({ mode }),
+        listSchoolReferralPrizes({ mode }),
+      ])
+      if (!contactsResult.ok) {
         setListError(
-          result.reason === 'forbidden'
+          contactsResult.reason === 'forbidden'
             ? 'Kein Admin-Zugriff auf Schulkontakte.'
             : 'Liste konnte nicht geladen werden.',
         )
         setItems([])
         setSelectedId(null)
-        return
+      } else {
+        setItems(contactsResult.items)
+        setSelectedId((prev) => {
+          if (prev && contactsResult.items.some((item) => item.id === prev)) {
+            return prev
+          }
+          return contactsResult.items[0]?.id ?? null
+        })
       }
-      setItems(result.items)
-      setSelectedId((prev) => {
-        if (prev && result.items.some((item) => item.id === prev)) return prev
-        return result.items[0]?.id ?? null
-      })
+      if (!prizesResult.ok) {
+        if (prizesResult.reason === 'forbidden') {
+          setListError(
+            (prev) =>
+              prev ?? 'Kein Admin-Zugriff auf Schul-Empfehlungsprämien.',
+          )
+        }
+        setPrizes([])
+        setSelectedPrizeId(null)
+      } else {
+        setPrizes(prizesResult.items)
+        setSelectedPrizeId((prev) => {
+          if (prev && prizesResult.items.some((item) => item.id === prev)) {
+            return prev
+          }
+          return prizesResult.items[0]?.id ?? null
+        })
+      }
     } finally {
       setListBusy(false)
     }
@@ -93,8 +145,10 @@ export function SchuleAdminPage() {
         selected.status === 'abgelehnt' ? 'neu' : selected.status,
       )
       setStatusNote(selected.statusNote ?? '')
+      const linked = prizes.find((item) => item.schoolContactId === selected.id)
+      if (linked) setSelectedPrizeId(linked.id)
     }
-  }, [selected])
+  }, [selected, prizes])
 
   async function handleStatusUpdate() {
     if (!selected) return
@@ -126,13 +180,136 @@ export function SchuleAdminPage() {
     }
   }
 
+  async function handleMarkPayment(confirmed: boolean) {
+    if (!selectedPrize) return
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+    try {
+      const result = await markSchoolReferralPayment({
+        mode,
+        id: selectedPrize.id,
+        confirmed,
+        note: prizeNote,
+        userId: user?.id ?? null,
+      })
+      if (!result.ok) {
+        setError(
+          result.reason === 'terminal_status'
+            ? 'Prämie ist bereits abgeschlossen.'
+            : result.reason === 'forbidden'
+              ? 'Kein Admin-Zugriff.'
+              : 'Zahlungsstatus konnte nicht gespeichert werden.',
+        )
+        return
+      }
+      setMessage(
+        confirmed
+          ? `Zahlung bestätigt → ${prizeStatusLabel(result.status)} (keine Auto-Auszahlung)`
+          : `Zahlung zurückgesetzt → ${prizeStatusLabel(result.status)}`,
+      )
+      await reload()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleApprovePrize() {
+    if (!selectedPrize) return
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+    try {
+      const result = await approveSchoolReferralPrize({
+        mode,
+        id: selectedPrize.id,
+        note: prizeNote,
+        userId: user?.id ?? null,
+      })
+      if (!result.ok) {
+        setError(
+          result.reason === 'not_eligible'
+            ? 'Noch nicht freigabefähig — Vertrag + Zahlung erforderlich.'
+            : result.reason === 'terminal_status'
+              ? 'Prämie ist bereits abgeschlossen.'
+              : result.reason === 'forbidden'
+                ? 'Kein Admin-Zugriff.'
+                : 'Freigabe fehlgeschlagen.',
+        )
+        return
+      }
+      setMessage(
+        `Prämie ${formatPrizeAmountDe(result.prizeAmountCents)} brutto freigegeben — Auszahlung nur manuell außerhalb.`,
+      )
+      await reload()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleRejectPrize() {
+    if (!selectedPrize) return
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+    try {
+      const result = await rejectSchoolReferralPrize({
+        mode,
+        id: selectedPrize.id,
+        note: prizeNote,
+        userId: user?.id ?? null,
+      })
+      if (!result.ok) {
+        setError(
+          result.reason === 'forbidden'
+            ? 'Kein Admin-Zugriff.'
+            : 'Ablehnung fehlgeschlagen.',
+        )
+        return
+      }
+      setMessage('Empfehlungsprämie abgelehnt.')
+      await reload()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handlePaidOutside() {
+    if (!selectedPrize) return
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+    try {
+      const result = await markSchoolReferralPaidOutside({
+        mode,
+        id: selectedPrize.id,
+        note: prizeNote,
+        userId: user?.id ?? null,
+      })
+      if (!result.ok) {
+        setError(
+          result.reason === 'not_approved'
+            ? 'Zuerst manuell freigeben, dann außerhalb auszahlen.'
+            : result.reason === 'forbidden'
+              ? 'Kein Admin-Zugriff.'
+              : 'Markierung fehlgeschlagen.',
+        )
+        return
+      }
+      setMessage('Außerhalb ausgezahlt dokumentiert (kein Auto-Payout).')
+      await reload()
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="page-stack">
       <DemoBanner />
 
       <PageHeader
         title="Schulkontakte"
-        subtitle="Admin-Statuspipeline — Verträge bleiben manuell außerhalb"
+        subtitle="Admin-Statuspipeline + Schul-Empfehlungsprämie"
         actions={
           <>
             <PlanBadge />
@@ -161,6 +338,8 @@ export function SchuleAdminPage() {
               Status: Neu → Kontaktiert → In Verhandlung → Vertrag abgeschlossen
               / Abgelehnt. Kein Schul-LMS.
             </p>
+            <p className="panel-meta">{SCHOOL_REFERRAL_PRIZE_COPY}</p>
+            <p className="panel-meta">{SCHOOL_REFERRAL_NO_AUTO_PAYOUT_NOTE}</p>
             <Link to="/schule" className="text-link">
               Kontaktformular öffnen
             </Link>
@@ -313,17 +492,173 @@ export function SchuleAdminPage() {
                   {busy ? 'Speichere…' : 'Status speichern'}
                 </button>
               </div>
-              {message ? (
-                <p className="panel-note" role="status">
-                  {message}
-                </p>
-              ) : null}
-              {error ? (
-                <p className="auth-error" role="alert">
-                  {error}
-                </p>
-              ) : null}
             </section>
+          ) : null}
+
+          <section className="panel" id="schul-empfehlung">
+            <div className="panel-header">
+              <h2 className="panel-title">Schul-Empfehlungsprämie</h2>
+              <span className="panel-badge">
+                {formatPrizeAmountDe()} brutto
+              </span>
+            </div>
+            <p className="panel-meta">{SCHOOL_REFERRAL_PRIZE_COPY}</p>
+            <p className="panel-meta">{SCHOOL_REFERRAL_NO_AUTO_PAYOUT_NOTE}</p>
+
+            {prizes.length === 0 ? (
+              <p className="panel-meta">
+                Noch keine Prämien — Anfragen mit Empfehler erzeugen einen
+                Eintrag.
+              </p>
+            ) : (
+              <ul className="school-contact-list">
+                {prizes.map((prize) => (
+                  <li key={prize.id}>
+                    <button
+                      type="button"
+                      className={
+                        prize.id === selectedPrize?.id
+                          ? 'btn btn-primary'
+                          : 'btn btn-secondary'
+                      }
+                      onClick={() => {
+                        setSelectedPrizeId(prize.id)
+                        setSelectedId(prize.schoolContactId)
+                      }}
+                    >
+                      {prize.schoolName} · {prizeStatusLabel(prize.status)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {selectedPrize ? (
+              <>
+                <dl className="settings-dl school-referral-dl">
+                  <div>
+                    <dt>Schule</dt>
+                    <dd>{selectedPrize.schoolName}</dd>
+                  </div>
+                  <div>
+                    <dt>Kontaktstatus</dt>
+                    <dd>
+                      {isContactStatus(selectedPrize.contactStatus)
+                        ? statusLabel(selectedPrize.contactStatus)
+                        : selectedPrize.contactStatus}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Empfehler</dt>
+                    <dd>{selectedPrize.referrerDisplay}</dd>
+                  </div>
+                  <div>
+                    <dt>Prämie</dt>
+                    <dd>
+                      {formatPrizeAmountDe(selectedPrize.prizeAmountCents)}{' '}
+                      brutto
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Zahlung (Schule)</dt>
+                    <dd>
+                      {selectedPrize.paymentConfirmed
+                        ? `Bestätigt · ${formatDeDate(selectedPrize.paymentConfirmedAt)}`
+                        : 'Noch nicht bestätigt'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Prämienstatus</dt>
+                    <dd>{prizeStatusLabel(selectedPrize.status)}</dd>
+                  </div>
+                  <div>
+                    <dt>Auto-Auszahlung</dt>
+                    <dd>Nein — nur manuell außerhalb</dd>
+                  </div>
+                </dl>
+
+                <label className="school-contact-field school-contact-field-wide">
+                  <span>Notiz zur Prämie</span>
+                  <input
+                    type="text"
+                    value={prizeNote}
+                    onChange={(e) => setPrizeNote(e.target.value)}
+                    maxLength={1000}
+                    placeholder="z. B. Rechnung bezahlt / Freigabe geprüft"
+                  />
+                </label>
+
+                <div className="school-referral-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={
+                      busy ||
+                      selectedPrize.status === 'approved' ||
+                      selectedPrize.status === 'rejected' ||
+                      selectedPrize.status === 'paid_outside'
+                    }
+                    onClick={() => void handleMarkPayment(true)}
+                  >
+                    Zahlung bestätigen
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={
+                      busy ||
+                      !selectedPrize.paymentConfirmed ||
+                      selectedPrize.status === 'approved' ||
+                      selectedPrize.status === 'rejected' ||
+                      selectedPrize.status === 'paid_outside'
+                    }
+                    onClick={() => void handleMarkPayment(false)}
+                  >
+                    Zahlung zurücksetzen
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy || selectedPrize.status !== 'eligible'}
+                    onClick={() => void handleApprovePrize()}
+                  >
+                    Prämie freigeben (manuell)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={
+                      busy ||
+                      selectedPrize.status === 'approved' ||
+                      selectedPrize.status === 'rejected' ||
+                      selectedPrize.status === 'paid_outside'
+                    }
+                    onClick={() => void handleRejectPrize()}
+                  >
+                    Ablehnen
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={busy || selectedPrize.status !== 'approved'}
+                    onClick={() => void handlePaidOutside()}
+                  >
+                    Außerhalb ausgezahlt
+                  </button>
+                </div>
+              </>
+            ) : null}
+          </section>
+
+          {message ? (
+            <p className="panel-note" role="status">
+              {message}
+            </p>
+          ) : null}
+          {error ? (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
           ) : null}
         </>
       )}
@@ -335,4 +670,8 @@ export function SchuleAdminPage() {
       </p>
     </div>
   )
+}
+
+function isContactStatus(value: string): value is SchoolContactStatus {
+  return (SCHOOL_CONTACT_STATUSES as readonly string[]).includes(value)
 }

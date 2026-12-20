@@ -86,5 +86,18 @@ describe('plans model', () => {
     const admin = FEATURE_MATRIX.find((row) => row.id === 'school_admin')
     expect(admin?.availability.free).toBe('no')
     expect(admin?.availability.flow).toBe('school')
+
+    const referral = FEATURE_MATRIX.find((row) => row.id === 'school_referral')
+    expect(referral?.availability).toEqual({
+      free: 'yes',
+      flow: 'yes',
+      ultra: 'yes',
+    })
+    expect(referral?.description?.toLowerCase()).toContain('100')
+    expect(referral?.description?.toLowerCase()).toContain('brutto')
+    expect(referral?.description?.toLowerCase()).toContain(
+      'keine automatische auszahlung',
+    )
+    expect(planHasFeature('free', 'school_referral')).toBe(true)
   })
 })

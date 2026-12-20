@@ -105,12 +105,17 @@ export function EinstellungenPage() {
         <p className="panel-meta" role="status">
           Schul-Kontakt: Anfrageformular für Schulen. Kein LMS — Verträge
           manuell außerhalb der Plattform. Plattform-Admins pflegen den Status.
+          Schul-Empfehlung: 100 € brutto nach Vermittlung, Vertrag und Zahlung —
+          nur manuelle Admin-Freigabe, keine automatische Auszahlung.
         </p>
         <Link to="/schule" className="btn btn-secondary">
           Schule anfragen
         </Link>
         <Link to="/schule/admin" className="btn btn-secondary">
           Schulkontakte (Admin)
+        </Link>
+        <Link to="/schule/admin#schul-empfehlung" className="btn btn-secondary">
+          Schul-Empfehlungsprämie
         </Link>
         <Link to="/plaene" className="btn btn-secondary">
           Pläne vergleichen

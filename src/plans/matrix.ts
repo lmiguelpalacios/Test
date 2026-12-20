@@ -62,6 +62,17 @@ export const FEATURE_MATRIX: FeatureRow[] = [
     },
   },
   {
+    id: 'school_referral',
+    label: 'Schul-Empfehlungsprämie',
+    description:
+      '100 € brutto nach erfolgreicher Vermittlung, Vertrag und Zahlung — nur manuelle Admin-Freigabe, keine automatische Auszahlung.',
+    availability: {
+      free: 'yes',
+      flow: 'yes',
+      ultra: 'yes',
+    },
+  },
+  {
     id: 'ultra_generator',
     label: 'Aufgaben-Generator',
     description: 'Neue Übungsfälle erzeugen (nur Ultra).',
