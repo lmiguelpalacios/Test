@@ -7,7 +7,11 @@ import {
   shouldAbortOnLiveLookupFailure,
 } from '../../src/stripe/webhookUltraPolicy'
 import { resolveStripeConfig, type StripeEnv } from './env'
-import { getSubscription } from './stripeApi'
+import {
+  getInvoice,
+  getSubscription,
+  invoiceSubscriptionId,
+} from './stripeApi'
 import { json } from './http'
 import { resolveStripeUser } from './resolveUser'
 import {
@@ -289,15 +293,14 @@ export async function handleStripeWebhook(context: {
 
   let referral: { ok: boolean; detail: string } | null = null
 
-  const revokeSourceRef =
-    action.type === 'revoke'
-      ? action.sourceRef?.trim() ||
-        (typeof object.subscription === 'string' ? object.subscription.trim() : '') ||
-        (typeof object.payment_intent === 'string'
-          ? object.payment_intent.trim()
-          : '') ||
-        undefined
-      : undefined
+  const objectPaymentIntent =
+    typeof object.payment_intent === 'string'
+      ? object.payment_intent.trim()
+      : ''
+  const objectSubscription =
+    typeof object.subscription === 'string' ? object.subscription.trim() : ''
+  const objectInvoice =
+    typeof object.invoice === 'string' ? object.invoice.trim() : ''
 
   // First successful Flow purchase or Ultra subscribe → referrer Ultra (1 month).
   // Recurring Ultra renewals never reward (action.type === 'renew').
@@ -317,6 +320,9 @@ export async function handleStripeWebhook(context: {
       planId: action.planId,
       sourceRef: action.sourceRef,
       isRenewal: false,
+      paymentIntentId:
+        objectPaymentIntent ||
+        (action.sourceRef.startsWith('pi_') ? action.sourceRef : null),
     })
     referral = { ok: reward.ok, detail: reward.detail }
     if (reward.technical) {
@@ -337,15 +343,63 @@ export async function handleStripeWebhook(context: {
   } else if (
     shouldAttemptReferralRevoke({
       actionType: action.type,
-      sourceRef: revokeSourceRef,
       reason: action.type === 'revoke' ? action.reason : undefined,
     }) &&
-    action.type === 'revoke' &&
-    revokeSourceRef
+    action.type === 'revoke'
   ) {
+    // Prefer subscription ids for referral matching. Ultra Charge.refunded maps
+    // without sourceRef and without object.subscription — only pi_… + invoice.
+    let revokeSourceRef =
+      objectSubscription ||
+      (action.sourceRef?.startsWith('sub_')
+        ? action.sourceRef.trim()
+        : undefined)
+    const revokePaymentIntent =
+      objectPaymentIntent ||
+      (action.sourceRef?.startsWith('pi_') ? action.sourceRef.trim() : '') ||
+      undefined
+
+    // Resolve subscription via Invoice so we match qualifying_source_ref=sub_….
+    if (!revokeSourceRef && objectInvoice) {
+      try {
+        const invoice = await getInvoice(config.secretKey, objectInvoice)
+        const subscriptionId = invoiceSubscriptionId(invoice)
+        if (subscriptionId) revokeSourceRef = subscriptionId
+      } catch {
+        await markWebhookEvent({ admin, eventId: event.id, status: 'failed' })
+        return json(
+          {
+            received: false,
+            applied: result.applied,
+            error: 'referral_invoice_lookup_failed',
+            detail: 'referral_invoice_lookup_failed',
+            action: action.type,
+            idempotency: claim,
+          },
+          { status: 503 },
+        )
+      }
+    }
+
+    if (!revokeSourceRef && !revokePaymentIntent) {
+      await markWebhookEvent({ admin, eventId: event.id, status: 'failed' })
+      return json(
+        {
+          received: false,
+          applied: result.applied,
+          error: 'referral_revoke_ref_unresolved',
+          detail: 'referral_revoke_ref_unresolved',
+          action: action.type,
+          idempotency: claim,
+        },
+        { status: 503 },
+      )
+    }
+
     const revoked = await revokeReferralRewardForPurchase({
       admin,
       sourceRef: revokeSourceRef,
+      paymentIntentId: revokePaymentIntent,
     })
     referral = { ok: revoked.ok, detail: revoked.detail }
     if (revoked.technical) {

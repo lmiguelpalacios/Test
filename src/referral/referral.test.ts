@@ -223,21 +223,18 @@ describe('stripe webhook referral hooks', () => {
     expect(
       shouldAttemptReferralRevoke({
         actionType: 'revoke',
-        sourceRef: 'pi_1',
         reason: 'charge_refunded',
       }),
     ).toBe(true)
     expect(
       shouldAttemptReferralRevoke({
         actionType: 'revoke',
-        sourceRef: 'sub_1',
         reason: 'subscription_deleted',
       }),
     ).toBe(false)
     expect(
       shouldAttemptReferralRevoke({
         actionType: 'revoke',
-        sourceRef: 'sub_1',
         reason: 'subscription_canceled_scheduled',
       }),
     ).toBe(false)
@@ -252,6 +249,14 @@ describe('stripe webhook referral hooks', () => {
         kind: 'reward',
       }),
     ).toEqual({ technical: false, ok: false, detail: 'already_rewarded' })
+    expect(
+      classifyReferralRpcResult({
+        httpOk: true,
+        status: 200,
+        body: { ok: true, reason: 'reward_granted' },
+        kind: 'reward',
+      }),
+    ).toEqual({ technical: false, ok: true, detail: 'reward_granted' })
     expect(
       classifyReferralRpcResult({
         httpOk: false,
@@ -271,6 +276,81 @@ describe('stripe webhook referral hooks', () => {
       technical: true,
       ok: false,
       detail: 'referral_rpc_unknown_reason',
+    })
+  })
+
+  it('rejects missing, non-boolean, or contradictory ok+reason pairs as technical', () => {
+    expect(
+      classifyReferralRpcResult({
+        httpOk: true,
+        status: 200,
+        body: { reason: 'reward_granted' },
+        kind: 'reward',
+      }),
+    ).toEqual({
+      technical: true,
+      ok: false,
+      detail: 'referral_rpc_invalid_payload',
+    })
+    expect(
+      classifyReferralRpcResult({
+        httpOk: true,
+        status: 200,
+        body: { ok: 'true', reason: 'reward_granted' },
+        kind: 'reward',
+      }),
+    ).toEqual({
+      technical: true,
+      ok: false,
+      detail: 'referral_rpc_invalid_payload',
+    })
+    expect(
+      classifyReferralRpcResult({
+        httpOk: true,
+        status: 200,
+        body: { ok: false, reason: 'reward_granted' },
+        kind: 'reward',
+      }),
+    ).toEqual({
+      technical: true,
+      ok: false,
+      detail: 'referral_rpc_contradictory_payload',
+    })
+    expect(
+      classifyReferralRpcResult({
+        httpOk: true,
+        status: 200,
+        body: { ok: true, reason: 'already_rewarded' },
+        kind: 'reward',
+      }),
+    ).toEqual({
+      technical: true,
+      ok: false,
+      detail: 'referral_rpc_contradictory_payload',
+    })
+    expect(
+      classifyReferralRpcResult({
+        httpOk: true,
+        status: 200,
+        body: { ok: true, reason: 'no_matching_reward' },
+        kind: 'revoke',
+      }),
+    ).toEqual({
+      technical: true,
+      ok: false,
+      detail: 'referral_rpc_contradictory_payload',
+    })
+    expect(
+      classifyReferralRpcResult({
+        httpOk: true,
+        status: 200,
+        body: { ok: false, reason: 'reward_revoked' },
+        kind: 'revoke',
+      }),
+    ).toEqual({
+      technical: true,
+      ok: false,
+      detail: 'referral_rpc_contradictory_payload',
     })
   })
 })

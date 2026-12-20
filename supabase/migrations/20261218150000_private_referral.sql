@@ -42,6 +42,9 @@ create table public.referral_attributions (
     check (qualifying_plan is null or qualifying_plan in ('flow', 'ultra')),
   -- Stripe source_ref that triggered the reward (payment_intent / subscription)
   qualifying_source_ref text,
+  -- Optional PaymentIntent for Ultra subscription initial charges (Charge
+  -- refunds often only expose pi_… + invoice, not sub_…).
+  qualifying_payment_intent_id text,
   reward_entitlement_id uuid references public.user_entitlements (id) on delete set null,
   rewarded_at timestamptz,
   revoked_at timestamptz,
@@ -57,10 +60,16 @@ create index referral_attributions_qualifying_ref_idx
   on public.referral_attributions (qualifying_source_ref)
   where qualifying_source_ref is not null;
 
+create index referral_attributions_qualifying_pi_idx
+  on public.referral_attributions (qualifying_payment_intent_id)
+  where qualifying_payment_intent_id is not null;
+
 comment on table public.referral_attributions is
   'One attribution per referred user. Reward only once; refunds → revoked (no re-reward).';
 comment on column public.referral_attributions.qualifying_source_ref is
   'Stripe source_ref of the first successful Flow payment or Ultra subscribe (not renew).';
+comment on column public.referral_attributions.qualifying_payment_intent_id is
+  'Optional Stripe payment_intent for the qualifying purchase (helps Ultra charge.refunded correlation).';
 
 -- ---------------------------------------------------------------------------
 -- referral_audit_log — append-only audit trail
@@ -190,16 +199,26 @@ begin
 
   v_code := public._referral_generate_code();
 
+  -- Concurrent ensure_my_referral_code calls must not abort on PK conflict.
   insert into public.referral_codes (user_id, code)
-  values (v_uid, v_code);
+  values (v_uid, v_code)
+  on conflict (user_id) do nothing
+  returning code into v_code;
 
-  perform public._referral_audit(
-    'code_created',
-    v_uid,
-    v_uid,
-    null,
-    jsonb_build_object('code', v_code)
-  );
+  if found then
+    perform public._referral_audit(
+      'code_created',
+      v_uid,
+      v_uid,
+      null,
+      jsonb_build_object('code', v_code)
+    );
+    return v_code;
+  end if;
+
+  select c.code into v_code
+  from public.referral_codes c
+  where c.user_id = v_uid;
 
   return v_code;
 end;
@@ -382,11 +401,15 @@ $$;
 -- on DEFINER when execute is granted to service_role via postgres defaults, or
 -- via explicit grant to service_role below.
 -- ---------------------------------------------------------------------------
+drop function if exists public.try_complete_referral_reward(uuid, text, text, boolean);
+drop function if exists public.revoke_referral_reward_for_purchase(text);
+
 create or replace function public.try_complete_referral_reward(
   p_referred_user_id uuid,
   p_plan text,
   p_source_ref text,
-  p_is_renewal boolean default false
+  p_is_renewal boolean default false,
+  p_payment_intent_id text default null
 )
 returns jsonb
 language plpgsql
@@ -398,6 +421,7 @@ declare
   v_starts timestamptz := now();
   v_ends timestamptz;
   v_entitlement_id uuid;
+  v_payment_intent text := nullif(trim(coalesce(p_payment_intent_id, '')), '');
 begin
   if p_referred_user_id is null
      or nullif(trim(coalesce(p_source_ref, '')), '') is null
@@ -483,6 +507,13 @@ begin
     status = 'rewarded',
     qualifying_plan = p_plan,
     qualifying_source_ref = p_source_ref,
+    qualifying_payment_intent_id = coalesce(
+      v_payment_intent,
+      case
+        when p_source_ref like 'pi_%' then p_source_ref
+        else null
+      end
+    ),
     reward_entitlement_id = v_entitlement_id,
     rewarded_at = v_starts,
     updated_at = v_starts
@@ -496,6 +527,10 @@ begin
     jsonb_build_object(
       'plan', p_plan,
       'source_ref', p_source_ref,
+      'payment_intent_id', coalesce(
+        v_payment_intent,
+        case when p_source_ref like 'pi_%' then p_source_ref else null end
+      ),
       'entitlement_id', v_entitlement_id,
       'ends_at', v_ends,
       'ultra_months', 1
@@ -515,7 +550,8 @@ end;
 $$;
 
 create or replace function public.revoke_referral_reward_for_purchase(
-  p_source_ref text
+  p_source_ref text default null,
+  p_payment_intent_id text default null
 )
 returns jsonb
 language plpgsql
@@ -526,14 +562,27 @@ declare
   v_attr public.referral_attributions%rowtype;
   v_now timestamptz := now();
   v_ref text := nullif(trim(coalesce(p_source_ref, '')), '');
+  v_payment_intent text := nullif(trim(coalesce(p_payment_intent_id, '')), '');
 begin
-  if v_ref is null then
+  if v_ref is null and v_payment_intent is null then
     return jsonb_build_object('ok', false, 'reason', 'invalid_args');
   end if;
 
+  -- Match Ultra subscription rewards by sub_… source_ref and/or the Charge's
+  -- payment_intent (Charge.refunded often has pi_… + invoice, not subscription).
   select * into v_attr
   from public.referral_attributions a
-  where a.qualifying_source_ref = v_ref
+  where (
+      (v_ref is not null and a.qualifying_source_ref = v_ref)
+      or (
+        v_payment_intent is not null
+        and a.qualifying_payment_intent_id = v_payment_intent
+      )
+      or (
+        v_payment_intent is not null
+        and a.qualifying_source_ref = v_payment_intent
+      )
+    )
   for update;
 
   if not found then
@@ -581,7 +630,11 @@ begin
     v_attr.referrer_user_id,
     v_attr.referred_user_id,
     jsonb_build_object(
-      'source_ref', v_ref,
+      'source_ref', coalesce(v_ref, v_attr.qualifying_source_ref),
+      'payment_intent_id', coalesce(
+        v_payment_intent,
+        v_attr.qualifying_payment_intent_id
+      ),
       'previous_status', v_attr.status,
       'block_re_reward', true
     )
@@ -602,20 +655,20 @@ revoke all on function public.attribute_referral(text) from public;
 revoke all on function public.attribute_referral(text) from anon;
 revoke all on function public.get_my_referral_dashboard() from public;
 revoke all on function public.get_my_referral_dashboard() from anon;
-revoke all on function public.try_complete_referral_reward(uuid, text, text, boolean) from public;
-revoke all on function public.try_complete_referral_reward(uuid, text, text, boolean) from anon;
-revoke all on function public.try_complete_referral_reward(uuid, text, text, boolean) from authenticated;
-revoke all on function public.revoke_referral_reward_for_purchase(text) from public;
-revoke all on function public.revoke_referral_reward_for_purchase(text) from anon;
-revoke all on function public.revoke_referral_reward_for_purchase(text) from authenticated;
+revoke all on function public.try_complete_referral_reward(uuid, text, text, boolean, text) from public;
+revoke all on function public.try_complete_referral_reward(uuid, text, text, boolean, text) from anon;
+revoke all on function public.try_complete_referral_reward(uuid, text, text, boolean, text) from authenticated;
+revoke all on function public.revoke_referral_reward_for_purchase(text, text) from public;
+revoke all on function public.revoke_referral_reward_for_purchase(text, text) from anon;
+revoke all on function public.revoke_referral_reward_for_purchase(text, text) from authenticated;
 
 grant execute on function public.ensure_my_referral_code() to authenticated;
 grant execute on function public.attribute_referral(text) to authenticated;
 grant execute on function public.get_my_referral_dashboard() to authenticated;
 -- service_role bypasses RLS and typically can execute DEFINER functions; grant
 -- explicitly so PostgREST rpc from the webhook Worker is allowed.
-grant execute on function public.try_complete_referral_reward(uuid, text, text, boolean) to service_role;
-grant execute on function public.revoke_referral_reward_for_purchase(text) to service_role;
+grant execute on function public.try_complete_referral_reward(uuid, text, text, boolean, text) to service_role;
+grant execute on function public.revoke_referral_reward_for_purchase(text, text) to service_role;
 
 comment on function public.ensure_my_referral_code is
   'Get or create the caller''s personal referral code.';

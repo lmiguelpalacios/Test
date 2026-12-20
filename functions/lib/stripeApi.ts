@@ -188,6 +188,40 @@ export async function getSubscription(
   )
 }
 
+export type StripeInvoice = {
+  id: string
+  subscription?: string | { id?: string } | null
+  payment_intent?: string | { id?: string } | null
+}
+
+export async function getInvoice(
+  secretKey: string,
+  invoiceId: string,
+): Promise<StripeInvoice> {
+  return stripeRequest<StripeInvoice>(
+    secretKey,
+    'GET',
+    `/invoices/${encodeURIComponent(invoiceId)}`,
+  )
+}
+
+export function invoiceSubscriptionId(
+  invoice: StripeInvoice,
+): string | null {
+  if (typeof invoice.subscription === 'string' && invoice.subscription) {
+    return invoice.subscription
+  }
+  if (
+    invoice.subscription &&
+    typeof invoice.subscription === 'object' &&
+    typeof invoice.subscription.id === 'string' &&
+    invoice.subscription.id
+  ) {
+    return invoice.subscription.id
+  }
+  return null
+}
+
 export async function createBillingPortalSession(options: {
   secretKey: string
   customerId: string

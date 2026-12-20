@@ -169,7 +169,18 @@ begin
     format('renewal = %s', v_result)
   );
 
-  v_result := public.revoke_referral_reward_for_purchase('pi_referred_flow');
+  -- Match by payment_intent even when qualifying_source_ref was the sub id
+  -- (Ultra Charge.refunded exposes pi_…, not subscription).
+  update public.referral_attributions
+  set
+    qualifying_source_ref = 'sub_ultra_qualifying',
+    qualifying_payment_intent_id = 'pi_ultra_initial'
+  where referred_user_id = v_referred;
+
+  v_result := public.revoke_referral_reward_for_purchase(
+    null,
+    'pi_ultra_initial'
+  );
   select status into v_status
   from public.referral_attributions
   where referred_user_id = v_referred;
@@ -185,7 +196,7 @@ begin
     and e.source_ref = 'pi_referred_flow'
     and e.revoked_at is null;
   perform public.private_referral_expect(
-    'refund_revokes_referral_only',
+    'refund_revokes_via_payment_intent',
     v_result->>'ok' = 'true'
       and v_result->>'reason' = 'reward_revoked'
       and v_status = 'revoked'

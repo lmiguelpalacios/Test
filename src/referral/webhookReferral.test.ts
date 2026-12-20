@@ -78,15 +78,38 @@ function flowRefundEvent(eventId: string): Record<string, unknown> {
   }
 }
 
+/** Ultra initial Charge.refunded: pi_ + invoice, no object.subscription. */
+function ultraSubscriptionChargeRefundEvent(
+  eventId: string,
+): Record<string, unknown> {
+  return {
+    id: eventId,
+    type: 'charge.refunded',
+    data: {
+      object: {
+        id: 'ch_ultra_1',
+        payment_intent: 'pi_ultra_initial',
+        invoice: 'in_ultra_1',
+        refunded: true,
+        amount: 1999,
+        amount_refunded: 1999,
+        metadata: { supabase_user_id: USER_ID },
+      },
+    },
+  }
+}
+
 type FetchState = {
   grantExists: boolean
   webhookStatus: 'new' | 'failed' | 'processed' | 'processing'
-  referralMode: 'ok' | 'fail'
+  referralMode: 'ok' | 'fail' | 'invoice_fail'
   marks: string[]
   rewardCalls: number
   revokeCalls: number
   grantInserts: number
   successfulRewards: number
+  invoiceLookups: string[]
+  lastRevokeArgs: Record<string, unknown> | null
 }
 
 function installFetch(state: FetchState): void {
@@ -95,6 +118,22 @@ function installFetch(state: FetchState): void {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       const method = (init?.method ?? 'GET').toUpperCase()
+
+      if (method === 'GET' && url.includes('api.stripe.com/v1/invoices/')) {
+        const invoiceId = url.split('/invoices/')[1]?.split('?')[0] ?? ''
+        state.invoiceLookups.push(decodeURIComponent(invoiceId))
+        if (state.referralMode === 'invoice_fail') {
+          return new Response('{"error":{"message":"no"}}', { status: 500 })
+        }
+        return new Response(
+          JSON.stringify({
+            id: invoiceId,
+            subscription: 'sub_ultra_qualifying',
+            payment_intent: 'pi_ultra_initial',
+          }),
+          { status: 200 },
+        )
+      }
 
       if (method === 'POST' && url.includes('/stripe_webhook_events')) {
         if (state.webhookStatus === 'new') {
@@ -164,6 +203,10 @@ function installFetch(state: FetchState): void {
       }
       if (url.includes('/rpc/revoke_referral_reward_for_purchase')) {
         state.revokeCalls += 1
+        state.lastRevokeArgs = JSON.parse(String(init?.body ?? '{}')) as Record<
+          string,
+          unknown
+        >
         if (state.referralMode === 'fail') {
           return new Response('missing function', { status: 404 })
         }
@@ -178,6 +221,23 @@ function installFetch(state: FetchState): void {
   )
 }
 
+function freshState(
+  referralMode: FetchState['referralMode'] = 'ok',
+): FetchState {
+  return {
+    grantExists: false,
+    webhookStatus: 'new',
+    referralMode,
+    marks: [],
+    rewardCalls: 0,
+    revokeCalls: 0,
+    grantInserts: 0,
+    successfulRewards: 0,
+    invoiceLookups: [],
+    lastRevokeArgs: null,
+  }
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -185,16 +245,7 @@ afterEach(() => {
 
 describe('stripe webhook referral RPC handling', () => {
   it('marks failed and returns 503 when the referral reward RPC is missing', async () => {
-    const state: FetchState = {
-      grantExists: false,
-      webhookStatus: 'new',
-      referralMode: 'fail',
-      marks: [],
-      rewardCalls: 0,
-      revokeCalls: 0,
-      grantInserts: 0,
-      successfulRewards: 0,
-    }
+    const state = freshState('fail')
     installFetch(state)
 
     const response = await postWebhook(flowCheckoutEvent('evt_reward_fail'))
@@ -213,16 +264,7 @@ describe('stripe webhook referral RPC handling', () => {
   })
 
   it('retries referral reward after grant already exists and grants exactly once', async () => {
-    const state: FetchState = {
-      grantExists: false,
-      webhookStatus: 'new',
-      referralMode: 'fail',
-      marks: [],
-      rewardCalls: 0,
-      revokeCalls: 0,
-      grantInserts: 0,
-      successfulRewards: 0,
-    }
+    const state = freshState('fail')
     installFetch(state)
 
     const first = await postWebhook(flowCheckoutEvent('evt_reward_retry'))
@@ -249,16 +291,7 @@ describe('stripe webhook referral RPC handling', () => {
   })
 
   it('still calls referral revoke after cancel when entitlement apply is a no-op', async () => {
-    const state: FetchState = {
-      grantExists: false,
-      webhookStatus: 'new',
-      referralMode: 'ok',
-      marks: [],
-      rewardCalls: 0,
-      revokeCalls: 0,
-      grantInserts: 0,
-      successfulRewards: 0,
-    }
+    const state = freshState('ok')
     installFetch(state)
 
     const response = await postWebhook(flowRefundEvent('evt_refund_after_cancel'))
@@ -277,21 +310,59 @@ describe('stripe webhook referral RPC handling', () => {
   })
 
   it('marks failed and returns 503 when referral revoke RPC fails technically', async () => {
-    const state: FetchState = {
-      grantExists: false,
-      webhookStatus: 'new',
-      referralMode: 'fail',
-      marks: [],
-      rewardCalls: 0,
-      revokeCalls: 0,
-      grantInserts: 0,
-      successfulRewards: 0,
-    }
+    const state = freshState('fail')
     installFetch(state)
 
     const response = await postWebhook(flowRefundEvent('evt_revoke_fail'))
     expect(response.status).toBe(503)
     expect(state.revokeCalls).toBe(1)
+    expect(state.marks).toEqual(['failed'])
+  })
+
+  it('revokes referral reward for Ultra initial charge refund via invoice→subscription', async () => {
+    const state = freshState('ok')
+    installFetch(state)
+
+    const response = await postWebhook(
+      ultraSubscriptionChargeRefundEvent('evt_ultra_refund_pi_invoice'),
+    )
+    const body = (await response.json()) as {
+      received?: boolean
+      action?: string
+      referral?: { ok: boolean; detail: string }
+      error?: string
+    }
+
+    expect(response.status).toBe(200)
+    expect(body.received).toBe(true)
+    expect(body.action).toBe('revoke')
+    expect(state.invoiceLookups).toEqual(['in_ultra_1'])
+    expect(state.revokeCalls).toBe(1)
+    expect(state.lastRevokeArgs).toEqual({
+      p_source_ref: 'sub_ultra_qualifying',
+      p_payment_intent_id: 'pi_ultra_initial',
+    })
+    expect(body.referral).toEqual({ ok: true, detail: 'reward_revoked' })
+    expect(state.marks).toEqual(['processed'])
+  })
+
+  it('marks failed and returns 503 when Ultra refund invoice lookup fails', async () => {
+    const state = freshState('invoice_fail')
+    installFetch(state)
+
+    const response = await postWebhook(
+      ultraSubscriptionChargeRefundEvent('evt_ultra_refund_invoice_fail'),
+    )
+    const body = (await response.json()) as {
+      received?: boolean
+      error?: string
+    }
+
+    expect(response.status).toBe(503)
+    expect(body.received).toBe(false)
+    expect(body.error).toBe('referral_invoice_lookup_failed')
+    expect(state.invoiceLookups).toEqual(['in_ultra_1'])
+    expect(state.revokeCalls).toBe(0)
     expect(state.marks).toEqual(['failed'])
   })
 })

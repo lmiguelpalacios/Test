@@ -484,12 +484,14 @@ export async function tryCompleteReferralReward(options: {
   planId: 'flow' | 'ultra'
   sourceRef: string
   isRenewal?: boolean
+  paymentIntentId?: string | null
 }): Promise<ReferralRpcCallResult> {
   const result = await rpc(options.admin, 'try_complete_referral_reward', {
     p_referred_user_id: options.referredUserId,
     p_plan: options.planId,
     p_source_ref: options.sourceRef,
     p_is_renewal: options.isRenewal === true,
+    p_payment_intent_id: options.paymentIntentId?.trim() || null,
   })
   return classifyReferralRpcResult({
     httpOk: result.ok,
@@ -502,10 +504,12 @@ export async function tryCompleteReferralReward(options: {
 /** Refund of the qualifying purchase → revoke referral Ultra + block re-reward. */
 export async function revokeReferralRewardForPurchase(options: {
   admin: AdminOptions
-  sourceRef: string
+  sourceRef?: string | null
+  paymentIntentId?: string | null
 }): Promise<ReferralRpcCallResult> {
   const result = await rpc(options.admin, 'revoke_referral_reward_for_purchase', {
-    p_source_ref: options.sourceRef,
+    p_source_ref: options.sourceRef?.trim() || null,
+    p_payment_intent_id: options.paymentIntentId?.trim() || null,
   })
   return classifyReferralRpcResult({
     httpOk: result.ok,

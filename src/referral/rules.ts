@@ -134,36 +134,33 @@ export function shouldAttemptReferralReward(options: {
  */
 export function shouldAttemptReferralRevoke(options: {
   actionType: 'grant' | 'renew' | 'revoke' | 'ignore'
-  sourceRef?: string
   reason?: string
 }): boolean {
   return (
-    options.actionType === 'revoke' &&
-    Boolean(options.sourceRef?.trim()) &&
-    options.reason === 'charge_refunded'
+    options.actionType === 'revoke' && options.reason === 'charge_refunded'
   )
 }
 
-/** Known jsonb reasons from try_complete_referral_reward. */
-export const REFERRAL_REWARD_BUSINESS_REASONS = [
-  'reward_granted',
-  'rewarded',
+/** Exact ok:true reasons from try_complete_referral_reward. */
+export const REFERRAL_REWARD_OK_TRUE_REASONS = ['reward_granted'] as const
+
+/** Exact ok:false reasons from try_complete_referral_reward. */
+export const REFERRAL_REWARD_OK_FALSE_REASONS = [
+  'invalid_args',
+  'ignored_renewal',
   'no_attribution',
   'already_rewarded',
   'blocked_or_revoked',
-  'not_rewarded',
-  'ignored_renewal',
-  'invalid_args',
 ] as const
 
-/** Known jsonb reasons from revoke_referral_reward_for_purchase. */
-export const REFERRAL_REVOKE_BUSINESS_REASONS = [
-  'reward_revoked',
-  'revoked',
+/** Exact ok:true reasons from revoke_referral_reward_for_purchase. */
+export const REFERRAL_REVOKE_OK_TRUE_REASONS = ['reward_revoked'] as const
+
+/** Exact ok:false reasons from revoke_referral_reward_for_purchase. */
+export const REFERRAL_REVOKE_OK_FALSE_REASONS = [
+  'invalid_args',
   'no_matching_reward',
   'already_revoked',
-  'not_rewarded',
-  'invalid_args',
 ] as const
 
 export type ReferralRpcClassification = {
@@ -183,6 +180,7 @@ function reasonIn(
  * Classify a referral RPC HTTP/payload result.
  * HTTP failures, network errors, and unknown/invalid payloads are technical
  * (webhook must 503 + mark failed). Known SQL business reasons may proceed.
+ * Requires boolean `ok` paired exactly with the SQL reason.
  */
 export function classifyReferralRpcResult(options: {
   httpOk: boolean
@@ -203,6 +201,14 @@ export function classifyReferralRpcResult(options: {
     }
   }
 
+  if (typeof options.body.ok !== 'boolean') {
+    return {
+      technical: true,
+      ok: false,
+      detail: 'referral_rpc_invalid_payload',
+    }
+  }
+
   const reason =
     typeof options.body.reason === 'string' ? options.body.reason.trim() : ''
   if (!reason) {
@@ -213,21 +219,35 @@ export function classifyReferralRpcResult(options: {
     }
   }
 
-  const allowed =
+  const okTrue =
     options.kind === 'reward'
-      ? REFERRAL_REWARD_BUSINESS_REASONS
-      : REFERRAL_REVOKE_BUSINESS_REASONS
-  if (!reasonIn(reason, allowed)) {
+      ? REFERRAL_REWARD_OK_TRUE_REASONS
+      : REFERRAL_REVOKE_OK_TRUE_REASONS
+  const okFalse =
+    options.kind === 'reward'
+      ? REFERRAL_REWARD_OK_FALSE_REASONS
+      : REFERRAL_REVOKE_OK_FALSE_REASONS
+
+  if (options.body.ok === true) {
+    if (!reasonIn(reason, okTrue)) {
+      return {
+        technical: true,
+        ok: false,
+        detail: 'referral_rpc_contradictory_payload',
+      }
+    }
+    return { technical: false, ok: true, detail: reason }
+  }
+
+  if (!reasonIn(reason, okFalse)) {
     return {
       technical: true,
       ok: false,
-      detail: 'referral_rpc_unknown_reason',
+      detail: reasonIn(reason, okTrue)
+        ? 'referral_rpc_contradictory_payload'
+        : 'referral_rpc_unknown_reason',
     }
   }
 
-  return {
-    technical: false,
-    ok: options.body.ok === true,
-    detail: reason,
-  }
+  return { technical: false, ok: false, detail: reason }
 }
