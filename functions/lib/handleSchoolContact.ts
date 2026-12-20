@@ -266,10 +266,17 @@ export async function handleSchoolContact(
   }
 
   if (payload.ok === true && typeof payload.id === 'string') {
+    // referral_prize_id is set by submit_school_contact when Empfehler is present
+    // (and not a blocked self-referral). Optional — never invented client-side.
+    const referralPrizeId =
+      typeof payload.referral_prize_id === 'string'
+        ? payload.referral_prize_id
+        : null
     return json({
       ok: true,
       id: payload.id,
       status: typeof payload.status === 'string' ? payload.status : 'neu',
+      ...(referralPrizeId ? { referralPrizeId } : {}),
     })
   }
 

@@ -11,6 +11,7 @@ import {
   canManageSchoolContacts,
   submitSchoolContact,
 } from '../schoolContact'
+import { SCHOOL_REFERRAL_PRIZE_COPY } from '../schoolReferral'
 
 export function SchulePage() {
   const { mode, user } = useAuth()
@@ -134,10 +135,11 @@ export function SchulePage() {
           Für Schulen und Bildungsträger: Anfrage senden. Wir melden uns mit
           einem manuellen Angebot — {CONTRACTS_OUTSIDE_NOTE}
         </p>
+        <p className="panel-meta">{SCHOOL_REFERRAL_PRIZE_COPY}</p>
         {canAdmin ? (
           <p className="panel-meta">
-            <Link to="/schule/admin" className="text-link">
-              Zur Admin-Statuspipeline
+            <Link to="/schule/admin#schul-empfehlung" className="text-link">
+              Zur Admin-Statuspipeline &amp; Empfehlungsprämie
             </Link>
           </p>
         ) : null}
@@ -288,12 +290,12 @@ export function SchulePage() {
               />
             </label>
             <label className="school-contact-field">
-              <span>Empfehler</span>
+              <span>Empfehler (für 100 € brutto Prämie)</span>
               <input
                 type="text"
                 value={referrerNote}
                 onChange={(e) => setReferrerNote(e.target.value)}
-                placeholder="Name oder Hinweis"
+                placeholder="Name oder Hinweis — Auszahlung nur manuell nach Freigabe"
                 maxLength={300}
               />
             </label>

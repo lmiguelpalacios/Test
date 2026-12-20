@@ -79,8 +79,41 @@ describe('school contact Pages Function handler', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1)
     const rpcBody = parseRpcBody(fetchImpl)
     expect(rpcBody.p_school_name).toBe('Test Gymnasium')
+    expect(rpcBody.p_referrer_note).toBe('Kollegin')
     expect(typeof rpcBody.p_submitter_ip_hash).toBe('string')
     expect(String(rpcBody.p_submitter_ip_hash)).toHaveLength(64)
+    expect(rpcBody.p_submitted_by).toBeNull()
+  })
+
+  it('forwards Empfehler and surfaces referral_prize_id from submit RPC', async () => {
+    const prizeId = '22222222-2222-4222-8222-222222222222'
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            ok: true,
+            id: '11111111-1111-4111-8111-111111111111',
+            status: 'neu',
+            referral_prize_id: prizeId,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    )
+
+    const response = await handleSchoolContact(
+      {
+        request: post({ ...validBody, referrerNote: 'FREUND99' }),
+        env: ENV,
+      },
+      { fetchImpl },
+    )
+    expect(response.status).toBe(200)
+    const json = (await response.json()) as Record<string, unknown>
+    expect(json.ok).toBe(true)
+    expect(json.referralPrizeId).toBe(prizeId)
+
+    const rpcBody = parseRpcBody(fetchImpl)
+    expect(rpcBody.p_referrer_note).toBe('FREUND99')
     expect(rpcBody.p_submitted_by).toBeNull()
   })
 
