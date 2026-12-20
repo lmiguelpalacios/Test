@@ -42,14 +42,28 @@ const expectedOhne: BookingLine[] = [
 const ctxOhne = {
   netCents: net,
   vatRate: 0 as const,
-  amountKind: 'ohne USt' as const,
+  amountKind: 'aufgabenbetrag' as const,
   relevantAccounts: ['630', '280'],
+}
+
+/** Sales with USt: Forderung + Erlöse + Umsatzsteuer 480. */
+const expectedSaleMit: BookingLine[] = [
+  line('240', 'soll', gross19),
+  line('501', 'haben', net),
+  line('480', 'haben', tax19),
+]
+
+const ctxSaleMit = {
+  netCents: net,
+  vatRate: 19 as const,
+  amountKind: 'netto' as const,
+  relevantAccounts: ['240', '501', '480'],
 }
 
 function hintsFor(
   actual: BookingLine[],
   expected: BookingLine[],
-  context: typeof ctxMit | typeof ctxOhne,
+  context: typeof ctxMit | typeof ctxOhne | typeof ctxSaleMit,
 ) {
   const diagnosis = diagnoseBookingLines({ actual, expected, context })
   return buildProgressiveHints({
@@ -74,7 +88,7 @@ describe('buildProgressiveHints', () => {
   })
 
   it('level 1 never leaks expected account numbers, amounts, or Soll/Haben', () => {
-    const cases: { actual: BookingLine[]; expected: BookingLine[]; ctx: typeof ctxMit | typeof ctxOhne }[] = [
+    const cases: { actual: BookingLine[]; expected: BookingLine[]; ctx: typeof ctxMit | typeof ctxOhne | typeof ctxSaleMit }[] = [
       {
         actual: expectedOhne.map((item) => ({
           ...item,
@@ -196,5 +210,81 @@ describe('buildProgressiveHints', () => {
     )
     const amountHits = allAmounts.filter((token) => l2.includes(token)).length
     expect(amountHits).toBeLessThan(allAmounts.length)
+  })
+
+  it('labels account 260 as Vorsteuer, never Umsatzsteuerzeile', () => {
+    const actual = [line('630', 'soll', net), line('280', 'haben', gross19)]
+    const hints = hintsFor(actual, expectedMit, ctxMit)
+    const l2 = hintStepPlainText(hints.levels[2])
+    const l3 = hints.levels[3].solution.lines
+      .map((item) => item.explanation)
+      .join('\n')
+    expect(l2).toMatch(/Vorsteuer/i)
+    expect(l2).not.toMatch(/Umsatzsteuerzeile/i)
+    expect(l2).not.toContain('Dieser Fall hat keine USt-Zeile.')
+    const taxLine = hints.levels[3].solution.lines.find(
+      (item) => item.accountNumber === '260',
+    )
+    expect(taxLine?.explanation).toMatch(/Vorsteuerzeile/)
+    expect(taxLine?.explanation).not.toMatch(/Umsatzsteuerzeile/)
+    expect(l3).toMatch(/Vorsteuerzeile/)
+  })
+
+  it('labels account 480 as Umsatzsteuer in hints and explanations', () => {
+    const actual = [line('240', 'soll', gross19), line('501', 'haben', net)]
+    const hints = hintsFor(actual, expectedSaleMit, ctxSaleMit)
+    const l2 = hintStepPlainText(hints.levels[2])
+    expect(l2).toMatch(/Umsatzsteuer/i)
+    expect(l2).not.toMatch(/Vorsteuer/i)
+    const taxLine = hints.levels[3].solution.lines.find(
+      (item) => item.accountNumber === '480',
+    )
+    expect(taxLine?.explanation).toMatch(/Umsatzsteuerzeile/)
+    expect(taxLine?.explanation).not.toMatch(/Vorsteuerzeile/)
+  })
+
+  it('says the VAT booking is omitted instead of calling the case tax-free', () => {
+    const actual = [line('630', 'haben', net), line('280', 'soll', net)]
+    const hints = hintsFor(actual, expectedOhne, ctxOhne)
+    const l2 = hintStepPlainText(hints.levels[2])
+    expect(l2).toContain(
+      'Die Umsatzsteuerbuchung wird in dieser Aufgabe nicht berücksichtigt.',
+    )
+    expect(l2).not.toContain('Dieser Fall hat keine USt-Zeile.')
+    expect(l2.toLowerCase()).not.toMatch(/steuerfrei|ohne umsatzsteuer/)
+  })
+
+  it('does not turn unclear missing/extra diagnosis into definite level-2 account claims', () => {
+    const actual = [
+      line('100', 'soll', 1_234),
+      line('200', 'haben', 5_678),
+    ]
+    const diagnosis = diagnoseBookingLines({
+      actual,
+      expected: expectedMit,
+      context: ctxMit,
+    })
+    expect(diagnosis.findings.some((item) => item.kind === 'unclear')).toBe(true)
+    expect(diagnosis.findings.some((item) => item.kind === 'missing_line')).toBe(
+      true,
+    )
+    expect(diagnosis.findings.some((item) => item.kind === 'extra_line')).toBe(
+      true,
+    )
+
+    const hints = buildProgressiveHints({
+      diagnosis,
+      expected: expectedMit,
+      context: ctxMit,
+      exerciseTitle: 'Testaufgabe',
+    })
+    const l2 = hintStepPlainText(hints.levels[2])
+    expect(l2).toMatch(/Zeile für Zeile|Konto, Soll\/Haben und Betrag/i)
+    for (const account of ['630', '260', '280', '100', '200']) {
+      expect(l2).not.toContain(`Konto ${account}`)
+      expect(l2).not.toContain(`auf Konto ${account}`)
+    }
+    expect(l2).not.toMatch(/Es fehlt eine Zeile auf Konto/)
+    expect(l2).not.toMatch(/Zusätzliche Zeile auf Konto/)
   })
 })

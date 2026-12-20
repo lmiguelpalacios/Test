@@ -1,6 +1,7 @@
 import type { BookingLine, CanonicalBookingSide } from '../../accounting/booking'
 import { formatCents } from '../../accounting/money'
 import { isTaxLineAccount } from '../../accounting/vat'
+import { VAT_BOOKING_OMITTED_NOTE } from '../generator/types'
 import type {
   DiagnosisContext,
   DiagnosisFinding,
@@ -37,9 +38,10 @@ export function buildProgressiveHints(input: BuildHintsInput): ProgressiveHints 
   const { diagnosis, expected, context, exerciseTitle } = input
   const focus = pickFocusFindings(diagnosis.findings)
   const focusKinds = [...new Set(focus.map((item) => item.kind))]
+  const ambiguous = diagnosis.findings.some((item) => item.kind === 'unclear')
 
-  const level1 = buildLevel1(focusKinds)
-  const level2 = buildLevel2(focus, expected, context)
+  const level1 = buildLevel1(focusKinds, expected)
+  const level2 = buildLevel2(focus, expected, context, ambiguous)
   const solution = buildSolution(expected, context, exerciseTitle)
   const level3: HintStep & { solution: HintSolution } = {
     level: 3,
@@ -100,8 +102,13 @@ function pickFocusFindings(
   return ranked
 }
 
-function buildLevel1(focusKinds: string[]): HintStep {
-  const bullets = focusKinds.map((kind) => level1Bullet(kind as DiagnosisKind))
+function buildLevel1(
+  focusKinds: string[],
+  expected: readonly BookingLine[],
+): HintStep {
+  const bullets = focusKinds.map((kind) =>
+    level1Bullet(kind as DiagnosisKind, expected),
+  )
   const unique = [...new Set(bullets)]
   return {
     level: 1,
@@ -114,7 +121,10 @@ function buildLevel1(focusKinds: string[]): HintStep {
   }
 }
 
-function level1Bullet(kind: DiagnosisKind): string {
+function level1Bullet(
+  kind: DiagnosisKind,
+  expected: readonly BookingLine[],
+): string {
   switch (kind) {
     case 'side_swap':
       return 'Prüfe die Seiten der Zeilen: eine Seite könnte vertauscht sein.'
@@ -126,8 +136,11 @@ function level1Bullet(kind: DiagnosisKind): string {
       return 'Es fehlt noch mindestens eine Buchungszeile.'
     case 'extra_line':
       return 'Es gibt mindestens eine Zeile zu viel.'
-    case 'missing_vat':
-      return 'Die Umsatzsteuer-Zeile fehlt oder ist unvollständig.'
+    case 'missing_vat': {
+      const tax = expectedTaxAccount(expected)
+      const lineNoun = taxLineNoun(tax)
+      return `Die ${lineNoun} fehlt oder ist unvollständig.`
+    }
     case 'wrong_vat_rate':
       return 'Der Steuersatz der Steuerzeile stimmt nicht zum Fall.'
     case 'net_gross_mixup':
@@ -143,8 +156,13 @@ function buildLevel2(
   focus: DiagnosisFinding[],
   expected: readonly BookingLine[],
   context: DiagnosisContext,
+  ambiguous: boolean,
 ): HintStep {
-  const bullets = focus.map((item) => level2Bullet(item, expected, context))
+  const bullets = ambiguous
+    ? [
+        'Baue die Buchung Zeile für Zeile neu auf und prüfe Konto, Soll/Haben und Betrag selbst.',
+      ]
+    : focus.map((item) => level2Bullet(item, expected, context))
   const structure = structureHint(expected, context)
   return {
     level: 2,
@@ -159,12 +177,12 @@ function structureHint(
   context: DiagnosisContext,
 ): string {
   const count = expected.length
-  const hasVat = expected.some((line) => isTaxLineAccount(line.accountNumber))
-  const vatNote = hasVat
+  const taxAccount = expectedTaxAccount(expected)
+  const vatNote = taxAccount
     ? context.vatRate > 0
-      ? ` Eine Zeile gehört zur Umsatzsteuer (${context.vatRate} %).`
-      : ' Eine Zeile gehört zur Umsatzsteuer.'
-    : ' Dieser Fall hat keine USt-Zeile.'
+      ? ` Eine Zeile gehört zur ${taxAccountNoun(taxAccount)} (${context.vatRate} %).`
+      : ` Eine Zeile gehört zur ${taxAccountNoun(taxAccount)}.`
+    : ` ${VAT_BOOKING_OMITTED_NOTE}`
   return `Die Musterlösung hat ${count} Zeile${count === 1 ? '' : 'n'}.${vatNote} Nutze nur Konten aus dem Aufgabenhinweis.`
 }
 
@@ -207,13 +225,11 @@ function level2Bullet(
       return 'Eine überzählige Zeile entfernen.'
     case 'missing_vat': {
       const taxAccount =
-        item.accountNumber ??
-        expected.find((line) => isTaxLineAccount(line.accountNumber))
-          ?.accountNumber
+        item.accountNumber ?? expectedTaxAccount(expected)
       if (taxAccount) {
-        return `USt-Zeile fehlt — buche Konto ${taxAccount} mit dem Steuerbetrag.`
+        return `${capitalize(taxLineNoun(taxAccount))} fehlt — buche Konto ${taxAccount} mit dem Steuerbetrag.`
       }
-      return 'Die USt-Zeile fehlt noch.'
+      return 'Die Steuerzeile fehlt noch.'
     }
     case 'wrong_vat_rate':
       return `Der USt-Betrag passt nicht zu ${context.vatRate} % — Satz und Betrag prüfen.`
@@ -267,7 +283,7 @@ function explainLine(
 
   if (isTaxLineAccount(line.accountNumber)) {
     const rate = context.vatRate > 0 ? ` (${context.vatRate} %)` : ''
-    return `${side} ${amount} auf Konto ${line.accountNumber}: Umsatzsteuerzeile${rate}.`
+    return `${side} ${amount} auf Konto ${line.accountNumber}: ${taxLineNoun(line.accountNumber)}${rate}.`
   }
 
   const peers = expected.filter((item) => item !== line)
@@ -287,6 +303,31 @@ function explainLine(
     return `${side} ${amount} auf Konto ${line.accountNumber}: Gegenbuchung zu ${opposite.accountNumber}.`
   }
   return `${side} ${amount} auf Konto ${line.accountNumber}.`
+}
+
+/** 260 = Vorsteuer (Einkauf/Aufwand), 480 = Umsatzsteuer (Verkauf). */
+function taxAccountNoun(accountNumber: string): string {
+  if (accountNumber === '260') return 'Vorsteuer'
+  if (accountNumber === '480') return 'Umsatzsteuer'
+  return 'Steuer'
+}
+
+function taxLineNoun(accountNumber: string | undefined): string {
+  if (!accountNumber) return 'Steuerzeile'
+  if (accountNumber === '260') return 'Vorsteuerzeile'
+  if (accountNumber === '480') return 'Umsatzsteuerzeile'
+  return 'Steuerzeile'
+}
+
+function expectedTaxAccount(
+  expected: readonly BookingLine[],
+): string | undefined {
+  return expected.find((line) => isTaxLineAccount(line.accountNumber))
+    ?.accountNumber
+}
+
+function capitalize(value: string): string {
+  return value.length === 0 ? value : value[0]!.toUpperCase() + value.slice(1)
 }
 
 function sideLabel(side: CanonicalBookingSide): string {
