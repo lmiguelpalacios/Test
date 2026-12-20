@@ -18,11 +18,13 @@ import {
   diagnoseBookingLines,
   type DiagnosisResult,
 } from '../../ultra/diagnosis'
+import type { BuildHintsInput } from '../../ultra/hints'
 import { AccountList, JournalLines, LineEditor } from '../abschluss/training/editors'
 import { DemoBanner } from '../DemoBanner'
 import { PageHeader } from '../PageHeader'
 import { useAccounting } from '../../accounting/AccountingContext'
 import { DiagnosisPanel } from './DiagnosisPanel'
+import { HintsPanel } from './HintsPanel'
 
 function emptyLines(): TrainingLine[] {
   return [
@@ -44,6 +46,8 @@ function GeneratorWorkspace() {
   const [ok, setOk] = useState<boolean | null>(null)
   const [showSolution, setShowSolution] = useState(false)
   const [diagnosis, setDiagnosis] = useState<DiagnosisResult | null>(null)
+  const [hintsInput, setHintsInput] = useState<BuildHintsInput | null>(null)
+  const [hintsResetKey, setHintsResetKey] = useState(0)
 
   function onGenerate() {
     setGenError(null)
@@ -51,6 +55,8 @@ function GeneratorWorkspace() {
     setOk(null)
     setShowSolution(false)
     setDiagnosis(null)
+    setHintsInput(null)
+    setHintsResetKey(0)
     setLines(emptyLines())
     const result = generateValidatedExercise(
       vatFilter === 'alle' ? {} : { vatCase: vatFilter },
@@ -69,6 +75,7 @@ function GeneratorWorkspace() {
     if (!booking.ok) {
       setOk(false)
       setDiagnosis(null)
+      setHintsInput(null)
       setFeedback(booking.issues.map((issue) => issue.message).join(' '))
       return
     }
@@ -76,23 +83,32 @@ function GeneratorWorkspace() {
     setOk(match)
     if (match) {
       setDiagnosis(null)
+      setHintsInput(null)
       setFeedback(
         'Richtig — die Zeilen entsprechen dem generierten Schlüssel (Konto, Betrag, Soll/Haben).',
       )
       setShowSolution(true)
       return
     }
+    const context = {
+      netCents: exercise.netCents,
+      vatRate: exercise.vatRate,
+      amountKind: exercise.amountKind,
+      relevantAccounts: exercise.relevantAccounts,
+    }
     const next = diagnoseBookingLines({
       actual: booking.bookingLines,
       expected: exercise.expectedLines,
-      context: {
-        netCents: exercise.netCents,
-        vatRate: exercise.vatRate,
-        amountKind: exercise.amountKind,
-        relevantAccounts: exercise.relevantAccounts,
-      },
+      context,
     })
     setDiagnosis(next)
+    setHintsInput({
+      diagnosis: next,
+      expected: exercise.expectedLines,
+      context,
+      exerciseTitle: exercise.title,
+    })
+    setHintsResetKey((value) => value + 1)
     setFeedback(next.summary)
   }
 
@@ -177,6 +193,7 @@ function GeneratorWorkspace() {
                 setOk(null)
                 setShowSolution(false)
                 setDiagnosis(null)
+                setHintsInput(null)
               }}
             >
               Zurücksetzen
@@ -199,6 +216,7 @@ function GeneratorWorkspace() {
             </p>
           ) : null}
           <DiagnosisPanel diagnosis={diagnosis} />
+          <HintsPanel input={hintsInput} resetKey={hintsResetKey} />
           {showSolution ? (
             <JournalLines
               lines={exercise.expectedLines.map(bookingLineToJournalLine)}

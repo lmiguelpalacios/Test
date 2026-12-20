@@ -3120,3 +3120,84 @@ button.text-link {
     grid-column: 1 / -1;
   }
 }
+
+/* —— Ultra progressive hints —— */
+
+.ultra-hints-panel {
+  margin-top: 1rem;
+}
+
+.ultra-hints-icon {
+  margin-right: 0.35rem;
+  vertical-align: -0.2em;
+}
+
+.ultra-hints-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.ultra-hints-step-btn {
+  flex: 1 1 8rem;
+}
+
+.ultra-hints-card {
+  margin-top: 0.25rem;
+  padding: 0.75rem 0.85rem;
+  border-left: 3px solid var(--border-strong, #c5c0b8);
+  background: color-mix(in srgb, var(--surface-elevated, #f7f5f1) 88%, transparent);
+}
+
+.ultra-hints-level-1 {
+  border-left-color: var(--text-secondary, #6b6560);
+}
+
+.ultra-hints-level-2 {
+  border-left-color: var(--warning, #a67c2a);
+}
+
+.ultra-hints-level-3 {
+  border-left-color: var(--success, #2f6f4e);
+}
+
+.ultra-hints-card-title {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.ultra-hints-card-body {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+.ultra-hints-bullets {
+  margin: 0.65rem 0 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--text-primary);
+  font-size: 0.92rem;
+}
+
+.ultra-hints-solution {
+  margin-top: 0.85rem;
+}
+
+.ultra-hints-explanations {
+  margin: 0.75rem 0 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.ultra-hints-actions {
+  margin-top: 0.75rem;
+}
