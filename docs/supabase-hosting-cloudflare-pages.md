@@ -41,9 +41,17 @@ Pages production branch is currently `main`. Direct uploads have used `--branch 
 
 ---
 
+## Stripe Functions secrets (Pages — runtime)
+
+Checkout / Portal / webhook live under `/api/stripe/*` (see `docs/stripe-checkout.md`). Bind as **Pages secrets** (Production; Preview only if Miguel wants test charges on Preview):
+
+`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, optional `STRIPE_PUBLISHABLE_KEY`, `STRIPE_PRICE_FLOW`, `STRIPE_PRICE_ULTRA`, `APP_ORIGIN`.
+
+Never put those on `VITE_*`. Preview without them must stay demo-safe (config → `available: false`).
+
 ## Environment variables (Pages)
 
-**Never** set `service_role`.
+**Never** set `service_role` as a `VITE_*` build var. `SUPABASE_SERVICE_ROLE_KEY` is allowed only as a **Pages Function / Worker secret** for the Stripe webhook.
 
 ### Production (keep)
 
@@ -54,16 +62,23 @@ Pages production branch is currently `main`. Direct uploads have used `--branch 
 | `VITE_DATA_BACKEND` | `supabase` |
 | `VITE_APP_LABEL` | optional label; the app does not read it |
 
-### Preview (must be demo)
+### Preview (default: demo)
 
-Preview must **not** have handels or retired-review credentials. Clear:
+**Default:** all Preview branches stay Demo. Vite strips `VITE_SUPABASE_*` when `CF_PAGES=1` and branch ≠ `main` — **except** the allowlisted Stripe Checkout Preview branch `cursor/stripe-checkout-573c` (see `src/build/previewDemoBuild.ts` + `docs/stripe-checkout.md`).
 
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-- `VITE_DATA_BACKEND` (or set `local`)
-- `VITE_APP_LABEL` if it still says Review Backend
+For **all other** Preview branches / the `preview` alias: must **not** rely on handels or retired-review credentials for the SPA. Prefer clearing leftover wrong Preview `VITE_*` so non-allowlisted builds stay demo-safe.
 
-Until those vars are cleared **and** Preview is rebuilt without them, the live Preview alias can still serve an old bundle.
+### Preview Online exception (Stripe Checkout branch only)
+
+Allowlisted branch `cursor/stripe-checkout-573c` bakes handels public config into the SPA. Prefer Preview `VITE_SUPABASE_*`; if those are absent, Vite falls back to Preview Function secrets `SUPABASE_URL` + `SUPABASE_ANON_KEY` (anon only). Production `VITE_*` does not apply to Preview builds.
+
+For Git Preview deployments of **`cursor/stripe-checkout-573c` only**, Miguel sets Preview **build** vars (names only):
+
+- `VITE_SUPABASE_URL` = handels (`kicwytgtrdadrhhlfrnn.supabase.co`)
+- `VITE_SUPABASE_ANON_KEY` = handels anon (never `service_role`)
+- optional `VITE_DATA_BACKEND=supabase`
+
+Production env unchanged. Auth redirect allowlist: see `docs/stripe-checkout.md`.
 
 ---
 

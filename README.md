@@ -1,7 +1,7 @@
 # FiBuFlow — FiBu lernen
 
 Professionelle Webanwendung für Finanzbuchhaltung im Übungsunternehmen **Nordlicht Handels GmbH** (kaufmännische Ausbildung).  
-Aktueller Stand: Frontend mit Dashboard, Lernmodus, Üben und navigierbaren Bereichen.
+Aktueller Stand: Frontend mit Dashboard, Lernmodus, Üben und navigierbaren Bereichen. Das ist eine Testnachricht.
 
 ## Stack
 
@@ -84,5 +84,6 @@ Alle Demo-Daten sind in der UI klar gekennzeichnet. Es gibt keine echte Buchhalt
 - Cloudflare Pages Preview: Demo-Build, kein Supabase
 - Cloudflare Pages Production: `VITE_SUPABASE_URL` + anon nur für `nordlicht-handels`
 - Keine Secrets / `service_role` im Repo
+- Stripe Test Checkout / Webhook: `docs/stripe-checkout.md` (Secrets nur Pages/Worker, nie `VITE_*`)
 - Hosting-Details: `docs/supabase-hosting-cloudflare-pages.md`
 - Domain-Handoff (`fibuflow.cloud`): `docs/fibuflow-domain.md`

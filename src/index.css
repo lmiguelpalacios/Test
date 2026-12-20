@@ -2845,6 +2845,10 @@ button.text-link {
   width: 100%;
 }
 
+.plans-action-error {
+  color: var(--danger, #b42318);
+}
+
 .plan-card-cta:disabled {
   opacity: 0.72;
   cursor: not-allowed;
