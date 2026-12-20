@@ -41,6 +41,22 @@ where n.nspname = 'public'
     or not (coalesce(p.proconfig, array[]::text[]) && array['search_path=public'])
   );
 
+-- Expect: 0 rows — entitlement_is_active uses now() and must be STABLE
+select p.proname, p.provolatile
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.proname = 'entitlement_is_active'
+  and p.provolatile is distinct from 's';
+
+-- Expect: 0 rows — plan_rank is a pure mapping and must stay IMMUTABLE
+select p.proname, p.provolatile
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.proname = 'plan_rank'
+  and p.provolatile is distinct from 'i';
+
 -- Expect: 0 rows — no authenticated write policies on catalogs
 select pol.polname, c.relname, pol.polcmd
 from pg_policy pol
