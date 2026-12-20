@@ -28,9 +28,11 @@ export {
 } from './rules'
 export type {
   AttributeResult,
+  EnsureReferralCodeResult,
   ReferralAttribution,
   ReferralAttributionStatus,
   ReferralAuditEntry,
+  ReferralAuditResult,
   ReferralDashboard,
   ReferralStats,
   RewardResult,

@@ -12,8 +12,9 @@ import {
 } from './localStore'
 import type {
   AttributeResult,
-  ReferralAuditEntry,
+  EnsureReferralCodeResult,
   ReferralAttributionStatus,
+  ReferralAuditResult,
   ReferralDashboard,
   RewardResult,
   RevokeResult,
@@ -31,21 +32,33 @@ function parseStatus(value: unknown): ReferralAttributionStatus | null {
   return null
 }
 
+const EMPTY_STATS = { pending: 0, rewarded: 0, revokedOrBlocked: 0 }
+
+function unavailableDashboard(reason: string): ReferralDashboard {
+  return {
+    ok: false,
+    code: null,
+    stats: EMPTY_STATS,
+    asReferred: null,
+    reason,
+  }
+}
+
 export async function ensureReferralCode(options: {
   mode: DataBackendMode
   userId?: string | null
-}): Promise<string | null> {
+}): Promise<EnsureReferralCodeResult> {
   if (options.mode === 'local') {
-    return ensureDemoReferralCode(options.userId)
+    return { ok: true, code: ensureDemoReferralCode(options.userId) }
   }
   const client = getSupabaseClient()
-  if (!client) return ensureDemoReferralCode(options.userId)
+  if (!client) return { ok: false, reason: 'rpc_unavailable' }
   const { data, error } = await client.rpc('ensure_my_referral_code')
-  if (error || typeof data !== 'string') {
-    // Migration not applied — demo fallback so Preview does not crash.
-    return ensureDemoReferralCode(options.userId)
+  if (error) return { ok: false, reason: 'rpc_unavailable' }
+  if (typeof data !== 'string' || !data.trim()) {
+    return { ok: false, reason: 'rpc_unavailable' }
   }
-  return data
+  return { ok: true, code: data }
 }
 
 export async function attributeReferral(options: {
@@ -58,7 +71,7 @@ export async function attributeReferral(options: {
   }
   const client = getSupabaseClient()
   if (!client) {
-    return attributeDemoReferral(options.code, options.userId)
+    return { ok: false, reason: 'rpc_unavailable' }
   }
   const { data, error } = await client.rpc('attribute_referral', {
     p_code: options.code,
@@ -102,18 +115,20 @@ export async function fetchReferralDashboard(options: {
     return getDemoReferralDashboard(options.userId)
   }
   const client = getSupabaseClient()
-  if (!client) return getDemoReferralDashboard(options.userId)
+  if (!client) return unavailableDashboard('rpc_unavailable')
 
-  // Ensure code exists first so dashboard always has a share link.
-  await ensureReferralCode(options)
+  const ensured = await ensureReferralCode(options)
+  if (!ensured.ok) return unavailableDashboard(ensured.reason)
 
   const { data, error } = await client.rpc('get_my_referral_dashboard')
   if (error || !data || typeof data !== 'object') {
-    return getDemoReferralDashboard(options.userId)
+    return unavailableDashboard('rpc_unavailable')
   }
   const payload = data as Record<string, unknown>
   if (payload.ok !== true) {
-    return getDemoReferralDashboard(options.userId)
+    return unavailableDashboard(
+      typeof payload.reason === 'string' ? payload.reason : 'rpc_unavailable',
+    )
   }
   const statsRaw =
     payload.stats && typeof payload.stats === 'object'
@@ -126,7 +141,7 @@ export async function fetchReferralDashboard(options: {
 
   return {
     ok: true,
-    code: typeof payload.code === 'string' ? payload.code : null,
+    code: typeof payload.code === 'string' ? payload.code : ensured.code,
     stats: {
       pending: typeof statsRaw.pending === 'number' ? statsRaw.pending : 0,
       rewarded: typeof statsRaw.rewarded === 'number' ? statsRaw.rewarded : 0,
@@ -154,13 +169,13 @@ export async function fetchReferralDashboard(options: {
 export async function fetchReferralAudit(options: {
   mode: DataBackendMode
   userId?: string | null
-}): Promise<ReferralAuditEntry[]> {
+}): Promise<ReferralAuditResult> {
   if (options.mode === 'local') {
-    return readDemoReferralAudit(options.userId)
+    return { ok: true, entries: readDemoReferralAudit(options.userId) }
   }
   const client = getSupabaseClient()
   if (!client || !options.userId) {
-    return readDemoReferralAudit(options.userId)
+    return { ok: false, reason: 'rpc_unavailable' }
   }
   const { data, error } = await client
     .from('referral_audit_log')
@@ -172,35 +187,38 @@ export async function fetchReferralAudit(options: {
     .limit(40)
 
   if (error || !Array.isArray(data)) {
-    return readDemoReferralAudit(options.userId)
+    return { ok: false, reason: 'rpc_unavailable' }
   }
 
-  return data.map((row) => {
-    const record = row as Record<string, unknown>
-    return {
-      id: typeof record.id === 'string' ? record.id : crypto.randomUUID(),
-      eventType:
-        typeof record.event_type === 'string' ? record.event_type : 'unknown',
-      actorUserId:
-        typeof record.actor_user_id === 'string' ? record.actor_user_id : null,
-      referrerUserId:
-        typeof record.referrer_user_id === 'string'
-          ? record.referrer_user_id
-          : null,
-      referredUserId:
-        typeof record.referred_user_id === 'string'
-          ? record.referred_user_id
-          : null,
-      details:
-        record.details && typeof record.details === 'object'
-          ? (record.details as Record<string, unknown>)
-          : {},
-      createdAt:
-        typeof record.created_at === 'string'
-          ? record.created_at
-          : new Date().toISOString(),
-    }
-  })
+  return {
+    ok: true,
+    entries: data.map((row) => {
+      const record = row as Record<string, unknown>
+      return {
+        id: typeof record.id === 'string' ? record.id : crypto.randomUUID(),
+        eventType:
+          typeof record.event_type === 'string' ? record.event_type : 'unknown',
+        actorUserId:
+          typeof record.actor_user_id === 'string' ? record.actor_user_id : null,
+        referrerUserId:
+          typeof record.referrer_user_id === 'string'
+            ? record.referrer_user_id
+            : null,
+        referredUserId:
+          typeof record.referred_user_id === 'string'
+            ? record.referred_user_id
+            : null,
+        details:
+          record.details && typeof record.details === 'object'
+            ? (record.details as Record<string, unknown>)
+            : {},
+        createdAt:
+          typeof record.created_at === 'string'
+            ? record.created_at
+            : new Date().toISOString(),
+      }
+    }),
+  }
 }
 
 /** Demo/Preview QA helpers — no-ops online (webhook path handles real rewards). */

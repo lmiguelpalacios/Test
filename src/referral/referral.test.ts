@@ -25,6 +25,7 @@ import {
   simulateDemoFriendRefund,
 } from './localStore'
 import {
+  classifyReferralRpcResult,
   decideAttribution,
   decideReferralReward,
   decideReferralRevoke,
@@ -198,25 +199,30 @@ describe('attribution gates', () => {
 })
 
 describe('stripe webhook referral hooks', () => {
-  it('attempts reward only on applied grants', () => {
+  it('attempts reward on grants even when entitlement apply is a retry', () => {
     expect(
       shouldAttemptReferralReward({
         actionType: 'grant',
-        applied: true,
         planId: 'flow',
+        applyDetail: 'already_granted',
       }),
     ).toBe(true)
     expect(
       shouldAttemptReferralReward({
         actionType: 'renew',
-        applied: true,
         planId: 'ultra',
+      }),
+    ).toBe(false)
+    expect(
+      shouldAttemptReferralReward({
+        actionType: 'grant',
+        planId: 'ultra',
+        applyDetail: 'grant_blocked_prior_revoke',
       }),
     ).toBe(false)
     expect(
       shouldAttemptReferralRevoke({
         actionType: 'revoke',
-        applied: true,
         sourceRef: 'pi_1',
         reason: 'charge_refunded',
       }),
@@ -224,11 +230,48 @@ describe('stripe webhook referral hooks', () => {
     expect(
       shouldAttemptReferralRevoke({
         actionType: 'revoke',
-        applied: true,
         sourceRef: 'sub_1',
         reason: 'subscription_deleted',
       }),
     ).toBe(false)
+    expect(
+      shouldAttemptReferralRevoke({
+        actionType: 'revoke',
+        sourceRef: 'sub_1',
+        reason: 'subscription_canceled_scheduled',
+      }),
+    ).toBe(false)
+  })
+
+  it('classifies known SQL business reasons separately from technical RPC failures', () => {
+    expect(
+      classifyReferralRpcResult({
+        httpOk: true,
+        status: 200,
+        body: { ok: false, reason: 'already_rewarded' },
+        kind: 'reward',
+      }),
+    ).toEqual({ technical: false, ok: false, detail: 'already_rewarded' })
+    expect(
+      classifyReferralRpcResult({
+        httpOk: false,
+        status: 404,
+        body: null,
+        kind: 'reward',
+      }).technical,
+    ).toBe(true)
+    expect(
+      classifyReferralRpcResult({
+        httpOk: true,
+        status: 200,
+        body: { ok: false, reason: 'mystery' },
+        kind: 'revoke',
+      }),
+    ).toEqual({
+      technical: true,
+      ok: false,
+      detail: 'referral_rpc_unknown_reason',
+    })
   })
 })
 

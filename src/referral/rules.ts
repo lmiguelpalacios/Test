@@ -109,33 +109,125 @@ export function decideAttribution(options: {
   }
 }
 
-/** Whether a Stripe entitlement action should attempt a referral reward. */
+/**
+ * Whether a Stripe entitlement action should attempt a referral reward.
+ * Do not gate on `applied`: Stripe retries after a later RPC failure see
+ * `already_granted` (`applied: false`) and must still call the reward RPC.
+ * Renewals and non-qualifying events never reward.
+ */
 export function shouldAttemptReferralReward(options: {
   actionType: 'grant' | 'renew' | 'revoke' | 'ignore'
-  applied: boolean
   planId?: 'flow' | 'ultra'
+  applyDetail?: string
 }): boolean {
-  return (
-    options.actionType === 'grant' &&
-    options.applied === true &&
-    (options.planId === 'flow' || options.planId === 'ultra')
-  )
+  if (options.actionType !== 'grant') return false
+  if (options.planId !== 'flow' && options.planId !== 'ultra') return false
+  if (options.applyDetail === 'grant_blocked_prior_revoke') return false
+  return true
 }
 
 /** Whether a Stripe revoke should attempt referral reward revocation.
  * Only charge refunds revoke the reward. Portal cancel / payment_failed
  * (PR #32) must not strip referral Ultra.
+ * Do not gate on `applied`: after a portal cancel the referred user may
+ * already have no active Stripe grant when the original charge is refunded.
  */
 export function shouldAttemptReferralRevoke(options: {
   actionType: 'grant' | 'renew' | 'revoke' | 'ignore'
-  applied: boolean
   sourceRef?: string
   reason?: string
 }): boolean {
   return (
     options.actionType === 'revoke' &&
-    options.applied === true &&
     Boolean(options.sourceRef?.trim()) &&
     options.reason === 'charge_refunded'
   )
+}
+
+/** Known jsonb reasons from try_complete_referral_reward. */
+export const REFERRAL_REWARD_BUSINESS_REASONS = [
+  'reward_granted',
+  'rewarded',
+  'no_attribution',
+  'already_rewarded',
+  'blocked_or_revoked',
+  'not_rewarded',
+  'ignored_renewal',
+  'invalid_args',
+] as const
+
+/** Known jsonb reasons from revoke_referral_reward_for_purchase. */
+export const REFERRAL_REVOKE_BUSINESS_REASONS = [
+  'reward_revoked',
+  'revoked',
+  'no_matching_reward',
+  'already_revoked',
+  'not_rewarded',
+  'invalid_args',
+] as const
+
+export type ReferralRpcClassification = {
+  technical: boolean
+  ok: boolean
+  detail: string
+}
+
+function reasonIn(
+  reason: string,
+  allowed: readonly string[],
+): boolean {
+  return allowed.includes(reason)
+}
+
+/**
+ * Classify a referral RPC HTTP/payload result.
+ * HTTP failures, network errors, and unknown/invalid payloads are technical
+ * (webhook must 503 + mark failed). Known SQL business reasons may proceed.
+ */
+export function classifyReferralRpcResult(options: {
+  httpOk: boolean
+  status: number
+  body: Record<string, unknown> | null
+  kind: 'reward' | 'revoke'
+}): ReferralRpcClassification {
+  if (!options.httpOk || !options.body) {
+    return {
+      technical: true,
+      ok: false,
+      detail:
+        options.status === 0
+          ? 'referral_rpc_network_error'
+          : options.status === 404 || options.status === 503
+            ? 'referral_rpc_unavailable'
+            : `referral_${options.kind}_http_${options.status}`,
+    }
+  }
+
+  const reason =
+    typeof options.body.reason === 'string' ? options.body.reason.trim() : ''
+  if (!reason) {
+    return {
+      technical: true,
+      ok: false,
+      detail: 'referral_rpc_invalid_payload',
+    }
+  }
+
+  const allowed =
+    options.kind === 'reward'
+      ? REFERRAL_REWARD_BUSINESS_REASONS
+      : REFERRAL_REVOKE_BUSINESS_REASONS
+  if (!reasonIn(reason, allowed)) {
+    return {
+      technical: true,
+      ok: false,
+      detail: 'referral_rpc_unknown_reason',
+    }
+  }
+
+  return {
+    technical: false,
+    ok: options.body.ok === true,
+    detail: reason,
+  }
 }

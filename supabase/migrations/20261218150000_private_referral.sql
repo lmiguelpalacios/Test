@@ -263,11 +263,31 @@ begin
     );
   end if;
 
+  -- Concurrent ReferralCapture + EmpfehlungPage must not abort on PK conflict.
   insert into public.referral_attributions (
     referred_user_id, referrer_user_id, code, status
   ) values (
     v_uid, v_referrer, v_code, 'pending'
-  );
+  )
+  on conflict (referred_user_id) do nothing
+  returning * into v_existing;
+
+  if not found then
+    select * into v_existing
+    from public.referral_attributions a
+    where a.referred_user_id = v_uid;
+
+    if not found then
+      return jsonb_build_object('ok', false, 'reason', 'attribute_race');
+    end if;
+
+    return jsonb_build_object(
+      'ok', true,
+      'reason', 'already_attributed',
+      'referrer_user_id', v_existing.referrer_user_id,
+      'status', v_existing.status
+    );
+  end if;
 
   perform public._referral_audit(
     'attributed',
@@ -283,6 +303,20 @@ begin
     'referrer_user_id', v_referrer,
     'status', 'pending'
   );
+exception
+  when unique_violation then
+    select * into v_existing
+    from public.referral_attributions a
+    where a.referred_user_id = v_uid;
+    if not found then
+      raise;
+    end if;
+    return jsonb_build_object(
+      'ok', true,
+      'reason', 'already_attributed',
+      'referrer_user_id', v_existing.referrer_user_id,
+      'status', v_existing.status
+    );
 end;
 $$;
 

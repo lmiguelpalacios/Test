@@ -83,11 +83,25 @@ export function EmpfehlungPage() {
       userId: user?.id,
     })
     setDashboard(next)
+    if (!next.ok) {
+      setError(
+        next.reason === 'not_authenticated'
+          ? 'Bitte anmelden, um den Empfehlungslink zu laden.'
+          : 'Empfehlungsdaten konnten nicht geladen werden.',
+      )
+      setAudit([])
+      return
+    }
     const nextAudit = await fetchReferralAudit({
       mode,
       userId: user?.id,
     })
-    setAudit(nextAudit)
+    if (!nextAudit.ok) {
+      setAudit([])
+      setError('Empfehlungs-Audit konnte nicht geladen werden.')
+      return
+    }
+    setAudit(nextAudit.entries)
   }, [mode, user?.id])
 
   useEffect(() => {
@@ -101,29 +115,54 @@ export function EmpfehlungPage() {
 
   useEffect(() => {
     void (async () => {
-      await ensureReferralCode({ mode, userId: user?.id })
-      const pending = readPendingReferralCode()
-      if (pending) {
-        const result = await attributeReferral({
-          mode,
-          code: pending,
-          userId: user?.id,
-        })
-        if (result.ok) {
-          clearPendingReferralCode()
-          setMessage(
-            result.reason === 'already_attributed'
-              ? 'Empfehlung war bereits zugeordnet.'
-              : 'Empfehlung übernommen — belohnt wird erst bei erfolgreichem Flow-Kauf oder Ultra-Abo.',
+      setError(null)
+      try {
+        const ensured = await ensureReferralCode({ mode, userId: user?.id })
+        if (!ensured.ok) {
+          setDashboard({
+            ok: false,
+            code: null,
+            stats: { pending: 0, rewarded: 0, revokedOrBlocked: 0 },
+            asReferred: null,
+            reason: ensured.reason,
+          })
+          setAudit([])
+          setError(
+            ensured.reason === 'not_authenticated'
+              ? 'Bitte anmelden, um den Empfehlungslink zu laden.'
+              : 'Empfehlungslink konnte nicht geladen werden.',
           )
-        } else if (result.reason === 'self_referral') {
-          clearPendingReferralCode()
-          setError('Eigene Empfehlungslinks zählen nicht.')
-        } else if (result.reason === 'unknown_code') {
-          setError('Unbekannter Empfehlungscode.')
+          return
         }
+        const pending = readPendingReferralCode()
+        if (pending) {
+          const result = await attributeReferral({
+            mode,
+            code: pending,
+            userId: user?.id,
+          })
+          if (result.ok) {
+            clearPendingReferralCode()
+            setMessage(
+              result.reason === 'already_attributed'
+                ? 'Empfehlung war bereits zugeordnet.'
+                : 'Empfehlung übernommen — belohnt wird erst bei erfolgreichem Flow-Kauf oder Ultra-Abo.',
+            )
+          } else if (result.reason === 'self_referral') {
+            clearPendingReferralCode()
+            setError('Eigene Empfehlungslinks zählen nicht.')
+          } else if (result.reason === 'unknown_code') {
+            setError('Unbekannter Empfehlungscode.')
+          } else if (result.reason === 'rpc_unavailable') {
+            setError('Empfehlung konnte nicht zugeordnet werden.')
+          }
+        }
+        await reload()
+      } catch {
+        setDashboard(null)
+        setAudit([])
+        setError('Empfehlungsdaten konnten nicht geladen werden.')
       }
-      await reload()
     })()
   }, [mode, user?.id, reload])
 
@@ -193,7 +232,7 @@ export function EmpfehlungPage() {
           Verlängerungen belohnen nicht. Erstattungen widerrufen und sperren die
           Belohnung.
         </p>
-        {dashboard?.code ? (
+        {dashboard?.ok && dashboard.code ? (
           <dl className="settings-dl">
             <div>
               <dt>Code</dt>
@@ -207,7 +246,9 @@ export function EmpfehlungPage() {
             </div>
           </dl>
         ) : (
-          <p className="panel-meta">Code wird geladen…</p>
+          <p className="panel-meta">
+            {error ? 'Code nicht verfügbar.' : 'Code wird geladen…'}
+          </p>
         )}
         <div className="page-actions-row">
           <button

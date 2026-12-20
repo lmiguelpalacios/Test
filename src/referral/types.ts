@@ -63,6 +63,14 @@ export interface ReferralDashboard {
   reason?: string
 }
 
+export type EnsureReferralCodeResult =
+  | { ok: true; code: string }
+  | { ok: false; reason: 'rpc_unavailable' | 'not_authenticated' }
+
+export type ReferralAuditResult =
+  | { ok: true; entries: ReferralAuditEntry[] }
+  | { ok: false; reason: 'rpc_unavailable' }
+
 export type AttributeResult =
   | {
       ok: true

@@ -30,6 +30,8 @@ export function ReferralCapture() {
       code: pending,
       userId: user?.id,
     }).then((result) => {
+      // Keep the pending code on backend/network errors so a later retry can
+      // attribute. Never treat supabase-mode failures as a local demo write.
       if (result.ok || result.reason === 'self_referral') {
         clearPendingReferralCode()
       }

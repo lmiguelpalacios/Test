@@ -1,4 +1,5 @@
 import type { EntitlementAction } from '../../src/stripe/entitlementMap'
+import { classifyReferralRpcResult } from '../../src/referral/rules'
 
 type AdminOptions = {
   supabaseUrl: string
@@ -445,22 +446,32 @@ async function rpc(
   fn: string,
   args: Record<string, unknown>,
 ): Promise<{ ok: boolean; body: Record<string, unknown> | null; status: number }> {
-  const response = await rest(options, `rpc/${fn}`, {
-    method: 'POST',
-    prefer: 'return=representation',
-    body: JSON.stringify(args),
-  })
-  const text = await response.text()
-  let body: Record<string, unknown> | null = null
   try {
-    const parsed = text ? (JSON.parse(text) as unknown) : null
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      body = parsed as Record<string, unknown>
+    const response = await rest(options, `rpc/${fn}`, {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: JSON.stringify(args),
+    })
+    const text = await response.text()
+    let body: Record<string, unknown> | null = null
+    try {
+      const parsed = text ? (JSON.parse(text) as unknown) : null
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        body = parsed as Record<string, unknown>
+      }
+    } catch {
+      body = null
     }
+    return { ok: response.ok, body, status: response.status }
   } catch {
-    body = null
+    return { ok: false, body: null, status: 0 }
   }
-  return { ok: response.ok, body, status: response.status }
+}
+
+export type ReferralRpcCallResult = {
+  technical: boolean
+  ok: boolean
+  detail: string
 }
 
 /**
@@ -473,45 +484,33 @@ export async function tryCompleteReferralReward(options: {
   planId: 'flow' | 'ultra'
   sourceRef: string
   isRenewal?: boolean
-}): Promise<{ ok: boolean; detail: string }> {
+}): Promise<ReferralRpcCallResult> {
   const result = await rpc(options.admin, 'try_complete_referral_reward', {
     p_referred_user_id: options.referredUserId,
     p_plan: options.planId,
     p_source_ref: options.sourceRef,
     p_is_renewal: options.isRenewal === true,
   })
-  if (!result.ok || !result.body) {
-    if (result.status === 404 || result.status === 503) {
-      return { ok: false, detail: 'referral_rpc_unavailable' }
-    }
-    return {
-      ok: false,
-      detail: `referral_reward_http_${result.status}`,
-    }
-  }
-  const reason =
-    typeof result.body.reason === 'string' ? result.body.reason : 'unknown'
-  return { ok: result.body.ok === true, detail: reason }
+  return classifyReferralRpcResult({
+    httpOk: result.ok,
+    status: result.status,
+    body: result.body,
+    kind: 'reward',
+  })
 }
 
 /** Refund of the qualifying purchase → revoke referral Ultra + block re-reward. */
 export async function revokeReferralRewardForPurchase(options: {
   admin: AdminOptions
   sourceRef: string
-}): Promise<{ ok: boolean; detail: string }> {
+}): Promise<ReferralRpcCallResult> {
   const result = await rpc(options.admin, 'revoke_referral_reward_for_purchase', {
     p_source_ref: options.sourceRef,
   })
-  if (!result.ok || !result.body) {
-    if (result.status === 404 || result.status === 503) {
-      return { ok: false, detail: 'referral_rpc_unavailable' }
-    }
-    return {
-      ok: false,
-      detail: `referral_revoke_http_${result.status}`,
-    }
-  }
-  const reason =
-    typeof result.body.reason === 'string' ? result.body.reason : 'unknown'
-  return { ok: result.body.ok === true, detail: reason }
+  return classifyReferralRpcResult({
+    httpOk: result.ok,
+    status: result.status,
+    body: result.body,
+    kind: 'revoke',
+  })
 }
