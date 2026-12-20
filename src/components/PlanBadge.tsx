@@ -1,3 +1,4 @@
+import { useEntitlement } from '../entitlements'
 import { DEFAULT_PLAN_ID, getPlan, type PlanId } from '../plans'
 
 interface PlanBadgeProps {
@@ -5,12 +6,11 @@ interface PlanBadgeProps {
   compact?: boolean
 }
 
-/** Visual plan chip. Until entitlements exist, defaults to Free. */
-export function PlanBadge({
-  planId = DEFAULT_PLAN_ID,
-  compact = false,
-}: PlanBadgeProps) {
-  const plan = getPlan(planId)
+/** Visual plan chip — uses live entitlement when planId omitted. */
+export function PlanBadge({ planId, compact = false }: PlanBadgeProps) {
+  const entitlement = useEntitlement()
+  const resolved = planId ?? entitlement.planId ?? DEFAULT_PLAN_ID
+  const plan = getPlan(resolved)
   return (
     <span
       className={`plan-badge plan-badge-${plan.id}`}

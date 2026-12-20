@@ -42,7 +42,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
   },
 }
 
-/** Until entitlements land, everyone is Free (demo and online). */
+/** Fallback when no active entitlement grant exists. */
 export const DEFAULT_PLAN_ID: PlanId = 'free'
 
 export function getPlan(id: PlanId): PlanDefinition {

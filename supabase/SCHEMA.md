@@ -14,6 +14,7 @@
 | `migrations/20261012120100_nordlicht_rls_v1.sql` | Helpers + RLS (Teacher least privilege) |
 | `migrations/20261013140000_nordlicht_grants_v1.sql` | Least-privilege GRANTs (anon revoke; authenticated draft/master paths) |
 | `migrations/20261013140100_nordlicht_booking_rpcs_v1.sql` | Echte Booking-RPCs + Revoke direkter Journal/Payment-Writes |
+| `migrations/20261218120000_entitlements_v1.sql` | Migration A, **one-shot** (no IF NOT EXISTS): plans `free`\|`flow`\|`ultra`; `user_entitlements`, `free_catalog_opens`; RLS SELECT-own; `get_effective_plan` / `claim_free_catalog_task` — **repo only; no handels apply without Miguel OK** |
 | `sql/rpc_booking_stubs.sql` | Rest-Stubs (goods/learning/import); Kern-RPCs in Migration |
 | `sql/security_checks.sql` | Prüfabfragen für isolierte Review-DB |
 | Store-Spiegel | `/cursor/stores/self/docs/supabase-schema-v1.md` |
