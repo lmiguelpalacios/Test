@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { GraduationCap } from 'lucide-react'
+import { GraduationCap, Sparkles } from 'lucide-react'
 import { useAccounting } from '../../accounting/AccountingContext'
+import { FeatureGate, UpgradeCallout } from '../../entitlements'
 import { buildThemeSummaries, EXERCISE_DIFFICULTY_LABELS } from '../../learning/catalog'
 import { DemoBanner } from '../DemoBanner'
 import { PageHeader } from '../PageHeader'
@@ -30,6 +31,33 @@ export function UebenOverview() {
           </span>
         }
       />
+
+      <FeatureGate
+        feature="ultra_generator"
+        fallback={
+          <UpgradeCallout
+            requiredPlan="ultra"
+            compact
+            title="Ultra-Generator"
+            detail="Dynamische Buchungsfälle aus dem Schulkontenrahmen — nur in Ultra. Free und Flow nutzen den Katalog."
+          />
+        }
+      >
+        <section className="panel ultra-generator-teaser" aria-label="Ultra-Generator">
+          <div className="panel-header">
+            <h2 className="panel-title">Ultra-Generator</h2>
+            <Link to="/ueben/generator" className="btn btn-primary">
+              <Sparkles size={16} aria-hidden />
+              Aufgabe erzeugen
+            </Link>
+          </div>
+          <p className="panel-note">
+            Vorlagen mit Umsatzsteuerbuchung und Vorlagen, in denen die
+            Umsatzsteuerbuchung nicht berücksichtigt wird — validiert gegen
+            Phase-1-Buchung und den Schulkontenrahmen, keine erfundenen Konten.
+          </p>
+        </section>
+      </FeatureGate>
 
       <section className="kpi-grid accounting-kpi-grid" aria-label="Übungsstand">
         <article className="kpi-card">

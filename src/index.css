@@ -3034,3 +3034,15 @@ button.text-link {
 .catalog-task-locked-title {
   color: var(--text-secondary);
 }
+
+/* —— Ultra generator —— */
+
+.ultra-generator-teaser .panel-header,
+.ultra-generator-panel .panel-header {
+  align-items: center;
+}
+
+.ultra-generator-controls {
+  align-items: flex-end;
+  margin-top: 0.75rem;
+}
