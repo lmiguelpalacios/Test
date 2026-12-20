@@ -95,6 +95,13 @@ export function EinstellungenPage() {
             detail="Im Free-Tarif sind Testgruppen noch gesperrt."
           />
         )}
+        <p className="panel-meta" role="status">
+          Privates Empfehlungsprogramm: persönlicher Link — 1 Monat Ultra bei
+          erstem erfolgreichem Flow-Kauf oder Ultra-Abo (nicht bei Verlängerung).
+        </p>
+        <Link to="/empfehlung" className="btn btn-secondary">
+          Empfehlungen öffnen
+        </Link>
         <Link to="/plaene" className="btn btn-secondary">
           Pläne vergleichen
         </Link>

@@ -13,5 +13,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["./**/*.ts", "../src/stripe/**/*.ts", "../src/plans/plans.ts", "../src/plans/types.ts"]
+  "include": ["./**/*.ts", "../src/stripe/**/*.ts", "../src/referral/rules.ts", "../src/referral/types.ts", "../src/plans/plans.ts", "../src/plans/types.ts"]
 }

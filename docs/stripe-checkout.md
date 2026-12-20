@@ -119,8 +119,10 @@ Same names as the Functions secrets above. Legacy unbound Lite/Standard/Premium/
 | Ultra Checkout / subscription active | Grant/renew `ultra` with `ends_at` = period end |
 | Ultra cancel (`cancel_at_period_end`, `canceled_at` while still `active`) or `customer.subscription.deleted` | **Revoke Ultra immediately**; Flow grants untouched |
 | `invoice.payment_failed` | Revoke Ultra (test-mode clear signal) |
-| `charge.refunded` | Revoke matching `source_ref` (Flow payment_intent / Ultra sub) |
+| `charge.refunded` | Revoke matching `source_ref` (Flow payment_intent / Ultra sub); also revoke+block referral Ultra tied to that purchase |
 | Failed / expired checkout | No grant |
+| First Flow grant / first Ultra grant (not renew) | If purchaser has a pending referral attribution → grant referrer 1 month Ultra (`source=referral`) |
+| Ultra `renew` / portal cancel / `subscription.deleted` / `invoice.payment_failed` | Never triggers referral reward; cancel does not revoke an already granted referral Ultra |
 
 Idempotency: `stripe_webhook_events.event_id` unique. Claim as `processing`; mark `processed` only after apply. Duplicate **processed** deliveries → no-op. Failed apply → `failed` + non-2xx so Stripe retries (reclaim). Grants also skip when `source_ref` already active (unique partial index). Invalid / conflicting user metadata → no grant. Unpaid checkout → no grant.
 

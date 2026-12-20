@@ -1,4 +1,5 @@
 import type { EntitlementAction } from '../../src/stripe/entitlementMap'
+import { classifyReferralRpcResult } from '../../src/referral/rules'
 
 type AdminOptions = {
   supabaseUrl: string
@@ -438,4 +439,82 @@ export async function applyEntitlementAction(options: {
     return { applied: false, detail: `revoke_failed_${response.status}` }
   }
   return { applied: true, detail: `revoked_${action.reason}` }
+}
+
+async function rpc(
+  options: AdminOptions,
+  fn: string,
+  args: Record<string, unknown>,
+): Promise<{ ok: boolean; body: Record<string, unknown> | null; status: number }> {
+  try {
+    const response = await rest(options, `rpc/${fn}`, {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: JSON.stringify(args),
+    })
+    const text = await response.text()
+    let body: Record<string, unknown> | null = null
+    try {
+      const parsed = text ? (JSON.parse(text) as unknown) : null
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        body = parsed as Record<string, unknown>
+      }
+    } catch {
+      body = null
+    }
+    return { ok: response.ok, body, status: response.status }
+  } catch {
+    return { ok: false, body: null, status: 0 }
+  }
+}
+
+export type ReferralRpcCallResult = {
+  technical: boolean
+  ok: boolean
+  detail: string
+}
+
+/**
+ * After a first successful Flow purchase or Ultra subscribe, grant the
+ * referrer 1 month Ultra (source=referral). Renewals must pass isRenewal=true.
+ */
+export async function tryCompleteReferralReward(options: {
+  admin: AdminOptions
+  referredUserId: string
+  planId: 'flow' | 'ultra'
+  sourceRef: string
+  isRenewal?: boolean
+  paymentIntentId?: string | null
+}): Promise<ReferralRpcCallResult> {
+  const result = await rpc(options.admin, 'try_complete_referral_reward', {
+    p_referred_user_id: options.referredUserId,
+    p_plan: options.planId,
+    p_source_ref: options.sourceRef,
+    p_is_renewal: options.isRenewal === true,
+    p_payment_intent_id: options.paymentIntentId?.trim() || null,
+  })
+  return classifyReferralRpcResult({
+    httpOk: result.ok,
+    status: result.status,
+    body: result.body,
+    kind: 'reward',
+  })
+}
+
+/** Refund of the qualifying purchase → revoke referral Ultra + block re-reward. */
+export async function revokeReferralRewardForPurchase(options: {
+  admin: AdminOptions
+  sourceRef?: string | null
+  paymentIntentId?: string | null
+}): Promise<ReferralRpcCallResult> {
+  const result = await rpc(options.admin, 'revoke_referral_reward_for_purchase', {
+    p_source_ref: options.sourceRef?.trim() || null,
+    p_payment_intent_id: options.paymentIntentId?.trim() || null,
+  })
+  return classifyReferralRpcResult({
+    httpOk: result.ok,
+    status: result.status,
+    body: result.body,
+    kind: 'revoke',
+  })
 }
