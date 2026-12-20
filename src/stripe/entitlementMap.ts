@@ -52,9 +52,17 @@ function metadataPlan(
   return null
 }
 
+function checkoutIsPaid(obj: Record<string, unknown>): boolean {
+  const paymentStatus = asString(obj.payment_status)
+  // Stripe hosted Checkout: paid or no_payment_required. Unpaid/missing → no grant.
+  if (!paymentStatus) return false
+  return paymentStatus === 'paid' || paymentStatus === 'no_payment_required'
+}
+
 /**
  * Pure mapping: Stripe webhook event → entitlement mutation.
  * Ultra cancel / delete → immediate revoke. Flow grants are never revoked by Ultra events.
+ * Flow lifetime until refund. Refunded payments keep no valid access.
  */
 export function mapStripeEventToEntitlementAction(
   event: StripeLikeEvent,
@@ -71,9 +79,27 @@ export function mapStripeEventToEntitlementAction(
       const mode = asString(obj.mode)
       const sessionId = asString(obj.id)
       if (!sessionId) return { type: 'ignore', reason: 'missing_session_id' }
+      if (!checkoutIsPaid(obj)) {
+        return { type: 'ignore', reason: 'checkout_not_paid' }
+      }
 
       const planFromMeta = metadataPlan(meta)
-      if (mode === 'payment' || planFromMeta === 'flow') {
+      const rawPlan = meta ? asString(meta.plan_id) : null
+      if (rawPlan && !planFromMeta) {
+        return { type: 'ignore', reason: 'invalid_plan_metadata' }
+      }
+
+      const isFlow = mode === 'payment' || planFromMeta === 'flow'
+      const isUltra = mode === 'subscription' || planFromMeta === 'ultra'
+
+      if (isFlow && isUltra && mode === 'payment' && planFromMeta === 'ultra') {
+        return { type: 'ignore', reason: 'plan_mode_mismatch' }
+      }
+      if (isFlow && isUltra && mode === 'subscription' && planFromMeta === 'flow') {
+        return { type: 'ignore', reason: 'plan_mode_mismatch' }
+      }
+
+      if (isFlow && mode !== 'subscription') {
         const paymentIntent = asString(obj.payment_intent)
         return {
           type: 'grant',
@@ -90,7 +116,7 @@ export function mapStripeEventToEntitlementAction(
         }
       }
 
-      if (mode === 'subscription' || planFromMeta === 'ultra') {
+      if (isUltra && mode !== 'payment') {
         const subscriptionId = asString(obj.subscription) ?? sessionId
         return {
           type: 'grant',
@@ -195,9 +221,32 @@ export function mapStripeEventToEntitlementAction(
     case 'charge.refunded': {
       const paymentIntent = asString(obj.payment_intent)
       const chargeId = asString(obj.id)
+      const refunded = obj.refunded === true
+      const amount = typeof obj.amount === 'number' ? obj.amount : null
+      const amountRefunded =
+        typeof obj.amount_refunded === 'number' ? obj.amount_refunded : null
+      const fullyRefunded =
+        refunded ||
+        (amount !== null &&
+          amountRefunded !== null &&
+          amount > 0 &&
+          amountRefunded >= amount)
+      if (!fullyRefunded) {
+        return { type: 'ignore', reason: 'partial_refund_no_revoke' }
+      }
       const sourceRef = paymentIntent ?? chargeId
+      const invoice = asString(obj.invoice)
+      // Subscription invoice refund → Ultra access ends. Flow one-time has no invoice.
+      if (invoice) {
+        return {
+          type: 'revoke',
+          planId: 'ultra',
+          ultraOnly: true,
+          reason: 'charge_refunded',
+        }
+      }
       if (!sourceRef) return { type: 'ignore', reason: 'refund_without_ref' }
-      // Flow one-time refunds revoke Flow. Ultra refunds also revoke Ultra when tied.
+      // Flow lifetime until full refund; matching source_ref (payment_intent).
       return {
         type: 'revoke',
         sourceRef,

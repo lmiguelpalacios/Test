@@ -122,7 +122,7 @@ Same names as the Functions secrets above. Legacy unbound Lite/Standard/Premium/
 | `charge.refunded` | Revoke matching `source_ref` (Flow payment_intent / Ultra sub) |
 | Failed / expired checkout | No grant |
 
-Idempotency: `stripe_webhook_events.event_id` unique insert (migration repo-only). Duplicate Stripe deliveries → no-op. Grants also skip when `source_ref` already active.
+Idempotency: `stripe_webhook_events.event_id` unique. Claim as `processing`; mark `processed` only after apply. Duplicate **processed** deliveries → no-op. Failed apply → `failed` + non-2xx so Stripe retries (reclaim). Grants also skip when `source_ref` already active (unique partial index). Invalid / conflicting user metadata → no grant. Unpaid checkout → no grant.
 
 ## Demo / Preview degrade
 
@@ -144,7 +144,9 @@ Idempotency: `stripe_webhook_events.event_id` unique insert (migration repo-only
 Apply **in order** on handels only after Miguel OK:
 
 1. `supabase/migrations/20261218120000_entitlements_v1.sql` — `user_entitlements`, Free opens, `get_effective_plan`
-2. `supabase/migrations/20261218130000_stripe_entitlements.sql` — `stripe_customers`, `stripe_webhook_events`
+2. `supabase/migrations/20261218130000_stripe_entitlements.sql` — `stripe_customers`, `stripe_webhook_events`, `service_role` GRANTs on entitlements + Stripe tables
+
+Order is mandatory: **A then B**. B grants `service_role` SELECT/INSERT/UPDATE on `user_entitlements` (created by A). Do not apply B first.
 
 Then resend recent `checkout.session.completed` from Stripe Dashboard (Workbench → webhook `we_1Unyx1…`) or wait for automatic retries.
 

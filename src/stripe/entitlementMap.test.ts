@@ -17,6 +17,7 @@ describe('mapStripeEventToEntitlementAction', () => {
           object: {
             id: 'cs_test_1',
             mode: 'payment',
+            payment_status: 'paid',
             payment_intent: 'pi_flow_1',
             metadata: { plan_id: 'flow', supabase_user_id: 'user-1' },
           },
@@ -45,6 +46,7 @@ describe('mapStripeEventToEntitlementAction', () => {
           object: {
             id: 'cs_test_2',
             mode: 'subscription',
+            payment_status: 'paid',
             subscription: 'sub_ultra_1',
             metadata: { plan_id: 'ultra' },
           },
@@ -98,7 +100,15 @@ describe('mapStripeEventToEntitlementAction', () => {
       {
         id: 'evt_5',
         type: 'charge.refunded',
-        data: { object: { id: 'ch_1', payment_intent: 'pi_flow_1' } },
+        data: {
+          object: {
+            id: 'ch_1',
+            payment_intent: 'pi_flow_1',
+            refunded: true,
+            amount: 999,
+            amount_refunded: 999,
+          },
+        },
       },
       prices,
     )
@@ -130,6 +140,72 @@ describe('mapStripeEventToEntitlementAction', () => {
     if (action.type === 'renew') {
       expect(action.endsAt).toBe(new Date(1_800_000_000 * 1000).toISOString())
     }
+  })
+
+  it('does not grant unpaid checkout', () => {
+    const action = mapStripeEventToEntitlementAction(
+      {
+        id: 'evt_unpaid',
+        type: 'checkout.session.completed',
+        data: {
+          object: {
+            id: 'cs_unpaid',
+            mode: 'payment',
+            payment_status: 'unpaid',
+            payment_intent: 'pi_unpaid',
+            metadata: { plan_id: 'flow' },
+          },
+        },
+      },
+      prices,
+    )
+    expect(action).toEqual({ type: 'ignore', reason: 'checkout_not_paid' })
+  })
+
+  it('ignores invalid plan_id metadata instead of granting', () => {
+    const action = mapStripeEventToEntitlementAction(
+      {
+        id: 'evt_bad_plan',
+        type: 'checkout.session.completed',
+        data: {
+          object: {
+            id: 'cs_bad_plan',
+            mode: 'payment',
+            payment_status: 'paid',
+            payment_intent: 'pi_bad',
+            metadata: { plan_id: 'enterprise', supabase_user_id: 'not-a-uuid' },
+          },
+        },
+      },
+      prices,
+    )
+    expect(action).toEqual({ type: 'ignore', reason: 'invalid_plan_metadata' })
+  })
+
+  it('revokes Ultra immediately on full refund of a subscription invoice charge', () => {
+    const action = mapStripeEventToEntitlementAction(
+      {
+        id: 'evt_ultra_refund',
+        type: 'charge.refunded',
+        data: {
+          object: {
+            id: 'ch_ultra',
+            payment_intent: 'pi_ultra_1',
+            invoice: 'in_ultra_1',
+            refunded: true,
+            amount: 1999,
+            amount_refunded: 1999,
+          },
+        },
+      },
+      prices,
+    )
+    expect(action).toEqual({
+      type: 'revoke',
+      planId: 'ultra',
+      ultraOnly: true,
+      reason: 'charge_refunded',
+    })
   })
 
   it('ignores expired checkout without granting', () => {

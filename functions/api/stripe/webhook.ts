@@ -2,10 +2,11 @@ import { mapStripeEventToEntitlementAction } from '../../../src/stripe/entitleme
 import type { StripeLikeEvent } from '../../../src/stripe/entitlementMap'
 import { resolveStripeConfig, type StripeEnv } from '../../lib/env'
 import { json, methodNotAllowed, withCors } from '../../lib/http'
-import { resolveUserIdFromStripeObject } from '../../lib/resolveUser'
+import { resolveStripeUser } from '../../lib/resolveUser'
 import {
   applyEntitlementAction,
   claimWebhookEvent,
+  markWebhookEvent,
   upsertStripeCustomer,
 } from '../../lib/supabaseAdmin'
 import { verifyStripeWebhook } from '../../lib/webhookVerify'
@@ -24,6 +25,15 @@ export const onRequest: PagesFunction<StripeEnv> = async (context) => {
     return withCors(context.request, methodNotAllowed(['POST', 'OPTIONS']))
   }
   return withCors(context.request, await handleWebhook(context))
+}
+
+function applyFailed(detail: string): boolean {
+  return (
+    detail.startsWith('grant_failed_') ||
+    detail.startsWith('grant_lookup_failed_') ||
+    detail.startsWith('renew_failed_') ||
+    detail.startsWith('revoke_failed_')
+  )
 }
 
 async function handleWebhook(context: {
@@ -75,18 +85,34 @@ async function handleWebhook(context: {
   if (claim === 'duplicate') {
     return json({ received: true, duplicate: true })
   }
+  if (claim === 'in_flight') {
+    return json(
+      { received: false, error: 'event_in_flight', idempotency: claim },
+      { status: 503 },
+    )
+  }
+  if (claim === 'unavailable') {
+    return json(
+      {
+        received: false,
+        error: 'schema_missing',
+        detail: 'schema_missing_stripe_webhook_events',
+        hint: 'Apply repo migrations 20261218120000_entitlements_v1.sql then 20261218130000_stripe_entitlements.sql to nordlicht-handels (Miguel Freigabe).',
+      },
+      { status: 503 },
+    )
+  }
 
   const object = event.data.object as Record<string, unknown>
-  const userId = await resolveUserIdFromStripeObject({ admin, object })
+  const user = await resolveStripeUser({ admin, object })
 
-  // Persist customer mapping when checkout completes.
-  if (event.type === 'checkout.session.completed' && userId) {
+  if (event.type === 'checkout.session.completed' && user.ok) {
     const customerId =
       typeof object.customer === 'string' ? object.customer : null
     if (customerId) {
       await upsertStripeCustomer({
         admin,
-        userId,
+        userId: user.userId,
         stripeCustomerId: customerId,
         email: typeof object.customer_email === 'string' ? object.customer_email : null,
       })
@@ -95,25 +121,25 @@ async function handleWebhook(context: {
 
   const action = mapStripeEventToEntitlementAction(event, config.prices)
 
-  if (!userId) {
-    // Ack to Stripe so it does not retry forever for orphaned events.
+  if (!user.ok) {
+    // Do not grant. Mark processed so Stripe does not retry forever on garbage ids.
+    await markWebhookEvent({ admin, eventId: event.id, status: 'processed' })
     return json({
       received: true,
       applied: false,
-      detail: 'user_unresolved',
+      detail: user.reason,
       action: action.type,
     })
   }
 
   const result = await applyEntitlementAction({
     admin,
-    userId,
+    userId: user.userId,
     action,
   })
 
-  // Missing handels migrations: do not ack 200 — Stripe retries after Miguel applies schema.
-  // Idempotency table is also absent, so retries are safe until claim succeeds.
   if (result.schemaMissing) {
+    await markWebhookEvent({ admin, eventId: event.id, status: 'failed' })
     return json(
       {
         received: false,
@@ -127,6 +153,23 @@ async function handleWebhook(context: {
       { status: 503 },
     )
   }
+
+  if (applyFailed(result.detail)) {
+    await markWebhookEvent({ admin, eventId: event.id, status: 'failed' })
+    return json(
+      {
+        received: false,
+        applied: false,
+        error: 'apply_failed',
+        detail: result.detail,
+        action: action.type,
+        idempotency: claim,
+      },
+      { status: 500 },
+    )
+  }
+
+  await markWebhookEvent({ admin, eventId: event.id, status: 'processed' })
 
   return json({
     received: true,

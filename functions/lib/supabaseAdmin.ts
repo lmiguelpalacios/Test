@@ -39,8 +39,8 @@ export async function upsertStripeCustomer(options: {
   userId: string
   stripeCustomerId: string
   email: string | null
-}): Promise<void> {
-  await rest(options.admin, 'stripe_customers', {
+}): Promise<{ ok: boolean; status: number }> {
+  const response = await rest(options.admin, 'stripe_customers', {
     method: 'POST',
     prefer: 'resolution=merge-duplicates,return=minimal',
     body: JSON.stringify({
@@ -50,6 +50,7 @@ export async function upsertStripeCustomer(options: {
       updated_at: new Date().toISOString(),
     }),
   })
+  return { ok: response.ok, status: response.status }
 }
 
 function looksLikeMissingRelation(status: number, body: string): boolean {
@@ -59,35 +60,87 @@ function looksLikeMissingRelation(status: number, body: string): boolean {
     lower.includes('does not exist') ||
     lower.includes('pgrst205') ||
     lower.includes('could not find the table') ||
-    lower.includes('relation') && lower.includes('not find')
+    (lower.includes('relation') && lower.includes('not find'))
   )
 }
+
+export type WebhookClaim = 'new' | 'duplicate' | 'in_flight' | 'unavailable'
 
 export async function claimWebhookEvent(options: {
   admin: AdminOptions
   eventId: string
   eventType: string
   summary?: Record<string, unknown>
-}): Promise<'new' | 'duplicate' | 'unavailable'> {
+}): Promise<WebhookClaim> {
   const response = await rest(options.admin, 'stripe_webhook_events', {
     method: 'POST',
     prefer: 'return=minimal',
     body: JSON.stringify({
       event_id: options.eventId,
       event_type: options.eventType,
+      status: 'processing',
       payload_summary: options.summary ?? {},
     }),
   })
   if (response.status === 201 || response.status === 200) return 'new'
-  if (response.status === 409) return 'duplicate'
-  // Table missing (migration not applied) or other error — continue without claiming.
   const text = await response.text()
-  if (looksLikeMissingRelation(response.status, text) || text.includes('stripe_webhook_events')) {
-    return 'unavailable'
+  if (looksLikeMissingRelation(response.status, text)) return 'unavailable'
+
+  const duplicate =
+    response.status === 409 ||
+    text.includes('duplicate') ||
+    text.includes('23505')
+  if (!duplicate) return 'unavailable'
+
+  const existing = await rest(
+    options.admin,
+    `stripe_webhook_events?event_id=eq.${encodeURIComponent(options.eventId)}&select=status`,
+  )
+  if (!existing.ok) return 'unavailable'
+  const rows = (await existing.json()) as Array<{ status?: string }>
+  const status = rows[0]?.status
+  if (status === 'processed') return 'duplicate'
+  if (status === 'processing') return 'in_flight'
+  if (status === 'failed') {
+    const reclaim = await rest(
+      options.admin,
+      `stripe_webhook_events?event_id=eq.${encodeURIComponent(options.eventId)}&status=eq.failed`,
+      {
+        method: 'PATCH',
+        prefer: 'return=representation',
+        body: JSON.stringify({
+          status: 'processing',
+          processed_at: new Date().toISOString(),
+          completed_at: null,
+        }),
+      },
+    )
+    if (!reclaim.ok) return 'unavailable'
+    const claimed = (await reclaim.json()) as unknown[]
+    if (Array.isArray(claimed) && claimed.length > 0) return 'new'
+    return 'in_flight'
   }
-  // Unique violation often 409; PostgREST may return 23505 in body with 409.
-  if (text.includes('duplicate') || text.includes('23505')) return 'duplicate'
   return 'unavailable'
+}
+
+export async function markWebhookEvent(options: {
+  admin: AdminOptions
+  eventId: string
+  status: 'processed' | 'failed'
+}): Promise<void> {
+  await rest(
+    options.admin,
+    `stripe_webhook_events?event_id=eq.${encodeURIComponent(options.eventId)}`,
+    {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: JSON.stringify({
+        status: options.status,
+        completed_at:
+          options.status === 'processed' ? new Date().toISOString() : null,
+      }),
+    },
+  )
 }
 
 export async function findUserIdForCustomer(
@@ -114,7 +167,6 @@ export async function applyEntitlementAction(options: {
   }
 
   if (action.type === 'grant') {
-    // Idempotent on source_ref: skip if an active grant with same ref exists.
     const existing = await rest(
       admin,
       `user_entitlements?user_id=eq.${encodeURIComponent(userId)}&source=eq.stripe&source_ref=eq.${encodeURIComponent(action.sourceRef)}&revoked_at=is.null&select=id`,
@@ -133,6 +185,7 @@ export async function applyEntitlementAction(options: {
           schemaMissing: true,
         }
       }
+      return { applied: false, detail: `grant_lookup_failed_${existing.status}` }
     }
 
     const insert = await rest(admin, 'user_entitlements', {
@@ -156,6 +209,13 @@ export async function applyEntitlementAction(options: {
           detail: 'schema_missing_user_entitlements',
           schemaMissing: true,
         }
+      }
+      if (
+        insert.status === 409 ||
+        body.includes('duplicate') ||
+        body.includes('23505')
+      ) {
+        return { applied: false, detail: 'already_granted' }
       }
       return { applied: false, detail: `grant_failed_${insert.status}` }
     }
@@ -185,18 +245,16 @@ export async function applyEntitlementAction(options: {
           schemaMissing: true,
         }
       }
+      return { applied: false, detail: `renew_failed_${patch.status}` }
     }
-    if (patch.ok) {
-      // If no row matched, grant fresh.
-      const check = await rest(
-        admin,
-        `user_entitlements?user_id=eq.${encodeURIComponent(userId)}&source=eq.stripe&source_ref=eq.${encodeURIComponent(action.sourceRef)}&plan_id=eq.ultra&revoked_at=is.null&select=id`,
-      )
-      if (check.ok) {
-        const rows = (await check.json()) as unknown[]
-        if (rows.length > 0) {
-          return { applied: true, detail: 'renewed_ultra' }
-        }
+    const check = await rest(
+      admin,
+      `user_entitlements?user_id=eq.${encodeURIComponent(userId)}&source=eq.stripe&source_ref=eq.${encodeURIComponent(action.sourceRef)}&plan_id=eq.ultra&revoked_at=is.null&select=id`,
+    )
+    if (check.ok) {
+      const rows = (await check.json()) as unknown[]
+      if (rows.length > 0) {
+        return { applied: true, detail: 'renewed_ultra' }
       }
     }
 
@@ -222,12 +280,18 @@ export async function applyEntitlementAction(options: {
           schemaMissing: true,
         }
       }
+      if (
+        insert.status === 409 ||
+        body.includes('duplicate') ||
+        body.includes('23505')
+      ) {
+        return { applied: false, detail: 'already_granted' }
+      }
       return { applied: false, detail: `renew_failed_${insert.status}` }
     }
     return { applied: true, detail: 'granted_ultra_on_renew' }
   }
 
-  // revoke
   const now = new Date().toISOString()
   const filters = [
     `user_id=eq.${encodeURIComponent(userId)}`,

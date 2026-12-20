@@ -10,7 +10,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty false && tsc -p functions/tsconfig.json --pretty false",
-    "test": "vitest run",
+    "test": "vitest run && node scripts/test-stripe-migration-b-sql.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {
