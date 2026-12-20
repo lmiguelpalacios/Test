@@ -206,6 +206,54 @@ describe('diagnoseBookingLines', () => {
     expect(result.score).toBe(0)
   })
 
+  it('leaves competing cross-kind assignments unclear', () => {
+    const expected = [line('630', 'soll', 10_000), line('640', 'soll', 12_000)]
+    const actual = [line('640', 'soll', 10_000)]
+    const result = diagnoseBookingLines({
+      actual,
+      expected,
+      context: {
+        netCents: 10_000,
+        vatRate: 0,
+        amountKind: 'aufgabenbetrag',
+        relevantAccounts: ['630', '640'],
+      },
+    })
+    expect(result.fullyCorrect).toBe(false)
+    expect(result.findings.some((item) => item.kind === 'unclear')).toBe(true)
+    expect(result.findings.every((item) => item.kind !== 'wrong_account')).toBe(
+      true,
+    )
+    expect(result.findings.every((item) => item.kind !== 'wrong_amount')).toBe(
+      true,
+    )
+    expect(result.findings.some((item) => item.kind === 'missing_line')).toBe(
+      true,
+    )
+    expect(result.findings.some((item) => item.kind === 'extra_line')).toBe(true)
+    expect(result.score).toBeGreaterThanOrEqual(0)
+    expect(result.score).toBeLessThan(result.maxPoints)
+  })
+
+  it('never awards full points when an extra line is present', () => {
+    const actual = [
+      ...expectedOhne,
+      line('280', 'soll', 500),
+    ]
+    const result = diagnoseBookingLines({
+      actual,
+      expected: expectedOhne,
+      context: ctxOhne,
+    })
+    expect(result.fullyCorrect).toBe(false)
+    expect(result.score).toBeLessThan(result.maxPoints)
+    expect(result.score).toBeGreaterThanOrEqual(0)
+    expect(result.findings.some((item) => item.kind === 'extra_line')).toBe(true)
+    expect(result.findings.filter((item) => item.kind === 'match').length).toBe(
+      expectedOhne.length,
+    )
+  })
+
   it('never suggests accounts outside the expected key as correct', () => {
     const actual = [line('999', 'soll', net), line('280', 'haben', net)]
     const result = diagnoseBookingLines({

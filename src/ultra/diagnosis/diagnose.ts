@@ -36,16 +36,6 @@ type PairCandidate = {
   actualIndex: number
   expectedIndex: number
   kind: PairKind
-  priority: number
-}
-
-const PAIR_PRIORITY: Record<PairKind, number> = {
-  match: 0,
-  side_swap: 1,
-  wrong_vat_rate: 2,
-  net_gross_mixup: 3,
-  wrong_amount: 4,
-  wrong_account: 5,
 }
 
 /**
@@ -173,30 +163,13 @@ export function diagnoseBookingLines(input: DiagnoseInput): DiagnosisResult {
     )
   }
 
-  // No unique single-diff pairs and no exact matches: keep factual missing/extra,
-  // but mark unclear so the UI does not invent a cause (Konto vs Betrag vs Seite).
-  const matchedCount = findings.filter((item) => item.kind === 'match').length
-  const clearDiffCount = findings.filter((item) =>
-    (
-      [
-        'side_swap',
-        'wrong_account',
-        'wrong_amount',
-        'wrong_vat_rate',
-        'net_gross_mixup',
-      ] as DiagnosisKind[]
-    ).includes(item.kind),
-  ).length
+  // Leftover expected and actual lines that could not be uniquely paired:
+  // keep factual missing/extra and mark unclear so the UI does not guess.
   const missingCount = findings.filter(
     (item) => item.kind === 'missing_line' || item.kind === 'missing_vat',
   ).length
   const extraCount = findings.filter((item) => item.kind === 'extra_line').length
-  if (
-    matchedCount === 0 &&
-    clearDiffCount === 0 &&
-    missingCount > 0 &&
-    extraCount > 0
-  ) {
+  if (missingCount > 0 && extraCount > 0) {
     findings.unshift(
       finding({
         kind: 'unclear',
@@ -208,15 +181,23 @@ export function diagnoseBookingLines(input: DiagnoseInput): DiagnosisResult {
     )
   }
 
-  const score = findings.reduce((sum, item) => sum + item.points, 0)
-  const clamped = Math.min(score, maxPoints)
+  let score = findings.reduce((sum, item) => sum + item.points, 0)
+  // Extra lines must reduce the total so a non-perfect attempt cannot keep
+  // a full score. Clamp to [0, maxPoints - 1] whenever the answer is not exact.
+  if (extraCount > 0) {
+    score -= extraCount * PARTIAL_POINTS
+  }
+  score = Math.max(0, score)
+  if (score >= maxPoints) {
+    score = maxPoints - 1
+  }
 
   return {
     fullyCorrect: false,
-    score: clamped,
+    score,
     maxPoints,
     findings,
-    summary: partialSummary(clamped, maxPoints),
+    summary: partialSummary(score, maxPoints),
   }
 }
 
@@ -270,41 +251,45 @@ function collectUniquePairs(
         actualIndex: a.index,
         expectedIndex: e.index,
         kind,
-        priority: PAIR_PRIORITY[kind],
       })
     }
   }
 
-  // Keep only edges that are unique on both ends for that kind bucket,
-  // then greedily accept by priority without conflicts.
-  raw.sort((left, right) => left.priority - right.priority || left.actualIndex - right.actualIndex)
-
+  // Uniqueness is across ALL plausible single-diff kinds. If one actual
+  // could explain two expected lines (or the reverse), leave it unpaired
+  // rather than picking by kind priority.
   const accepted: PairCandidate[] = []
   const usedActual = new Set<number>()
   const usedExpected = new Set<number>()
+  let changed = true
 
-  for (const candidate of raw) {
-    if (usedActual.has(candidate.actualIndex) || usedExpected.has(candidate.expectedIndex)) {
-      continue
+  while (changed) {
+    changed = false
+    const remaining = raw.filter(
+      (item) =>
+        !usedActual.has(item.actualIndex) && !usedExpected.has(item.expectedIndex),
+    )
+
+    for (const candidate of remaining) {
+      if (usedActual.has(candidate.actualIndex) || usedExpected.has(candidate.expectedIndex)) {
+        continue
+      }
+      const actualPeers = remaining.filter(
+        (item) =>
+          item.actualIndex === candidate.actualIndex &&
+          !usedExpected.has(item.expectedIndex),
+      )
+      const expectedPeers = remaining.filter(
+        (item) =>
+          item.expectedIndex === candidate.expectedIndex &&
+          !usedActual.has(item.actualIndex),
+      )
+      if (actualPeers.length !== 1 || expectedPeers.length !== 1) continue
+      accepted.push(candidate)
+      usedActual.add(candidate.actualIndex)
+      usedExpected.add(candidate.expectedIndex)
+      changed = true
     }
-    // Uniqueness: this actual has exactly one unmatched expected for this kind,
-    // and this expected has exactly one unmatched actual for this kind among remaining.
-    const actualPeers = raw.filter(
-      (item) =>
-        item.actualIndex === candidate.actualIndex &&
-        item.kind === candidate.kind &&
-        !usedExpected.has(item.expectedIndex),
-    )
-    const expectedPeers = raw.filter(
-      (item) =>
-        item.expectedIndex === candidate.expectedIndex &&
-        item.kind === candidate.kind &&
-        !usedActual.has(item.actualIndex),
-    )
-    if (actualPeers.length !== 1 || expectedPeers.length !== 1) continue
-    accepted.push(candidate)
-    usedActual.add(candidate.actualIndex)
-    usedExpected.add(candidate.expectedIndex)
   }
 
   return accepted
