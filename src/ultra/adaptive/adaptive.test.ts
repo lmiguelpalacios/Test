@@ -79,6 +79,16 @@ describe('skillsFromDiagnosisKinds', () => {
     expect(skills).toContain('balance_sheet')
     expect(skills).not.toContain('revenue')
   })
+
+  it('unclear with unknown account numbers returns no invented skills', () => {
+    const skills = skillsFromDiagnosisKinds(['unclear'], ['999'])
+    expect(skills).toEqual([])
+    expect(skills).not.toContain('balance_sheet')
+    expect(skills).not.toContain('expense')
+    expect(skills).not.toContain('revenue')
+    expect(skills).not.toContain('vat_input')
+    expect(skills).not.toContain('vat_output')
+  })
 })
 
 describe('skillsForTemplateCase', () => {

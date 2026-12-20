@@ -1,3 +1,4 @@
+import { chartOfAccounts } from '../../data/chart-of-accounts'
 import type { DiagnosisKind } from '../diagnosis'
 import type { GeneratorTemplateId, GeneratorVatCase } from '../generator'
 import { getTemplate } from '../generator'
@@ -178,12 +179,12 @@ export function skillsFromDiagnosisKinds(
         break
       case 'unclear':
         // Soft signal: keep practicing the current family, not a guessed account.
-        // No usable account signals → add no concrete skill.
+        // Unknown / unclassified account numbers → add no concrete skill.
         if (hasVorsteuer) skills.add('vat_input')
         if (hasUmsatzsteuer) skills.add('vat_output')
         if (hasExpenseSignal(accounts)) skills.add('expense')
         else if (hasRevenueSignal(accounts)) skills.add('revenue')
-        else if (accounts.size > 0) skills.add('balance_sheet')
+        else if (hasBalanceSheetSignal(accounts)) skills.add('balance_sheet')
         break
     }
   }
@@ -198,6 +199,19 @@ const EXPENSE_ACCOUNTS = new Set(['605', '608', '613', '670', '680', '260'])
  * 240 is Forderungen (Bestand), not an Erlöskonto — see bank_receivable 280/240.
  */
 const REVENUE_ACCOUNTS = new Set(['500', '501', '480'])
+/**
+ * Explicit Aktiv/Passiv Bestandskonten from the Schulkontenrahmen.
+ * Steuerkonten 260/480 stay on the VAT paths above — never inferred from unknown numbers.
+ */
+const BALANCE_SHEET_ACCOUNTS = new Set(
+  chartOfAccounts
+    .filter(
+      (account) =>
+        (account.type === 'aktiv' || account.type === 'passiv') &&
+        account.group !== 'Steuerkonten',
+    )
+    .map((account) => account.number),
+)
 
 function hasExpenseSignal(accounts: ReadonlySet<string>): boolean {
   for (const account of accounts) {
@@ -209,6 +223,13 @@ function hasExpenseSignal(accounts: ReadonlySet<string>): boolean {
 function hasRevenueSignal(accounts: ReadonlySet<string>): boolean {
   for (const account of accounts) {
     if (REVENUE_ACCOUNTS.has(account)) return true
+  }
+  return false
+}
+
+function hasBalanceSheetSignal(accounts: ReadonlySet<string>): boolean {
+  for (const account of accounts) {
+    if (BALANCE_SHEET_ACCOUNTS.has(account)) return true
   }
   return false
 }
