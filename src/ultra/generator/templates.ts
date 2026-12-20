@@ -1,11 +1,33 @@
 import type { BookingLine } from '../../accounting/booking'
 import { calculateTaxCents } from '../../accounting/vat'
-import type { GeneratorTemplateId, GeneratorVatCase } from './types'
+import {
+  VAT_BOOKING_OMITTED_NOTE,
+  type GeneratorEventKind,
+  type GeneratorTemplateId,
+  type GeneratorVatCase,
+} from './types'
 
 /**
  * Template-based Ultra generator.
  * Every account number must exist in Schulkontenrahmen (`chartOfAccounts`).
  * Patterns follow key-ready catalog structures (lt-* / ex-*) — no invented accounts.
+ *
+ * Account mappings (Schulkontenrahmen + key-ready):
+ * - bank_receivable: 280/240 — ex-g-01
+ * - liability_swap: 44/42 — ex-g-02
+ * - machine_credit: 071/44 — ex-g-03
+ * - loan_repay: 42/280 — ex-g-04
+ * - private_deposit: 280/3001 — catalog Privateinlage
+ * - office_cash: 680/282 — ex-g-08 / lt-03; ohne-Variante only
+ * - rent_bank: 670/280 (+260 mit) — ex-g-07 / ex-u-13 / lt-02
+ * - repair_credit: 613/44 (+260 mit) — ex-g-09 / lt-12
+ * - goods_purchase: 608/44 (+260 mit) — ex-u-08 / ex-w-18 / lt-04 (Verbrauch, not 221)
+ * - energy_bank: 605/280 (+260 mit) — ex-u-11 / lt-10
+ * - goods_sale: 240/501 (+480 mit) — ex-u-07 / lt-06
+ * - products_sale: 240/500 (+480 mit) — ex-u-06 / Fibu-6
+ *
+ * Not generated (unclear or out of Phase-1 template scope): 7 % (no PDF example),
+ * bestandsorientiert 221, Skonto/Preisnachlass, Zahllast, 483, 2008.
  */
 
 export interface TemplateBuildInput {
@@ -16,7 +38,7 @@ export interface TemplateBuildInput {
 export interface TemplateBuildOutput {
   title: string
   prompt: string
-  amountKind: 'netto' | 'brutto' | 'ohne USt'
+  amountKind: 'netto' | 'brutto' | 'aufgabenbetrag'
   vatRate: 0 | 19
   relevantAccounts: string[]
   expectedLines: BookingLine[]
@@ -25,6 +47,7 @@ export interface TemplateBuildOutput {
 
 export interface ExerciseTemplate {
   id: GeneratorTemplateId
+  eventKind: GeneratorEventKind
   /** Which USt cases this template may emit — always explicit. */
   vatCases: readonly GeneratorVatCase[]
   /** Allowed net amounts in cents (whole euros preferred). */
@@ -47,9 +70,13 @@ function formatEuro(cents: number): string {
   })
 }
 
+function omitVatNote(prompt: string): string {
+  return `${prompt} ${VAT_BOOKING_OMITTED_NOTE}`
+}
+
 /** Expense with optional Vorsteuer 260; payment via Bank or Lieferant. */
 function expenseWithOptionalVat(options: {
-  titleOhne: string
+  title: string
   titleMit: string
   expenseAccount: string
   expenseLabel: string
@@ -63,9 +90,11 @@ function expenseWithOptionalVat(options: {
   const { netCents, vatCase } = options
   if (vatCase === 'ohne') {
     return {
-      title: options.titleOhne,
-      prompt: `${options.expenseLabel} ${formatEuro(netCents)} € über ${options.payLabel}. Ohne USt — keine Vorsteuer (kein Konto 260).`,
-      amountKind: 'ohne USt',
+      title: options.title,
+      prompt: omitVatNote(
+        `${options.expenseLabel} ${formatEuro(netCents)} € über ${options.payLabel}.`,
+      ),
+      amountKind: 'aufgabenbetrag',
       vatRate: 0,
       relevantAccounts: [options.expenseAccount, options.payAccount],
       expectedLines: [
@@ -94,7 +123,7 @@ function expenseWithOptionalVat(options: {
 
 /** Revenue with optional Umsatzsteuer 480; Forderungszugang. */
 function saleWithOptionalVat(options: {
-  titleOhne: string
+  title: string
   titleMit: string
   revenueAccount: string
   revenueLabel: string
@@ -105,9 +134,11 @@ function saleWithOptionalVat(options: {
   const { netCents, vatCase } = options
   if (vatCase === 'ohne') {
     return {
-      title: options.titleOhne,
-      prompt: `Ausgangsrechnung ${formatEuro(netCents)} € ${options.revenueLabel} auf Ziel. Ohne USt — keine Umsatzsteuerbuchung (kein Konto 480).`,
-      amountKind: 'ohne USt',
+      title: options.title,
+      prompt: omitVatNote(
+        `Ausgangsrechnung ${formatEuro(netCents)} € ${options.revenueLabel} auf Ziel.`,
+      ),
+      amountKind: 'aufgabenbetrag',
       vatRate: 0,
       relevantAccounts: ['240', options.revenueAccount],
       expectedLines: [
@@ -141,68 +172,81 @@ const NET_LARGE = [1000000, 1500000, 2000000, 5000000, 7500000] as const
 export const GENERATOR_TEMPLATES: readonly ExerciseTemplate[] = [
   {
     id: 'bank_receivable',
+    eventKind: 'transfer',
     vatCases: ['ohne'],
     netChoicesCents: NET_MEDIUM,
     build: ({ netCents }) => ({
       title: 'Aktivtausch: Bank an Forderungen',
-      prompt: `Kunde zahlt ${formatEuro(netCents)} € auf die Bank zur Begleichung einer Forderung. Ohne USt.`,
-      amountKind: 'ohne USt',
+      prompt: omitVatNote(
+        `Kunde zahlt ${formatEuro(netCents)} € auf die Bank zur Begleichung einer Forderung.`,
+      ),
+      amountKind: 'aufgabenbetrag',
       vatRate: 0,
       relevantAccounts: ['280', '240'],
       expectedLines: [line('280', 'soll', netCents), line('240', 'haben', netCents)],
-      sourceNote: 'Vorlesung Teil 1: Bank an Forderungen. Plan 280/240.',
+      sourceNote: 'Vorlesung Teil 1: Bank an Forderungen. Plan 280/240. key-ready ex-g-01.',
     }),
   },
   {
     id: 'liability_swap',
+    eventKind: 'transfer',
     vatCases: ['ohne'],
     netChoicesCents: NET_LARGE,
     build: ({ netCents }) => ({
       title: 'Passivtausch: Lieferanten- in Bankverbindlichkeit',
-      prompt: `Eine Lieferantenverbindlichkeit von ${formatEuro(netCents)} € wird in eine Verbindlichkeit gegenüber Kreditinstituten umgeschuldet. Ohne USt.`,
-      amountKind: 'ohne USt',
+      prompt: omitVatNote(
+        `Eine Lieferantenverbindlichkeit von ${formatEuro(netCents)} € wird in eine Verbindlichkeit gegenüber Kreditinstituten umgeschuldet.`,
+      ),
+      amountKind: 'aufgabenbetrag',
       vatRate: 0,
       relevantAccounts: ['44', '42'],
       expectedLines: [line('44', 'soll', netCents), line('42', 'haben', netCents)],
-      sourceNote: 'Vorlesung Teil 1: Passivtausch. Plan 44/42.',
+      sourceNote: 'Vorlesung Teil 1: Passivtausch. Plan 44/42. key-ready ex-g-02.',
     }),
   },
   {
     id: 'machine_credit',
+    eventKind: 'purchase',
     vatCases: ['ohne'],
     netChoicesCents: NET_LARGE,
     build: ({ netCents }) => ({
       title: 'Aktiv-Passiv-Mehrung: Maschine auf Ziel',
-      prompt: `Kauf einer Maschine ${formatEuro(netCents)} € auf Ziel. Ohne USt in dieser Aufgabe.`,
-      amountKind: 'ohne USt',
+      prompt: omitVatNote(`Kauf einer Maschine ${formatEuro(netCents)} € auf Ziel.`),
+      amountKind: 'aufgabenbetrag',
       vatRate: 0,
       relevantAccounts: ['071', '44'],
       expectedLines: [line('071', 'soll', netCents), line('44', 'haben', netCents)],
-      sourceNote: 'Vorlesung Teil 1: Maschinen an Verbindlichkeiten. Plan 071/44.',
+      sourceNote: 'Vorlesung Teil 1: Maschinen an Verbindlichkeiten. Plan 071/44. key-ready ex-g-03.',
     }),
   },
   {
     id: 'loan_repay',
+    eventKind: 'transfer',
     vatCases: ['ohne'],
     netChoicesCents: NET_MEDIUM,
     build: ({ netCents }) => ({
       title: 'Aktiv-Passiv-Minderung: Tilgung Darlehen',
-      prompt: `Tilgung einer Verbindlichkeit gegenüber Kreditinstituten ${formatEuro(netCents)} € per Bank. Ohne USt.`,
-      amountKind: 'ohne USt',
+      prompt: omitVatNote(
+        `Tilgung einer Verbindlichkeit gegenüber Kreditinstituten ${formatEuro(netCents)} € per Bank.`,
+      ),
+      amountKind: 'aufgabenbetrag',
       vatRate: 0,
       relevantAccounts: ['42', '280'],
       expectedLines: [line('42', 'soll', netCents), line('280', 'haben', netCents)],
-      sourceNote: 'Vorlesung Teil 1: Tilgung. Plan 42/280.',
+      sourceNote: 'Vorlesung Teil 1: Tilgung. Plan 42/280. key-ready ex-g-04.',
     }),
   },
   {
     id: 'private_deposit',
+    eventKind: 'transfer',
     vatCases: ['ohne'],
     netChoicesCents: NET_MEDIUM,
     build: ({ netCents }) => ({
       title: 'Geldeinlage des Inhabers',
-      prompt: `Geldeinlage des Inhabers: ${formatEuro(netCents)} € auf die Bank. Ohne USt.`,
-      amountKind: 'ohne USt',
+      prompt: omitVatNote(
+        `Geldeinlage des Inhabers: ${formatEuro(netCents)} € auf die Bank.`,
+      ),
+      amountKind: 'aufgabenbetrag',
       vatRate: 0,
       relevantAccounts: ['280', '3001'],
       expectedLines: [line('280', 'soll', netCents), line('3001', 'haben', netCents)],
@@ -211,25 +255,29 @@ export const GENERATOR_TEMPLATES: readonly ExerciseTemplate[] = [
   },
   {
     id: 'office_cash',
+    eventKind: 'purchase',
     vatCases: ['ohne'],
     netChoicesCents: [5000, 8000, 12000, 20000, 45000],
     build: ({ netCents }) => ({
-      title: 'Barkauf Bürobedarf ohne USt',
-      prompt: `Barzahlung Bürobedarf ${formatEuro(netCents)} € aus der Kasse. Ohne USt — keine Vorsteuer.`,
-      amountKind: 'ohne USt',
+      title: 'Barkauf Bürobedarf',
+      prompt: omitVatNote(
+        `Barzahlung Bürobedarf ${formatEuro(netCents)} € aus der Kasse.`,
+      ),
+      amountKind: 'aufgabenbetrag',
       vatRate: 0,
       relevantAccounts: ['680', '282'],
       expectedLines: [line('680', 'soll', netCents), line('282', 'haben', netCents)],
-      sourceNote: 'lt-03 Struktur ohne Steuer. Plan 680/282.',
+      sourceNote: 'lt-03 / ex-g-08. Plan 680/282.',
     }),
   },
   {
     id: 'rent_bank',
+    eventKind: 'purchase',
     vatCases: ['ohne', 'mit'],
     netChoicesCents: NET_SMALL,
     build: ({ netCents, vatCase }) =>
       expenseWithOptionalVat({
-        titleOhne: 'Büromiete per Bank ohne USt',
+        title: 'Büromiete per Bank',
         titleMit: 'Büromiete per Bank mit 19 % USt',
         expenseAccount: '670',
         expenseLabel: 'Nordlicht zahlt Büromiete',
@@ -238,16 +286,17 @@ export const GENERATOR_TEMPLATES: readonly ExerciseTemplate[] = [
         paySide: 'haben',
         netCents,
         vatCase,
-        sourceNote: 'lt-02 / Schulkontenrahmen 670/280 (+260 bei USt).',
+        sourceNote: 'lt-02 / ex-g-07 / ex-u-13. Plan 670/280 (+260 bei USt-Buchung).',
       }),
   },
   {
     id: 'repair_credit',
+    eventKind: 'purchase',
     vatCases: ['ohne', 'mit'],
     netChoicesCents: NET_SMALL,
     build: ({ netCents, vatCase }) =>
       expenseWithOptionalVat({
-        titleOhne: 'Reparatur auf Rechnung ohne USt',
+        title: 'Reparatur auf Rechnung',
         titleMit: 'Reparatur auf Rechnung mit 19 % USt',
         expenseAccount: '613',
         expenseLabel: 'Reparatur',
@@ -256,16 +305,17 @@ export const GENERATOR_TEMPLATES: readonly ExerciseTemplate[] = [
         paySide: 'haben',
         netCents,
         vatCase,
-        sourceNote: 'lt-12 Struktur. Plan 613/44 (+260 bei USt).',
+        sourceNote: 'lt-12 / ex-g-09. Plan 613/44 (+260 bei USt-Buchung).',
       }),
   },
   {
     id: 'goods_purchase',
+    eventKind: 'purchase',
     vatCases: ['ohne', 'mit'],
     netChoicesCents: NET_MEDIUM,
     build: ({ netCents, vatCase }) =>
       expenseWithOptionalVat({
-        titleOhne: 'Wareneinkauf ohne USt',
+        title: 'Wareneinkauf',
         titleMit: 'Wareneinkauf mit 19 % Vorsteuer',
         expenseAccount: '608',
         expenseLabel: 'Wareneinkauf (Aufwand Handelswaren)',
@@ -274,16 +324,18 @@ export const GENERATOR_TEMPLATES: readonly ExerciseTemplate[] = [
         paySide: 'haben',
         netCents,
         vatCase,
-        sourceNote: 'lt-04 / verbrauchsorientiert Handelswaren. Plan 608/44 (+260).',
+        sourceNote:
+          'lt-04 / ex-u-08 / ex-w-18. Verbrauchsorientiert 608/44 (+260). Nicht 221 Bestand.',
       }),
   },
   {
     id: 'energy_bank',
+    eventKind: 'purchase',
     vatCases: ['ohne', 'mit'],
     netChoicesCents: NET_SMALL,
     build: ({ netCents, vatCase }) =>
       expenseWithOptionalVat({
-        titleOhne: 'Energieaufwand ohne USt',
+        title: 'Energieaufwand',
         titleMit: 'Energieaufwand mit 19 % USt',
         expenseAccount: '605',
         expenseLabel: 'Sofortzahlung Energie und Treibstoffe',
@@ -292,37 +344,39 @@ export const GENERATOR_TEMPLATES: readonly ExerciseTemplate[] = [
         paySide: 'haben',
         netCents,
         vatCase,
-        sourceNote: 'lt-10 / Schulkontenrahmen 605/260/280.',
+        sourceNote: 'lt-10 / ex-u-11. Plan 605/280 (+260 bei USt-Buchung).',
       }),
   },
   {
     id: 'goods_sale',
+    eventKind: 'sale',
     vatCases: ['ohne', 'mit'],
     netChoicesCents: NET_MEDIUM,
     build: ({ netCents, vatCase }) =>
       saleWithOptionalVat({
-        titleOhne: 'Verkauf Handelswaren ohne USt',
+        title: 'Verkauf Handelswaren',
         titleMit: 'Verkauf Handelswaren mit 19 % USt',
         revenueAccount: '501',
         revenueLabel: 'Erlöse Handelswaren',
         netCents,
         vatCase,
-        sourceNote: 'lt-06 Struktur. Plan 240/501 (+480 bei USt).',
+        sourceNote: 'lt-06 / ex-u-07. Plan 240/501 (+480 bei USt-Buchung).',
       }),
   },
   {
     id: 'products_sale',
+    eventKind: 'sale',
     vatCases: ['ohne', 'mit'],
     netChoicesCents: NET_MEDIUM,
     build: ({ netCents, vatCase }) =>
       saleWithOptionalVat({
-        titleOhne: 'Verkauf Erzeugnisse ohne USt',
+        title: 'Verkauf Erzeugnisse',
         titleMit: 'Verkauf Erzeugnisse mit 19 % USt',
         revenueAccount: '500',
         revenueLabel: 'Umsatzerlöse Erzeugnisse',
         netCents,
         vatCase,
-        sourceNote: 'Fibu-6 / Vorlesung Verkauf. Plan 240/500 (+480 bei USt).',
+        sourceNote: 'Fibu-6 / ex-u-06. Plan 240/500 (+480 bei USt-Buchung).',
       }),
   },
 ]

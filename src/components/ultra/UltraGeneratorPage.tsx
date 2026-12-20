@@ -6,9 +6,10 @@ import { bookingLineToJournalLine, sameBookingLineSet } from '../../accounting/b
 import { validateBookingLines } from '../../accounting/booking'
 import { chartOfAccounts } from '../../data/chart-of-accounts'
 import { FeatureGate, UpgradeCallout, useEntitlement } from '../../entitlements'
-import { VAT_MODE_LABELS } from '../../learning/catalog'
 import {
   generateValidatedExercise,
+  GENERATOR_AMOUNT_LABELS,
+  GENERATOR_VAT_LABELS,
   listGeneratorTemplates,
   type GeneratedExercise,
   type GeneratorVatCase,
@@ -94,9 +95,11 @@ function GeneratorWorkspace() {
           <span className="panel-badge plan-badge plan-badge-ultra">{planId}</span>
         </div>
         <p className="panel-note">
-          Vorlagen nutzen nur Konten aus dem Schulkontenrahmen Industrie. Mit- und
-          Ohne-USt-Fälle sind getrennt; jeder Fall wird mit der Phase-1-Buchungsprüfung
-          validiert, bevor er erscheint. {templates.length} Vorlagen verfügbar.
+          Vorlagen nutzen nur Konten aus dem Schulkontenrahmen Industrie. Fälle mit
+          Umsatzsteuerbuchung und Fälle, in denen die Umsatzsteuerbuchung nicht
+          berücksichtigt wird, sind getrennt. Jeder Fall wird mit der
+          Phase-1-Buchungsprüfung validiert, bevor er erscheint. {templates.length}{' '}
+          Vorlagen verfügbar.
         </p>
         <div className="sales-toolbar ultra-generator-controls">
           <label className="form-field">
@@ -108,8 +111,8 @@ function GeneratorWorkspace() {
               }
             >
               <option value="alle">Alle Fälle</option>
-              <option value="ohne">Nur ohne USt</option>
-              <option value="mit">Nur mit USt (19 %)</option>
+              <option value="ohne">Umsatzsteuerbuchung nicht berücksichtigt</option>
+              <option value="mit">Mit Umsatzsteuerbuchung (19 %)</option>
             </select>
           </label>
           <button type="button" className="btn btn-primary" onClick={onGenerate}>
@@ -129,13 +132,13 @@ function GeneratorWorkspace() {
           <div className="panel-header">
             <h2 className="panel-title">{exercise.title}</h2>
             <span className="panel-badge">
-              {VAT_MODE_LABELS[exercise.vatMode]}
+              {GENERATOR_VAT_LABELS[exercise.vatMode]}
               {exercise.vatRate > 0 ? ` · ${exercise.vatRate} %` : ''}
             </span>
           </div>
           <p className="learn-prose">{exercise.prompt}</p>
           <p className="panel-note">
-            Betragsangabe: {exercise.amountKind}. Relevante Konten:{' '}
+            Betragsangabe: {GENERATOR_AMOUNT_LABELS[exercise.amountKind]}. Relevante Konten:{' '}
             {exercise.relevantAccounts.join(', ')}. {exercise.sourceNote}
           </p>
           <LineEditor lines={lines} onChange={setLines} />

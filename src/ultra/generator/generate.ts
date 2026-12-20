@@ -72,7 +72,11 @@ export function generateExercise(options: GeneratorOptions = {}): GenerateResult
   const { template, vatCase } = resolved
   const netCents = pick(template.netChoicesCents, random)
   const built = template.build({ netCents, vatCase })
-  const validation = validateGeneratedExercise(built.expectedLines, vatCase)
+  const validation = validateGeneratedExercise(
+    built.expectedLines,
+    vatCase,
+    template.eventKind,
+  )
 
   if (!validation.ok) {
     return {
@@ -89,6 +93,7 @@ export function generateExercise(options: GeneratorOptions = {}): GenerateResult
     prompt: built.prompt,
     vatMode: vatCase,
     amountKind: built.amountKind,
+    eventKind: template.eventKind,
     netCents,
     vatRate: built.vatRate,
     relevantAccounts: built.relevantAccounts,

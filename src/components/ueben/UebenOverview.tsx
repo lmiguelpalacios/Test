@@ -52,8 +52,9 @@ export function UebenOverview() {
             </Link>
           </div>
           <p className="panel-note">
-            Vorlagen mit und ohne USt, validiert gegen Phase-1-Buchung und den
-            Schulkontenrahmen — keine erfundenen Konten.
+            Vorlagen mit Umsatzsteuerbuchung und Vorlagen, in denen die
+            Umsatzsteuerbuchung nicht berücksichtigt wird — validiert gegen
+            Phase-1-Buchung und den Schulkontenrahmen, keine erfundenen Konten.
           </p>
         </section>
       </FeatureGate>
