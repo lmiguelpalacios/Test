@@ -42,6 +42,8 @@ export const FEATURE_MATRIX: FeatureRow[] = [
   {
     id: 'school_contact',
     label: 'Schul-Kontaktformular',
+    description:
+      'Anfrage für Schulen (kein LMS). Statuspipeline für Admins; Verträge manuell außerhalb.',
     availability: {
       free: 'yes',
       flow: 'yes',
@@ -51,7 +53,8 @@ export const FEATURE_MATRIX: FeatureRow[] = [
   {
     id: 'school_admin',
     label: 'Schul-Administration',
-    description: 'Mitglieder und Klassen verwalten — mit Schul-Sitz.',
+    description:
+      'Mitglieder und Klassen verwalten — mit Schul-Sitz (später; kein LMS in diesem Stand).',
     availability: {
       free: 'no',
       flow: 'school',

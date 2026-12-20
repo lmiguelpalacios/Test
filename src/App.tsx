@@ -39,6 +39,8 @@ import {
 } from './pages/EinkaufPage'
 import { EmpfehlungPage } from './pages/EmpfehlungPage'
 import { EinstellungenPage } from './pages/EinstellungenPage'
+import { SchuleAdminPage } from './pages/SchuleAdminPage'
+import { SchulePage } from './pages/SchulePage'
 import { FortschrittPage } from './pages/FortschrittPage'
 import { PlaenePage } from './pages/PlaenePage'
 import { TestgruppenPage } from './pages/TestgruppenPage'
@@ -107,6 +109,8 @@ export default function App() {
                     <Route path="plaene" element={<PlaenePage />} />
                     <Route path="testgruppen" element={<TestgruppenPage />} />
                     <Route path="empfehlung" element={<EmpfehlungPage />} />
+                    <Route path="schule" element={<SchulePage />} />
+                    <Route path="schule/admin" element={<SchuleAdminPage />} />
                     <Route path="einstellungen" element={<EinstellungenPage />} />
 
                     {/* Legacy ERP routes — reachable, hidden from main nav */}
