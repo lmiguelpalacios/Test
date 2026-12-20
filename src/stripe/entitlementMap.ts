@@ -26,6 +26,8 @@ export type EntitlementAction =
       sourceRef: string
       endsAt: string
       metadata: Record<string, string>
+      /** Allow creating a row when none exists (subscription.created before checkout grant). */
+      insertIfMissing?: boolean
     }
   | { type: 'ignore'; reason: string }
 
@@ -50,6 +52,25 @@ function metadataPlan(
   const raw = metadata && asString(metadata.plan_id)
   if (raw === 'flow' || raw === 'ultra') return raw
   return null
+}
+
+/** Stripe portal cancel often keeps status `active` with `canceled_at` / `cancel_at` set. */
+function subscriptionCancellationScheduled(obj: Record<string, unknown>): boolean {
+  if (obj.cancel_at_period_end === true) return true
+  if (typeof obj.canceled_at === 'number' && Number.isFinite(obj.canceled_at)) {
+    return true
+  }
+  return false
+}
+
+function subscriptionPeriodEndIso(obj: Record<string, unknown>): string | null {
+  const top = unixToIso(obj.current_period_end)
+  if (top) return top
+  const items = obj.items as
+    | { data?: Array<{ current_period_end?: number }> }
+    | undefined
+  const itemEnd = items?.data?.[0]?.current_period_end
+  return unixToIso(itemEnd)
 }
 
 function checkoutIsPaid(obj: Record<string, unknown>): boolean {
@@ -173,20 +194,46 @@ export function mapStripeEventToEntitlementAction(
         }
       }
 
-      const endsAt = unixToIso(obj.current_period_end)
+      if (subscriptionCancellationScheduled(obj)) {
+        return {
+          type: 'revoke',
+          sourceRef: subscriptionId,
+          planId: 'ultra',
+          ultraOnly: true,
+          reason: obj.cancel_at_period_end === true
+            ? 'subscription_cancel_at_period_end'
+            : 'subscription_canceled_scheduled',
+        }
+      }
+
+      const endsAt = subscriptionPeriodEndIso(obj)
       if (!endsAt) return { type: 'ignore', reason: 'missing_period_end' }
 
       if (status === 'active' || status === 'trialing' || status === 'past_due') {
+        const baseMetadata = {
+          stripe_event_id: event.id,
+          subscription_status: status ?? '',
+          customer: asString(obj.customer) ?? '',
+        }
+        if (event.type === 'customer.subscription.created') {
+          return {
+            type: 'grant',
+            planId: 'ultra',
+            sourceRef: subscriptionId,
+            endsAt,
+            metadata: {
+              ...baseMetadata,
+              subscription_id: subscriptionId,
+            },
+          }
+        }
         return {
           type: 'renew',
           planId: 'ultra',
           sourceRef: subscriptionId,
           endsAt,
-          metadata: {
-            stripe_event_id: event.id,
-            subscription_status: status ?? '',
-            customer: asString(obj.customer) ?? '',
-          },
+          metadata: baseMetadata,
+          insertIfMissing: false,
         }
       }
 

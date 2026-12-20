@@ -258,6 +258,10 @@ export async function applyEntitlementAction(options: {
       }
     }
 
+    if (action.insertIfMissing !== true) {
+      return { applied: false, detail: 'renew_no_active_grant' }
+    }
+
     const insert = await rest(admin, 'user_entitlements', {
       method: 'POST',
       prefer: 'return=minimal',
