@@ -278,4 +278,83 @@ describe('school contact Pages Function handler', () => {
     const json = (await response.json()) as Record<string, unknown>
     expect(json.code).toBe('missing_secrets')
   })
+
+  it('submits anonymously when fetchImpl rejects a foreign this (workerd Illegal invocation)', async () => {
+    const fetchImpl = createStrictFetchImpl(async () => rpcOkResponse())
+
+    const response = await handleSchoolContact(
+      { request: post(validBody), env: ENV },
+      { fetchImpl },
+    )
+    expect(response.status).toBe(200)
+    const json = (await response.json()) as Record<string, unknown>
+    expect(json.ok).toBe(true)
+    expect(json.id).toBe('11111111-1111-4111-8111-111111111111')
+
+    expect(fetchImpl.calls).toHaveLength(1)
+    const rpcBody = JSON.parse(String(fetchImpl.calls[0]?.[1]?.body)) as Record<
+      string,
+      unknown
+    >
+    expect(rpcBody.p_submitted_by).toBeNull()
+  })
+
+  it('sets p_submitted_by from Bearer auth when fetchImpl rejects a foreign this', async () => {
+    const verifiedId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const fetchImpl = createStrictFetchImpl(async (input) => {
+      if (String(input).includes('/auth/v1/user')) {
+        return new Response(
+          JSON.stringify({ id: verifiedId, email: 'user@example.test' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      return rpcOkResponse()
+    })
+
+    const response = await handleSchoolContact(
+      {
+        request: post(validBody, { Authorization: 'Bearer user-access-token' }),
+        env: ENV,
+      },
+      { fetchImpl },
+    )
+    expect(response.status).toBe(200)
+    const json = (await response.json()) as Record<string, unknown>
+    expect(json.ok).toBe(true)
+
+    expect(fetchImpl.calls).toHaveLength(2)
+    expect(String(fetchImpl.calls[0]?.[0])).toContain('/auth/v1/user')
+    const rpcBody = JSON.parse(String(fetchImpl.calls[1]?.[1]?.body)) as Record<
+      string,
+      unknown
+    >
+    expect(rpcBody.p_submitted_by).toBe(verifiedId)
+  })
 })
+
+/**
+ * Mimic Cloudflare Workers `fetch`: throw if invoked with a non-global `this`
+ * (e.g. `options.fetchImpl(...)` binds `this` to the options object).
+ */
+function createStrictFetchImpl(
+  impl: (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ) => Promise<Response>,
+): typeof fetch & { calls: Array<[RequestInfo | URL, RequestInit | undefined]> } {
+  const calls: Array<[RequestInfo | URL, RequestInit | undefined]> = []
+  const fetchImpl = async function (
+    this: unknown,
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> {
+    if (this !== undefined && this !== globalThis) {
+      throw new TypeError('Illegal invocation')
+    }
+    calls.push([input, init])
+    return impl(input, init)
+  }
+  return Object.assign(fetchImpl, { calls }) as typeof fetch & {
+    calls: Array<[RequestInfo | URL, RequestInit | undefined]>
+  }
+}
