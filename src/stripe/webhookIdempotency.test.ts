@@ -202,6 +202,42 @@ describe('webhook idempotency — test 10', () => {
     })
   })
 
+  it('propagates reactivate lookup failure when allowReactivate is true', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (method === 'PATCH' && url.includes('revoked_at=is.null')) {
+        return new Response(null, { status: 204 })
+      }
+      if (method === 'GET' && url.includes('revoked_at=is.null') && url.includes('select=id')) {
+        return new Response(JSON.stringify([]), { status: 200 })
+      }
+      if (method === 'GET' && url.includes('revoked_at=not.is.null')) {
+        return new Response('db down', { status: 502 })
+      }
+      throw new Error(`unexpected ${method} ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await applyEntitlementAction({
+      admin,
+      userId: 'user-1',
+      action: {
+        type: 'renew',
+        planId: 'ultra',
+        sourceRef: 'sub_ultra_1',
+        endsAt: new Date().toISOString(),
+        metadata: {},
+        allowReactivate: true,
+        insertIfMissing: false,
+      },
+    })
+    expect(result).toEqual({
+      applied: false,
+      detail: 'reactivate_lookup_failed_502',
+    })
+  })
+
   it('propagates revoked lookup failure from applyEntitlementAction grant', async () => {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)

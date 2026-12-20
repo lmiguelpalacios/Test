@@ -88,19 +88,36 @@ describe('refineUltraActionWithLiveSubscription', () => {
     ).toEqual(revoke)
   })
 
-  it('does not alter revoke scoped to a different subscription id', () => {
-    const revoke = {
-      type: 'revoke' as const,
-      sourceRef: 'sub_old',
-      planId: 'ultra' as const,
-      ultraOnly: true,
-      reason: 'subscription_deleted',
-    }
+  it('returns mismatch when live subscription id differs from action source_ref', () => {
     expect(
-      refineUltraActionWithLiveSubscription(revoke, {
-        id: 'sub_new',
-        status: 'active',
-      }),
-    ).toEqual(revoke)
+      refineUltraActionWithLiveSubscription(
+        {
+          type: 'renew',
+          planId: 'ultra',
+          sourceRef: 'sub_requested',
+          endsAt: new Date().toISOString(),
+          metadata: {},
+        },
+        { id: 'sub_other', status: 'active' },
+      ),
+    ).toEqual({ type: 'ignore', reason: 'live_subscription_id_mismatch' })
+  })
+
+  it('rejects revoke when live subscription id differs from source_ref', () => {
+    expect(
+      refineUltraActionWithLiveSubscription(
+        {
+          type: 'revoke',
+          sourceRef: 'sub_old',
+          planId: 'ultra',
+          ultraOnly: true,
+          reason: 'subscription_deleted',
+        },
+        {
+          id: 'sub_new',
+          status: 'active',
+        },
+      ),
+    ).toEqual({ type: 'ignore', reason: 'live_subscription_id_mismatch' })
   })
 })

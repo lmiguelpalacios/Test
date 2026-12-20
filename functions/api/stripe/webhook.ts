@@ -2,7 +2,10 @@ import { mapStripeEventToEntitlementAction } from '../../../src/stripe/entitleme
 import type { EntitlementAction, StripeLikeEvent } from '../../../src/stripe/entitlementMap'
 import { refineUltraActionWithLiveSubscription } from '../../../src/stripe/refineEntitlementAction'
 import { asSubscriptionId } from '../../../src/stripe/subscriptionState'
-import { shouldAbortOnLiveLookupFailure } from '../../../src/stripe/webhookUltraPolicy'
+import {
+  liveSubscriptionMatchesRequest,
+  shouldAbortOnLiveLookupFailure,
+} from '../../../src/stripe/webhookUltraPolicy'
 import { resolveStripeConfig, type StripeEnv } from '../../lib/env'
 import { getSubscription } from '../../lib/stripeApi'
 import { json, methodNotAllowed, withCors } from '../../lib/http'
@@ -38,12 +41,16 @@ function applyFailed(detail: string): boolean {
     detail.startsWith('renew_failed_') ||
     detail.startsWith('revoke_failed_') ||
     detail.startsWith('reactivate_failed_') ||
-    detail.startsWith('revoked_lookup_failed_')
+    detail.startsWith('revoked_lookup_failed_') ||
+    detail.startsWith('reactivate_lookup_failed_')
   )
 }
 
 function applyRetryable(detail: string): boolean {
-  return detail.startsWith('revoked_lookup_failed_')
+  return (
+    detail.startsWith('revoked_lookup_failed_') ||
+    detail.startsWith('reactivate_lookup_failed_')
+  )
 }
 
 function applyHttpStatus(detail: string): number {
@@ -64,6 +71,32 @@ function ultraSubscriptionIdFromAction(action: EntitlementAction): string | null
     return asSubscriptionId(action.sourceRef)
   }
   return null
+}
+
+async function failLiveSubscriptionVerification(options: {
+  admin: { supabaseUrl: string; serviceRoleKey: string }
+  eventId: string
+  claim: string
+  action: EntitlementAction
+  detail: string
+  error: string
+}): Promise<Response> {
+  await markWebhookEvent({
+    admin: options.admin,
+    eventId: options.eventId,
+    status: 'failed',
+  })
+  return json(
+    {
+      received: false,
+      applied: false,
+      error: options.error,
+      detail: options.detail,
+      action: options.action.type,
+      idempotency: options.claim,
+    },
+    { status: 503 },
+  )
 }
 
 function ultraSubscriptionIdFromObject(
@@ -171,26 +204,44 @@ async function handleWebhook(context: {
   if (subscriptionId) {
     try {
       const live = await getSubscription(config.secretKey, subscriptionId)
+      const liveRecord = live as unknown as Record<string, unknown>
+      if (!liveSubscriptionMatchesRequest(subscriptionId, liveRecord)) {
+        return failLiveSubscriptionVerification({
+          admin,
+          eventId: event.id,
+          claim,
+          action,
+          error: 'live_subscription_id_mismatch',
+          detail: 'live_subscription_id_mismatch',
+        })
+      }
       liveSubscriptionVerified = true
-      action = refineUltraActionWithLiveSubscription(
-        action,
-        live as unknown as Record<string, unknown>,
-        { stripeEventType: event.type },
-      )
+      action = refineUltraActionWithLiveSubscription(action, liveRecord, {
+        stripeEventType: event.type,
+      })
+      if (
+        action.type === 'ignore' &&
+        action.reason === 'live_subscription_id_mismatch'
+      ) {
+        return failLiveSubscriptionVerification({
+          admin,
+          eventId: event.id,
+          claim,
+          action,
+          error: 'live_subscription_id_mismatch',
+          detail: 'live_subscription_id_mismatch',
+        })
+      }
     } catch {
-      if (shouldAbortOnLiveLookupFailure(subscriptionId, action)) {
-        await markWebhookEvent({ admin, eventId: event.id, status: 'failed' })
-        return json(
-          {
-            received: false,
-            applied: false,
-            error: 'live_subscription_lookup_failed',
-            detail: 'live_subscription_lookup_failed',
-            action: action.type,
-            idempotency: claim,
-          },
-          { status: 503 },
-        )
+      if (shouldAbortOnLiveLookupFailure(subscriptionId, action, event.type)) {
+        return failLiveSubscriptionVerification({
+          admin,
+          eventId: event.id,
+          claim,
+          action,
+          error: 'live_subscription_lookup_failed',
+          detail: 'live_subscription_lookup_failed',
+        })
       }
     }
   }

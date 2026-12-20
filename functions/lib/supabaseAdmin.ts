@@ -306,11 +306,25 @@ export async function applyEntitlementAction(options: {
       }
     }
 
-    const reactivate = await rest(
-      admin,
-      `user_entitlements?user_id=eq.${encodeURIComponent(userId)}&source=eq.stripe&source_ref=eq.${encodeURIComponent(action.sourceRef)}&plan_id=eq.ultra&revoked_at=not.is.null&select=id&limit=1`,
-    )
-    if (action.allowReactivate === true && reactivate.ok) {
+    if (action.allowReactivate === true) {
+      const reactivate = await rest(
+        admin,
+        `user_entitlements?user_id=eq.${encodeURIComponent(userId)}&source=eq.stripe&source_ref=eq.${encodeURIComponent(action.sourceRef)}&plan_id=eq.ultra&revoked_at=not.is.null&select=id&limit=1`,
+      )
+      if (!reactivate.ok) {
+        const body = await reactivate.text()
+        if (looksLikeMissingRelation(reactivate.status, body)) {
+          return {
+            applied: false,
+            detail: 'schema_missing_user_entitlements',
+            schemaMissing: true,
+          }
+        }
+        return {
+          applied: false,
+          detail: `reactivate_lookup_failed_${reactivate.status}`,
+        }
+      }
       const revokedRows = (await reactivate.json()) as unknown[]
       if (revokedRows.length > 0) {
         const unrevoke = await rest(

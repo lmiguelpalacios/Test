@@ -44,6 +44,9 @@ export function refineUltraActionWithLiveSubscription(
   if (!liveId) return action
 
   const sourceRef = ultraActionSourceRef(action)
+  if (sourceRef && liveId && sourceRef !== liveId) {
+    return { type: 'ignore', reason: 'live_subscription_id_mismatch' }
+  }
   if (!sourceRef || sourceRef !== liveId) return action
 
   const status =
