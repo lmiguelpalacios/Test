@@ -328,7 +328,21 @@ function buildReason(options: {
   if (options.candidate.vatCase === 'mit') {
     return 'Fall mit Umsatzsteuerbuchung aus dem Schulkontenrahmen — Vorsteuer oder Umsatzsteuer üben.'
   }
-  return 'Bestands- oder Aufwandbuchung, Umsatzsteuerbuchung nicht berücksichtigt — Soll/Haben und Kontenwahl festigen.'
+  return ohneVatOmittedReason(options.candidate.skills)
+}
+
+/**
+ * Default reason when the Umsatzsteuerbuchung is omitted.
+ * Family comes from the template skill profile — never a tax-exemption claim.
+ */
+export function ohneVatOmittedReason(skills: readonly AdaptiveSkill[]): string {
+  if (skills.includes('revenue')) {
+    return 'Erlösbuchung, Umsatzsteuerbuchung nicht berücksichtigt — Soll/Haben und Kontenwahl festigen.'
+  }
+  if (skills.includes('expense')) {
+    return 'Aufwandsbuchung, Umsatzsteuerbuchung nicht berücksichtigt — Soll/Haben und Kontenwahl festigen.'
+  }
+  return 'Bestandsbuchung, Umsatzsteuerbuchung nicht berücksichtigt — Soll/Haben und Kontenwahl festigen.'
 }
 
 function sharesFamily(

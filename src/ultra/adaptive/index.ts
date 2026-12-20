@@ -1,6 +1,7 @@
 export {
   buildAttempt,
   emptySession,
+  ohneVatOmittedReason,
   recommendNextTasks,
   recordAttempt,
   recommendationToGeneratorOptions,

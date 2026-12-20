@@ -192,8 +192,11 @@ export function skillsFromDiagnosisKinds(
 
 /** Expense / Vorsteuer accounts that appear on generator templates. */
 const EXPENSE_ACCOUNTS = new Set(['605', '608', '613', '670', '680', '260'])
-/** Revenue / Umsatzsteuer accounts that appear on generator templates. */
-const REVENUE_ACCOUNTS = new Set(['500', '501', '480', '240'])
+/**
+ * Revenue / Umsatzsteuer accounts that appear on generator templates.
+ * 240 is Forderungen (Bestand), not an Erlöskonto — see bank_receivable 280/240.
+ */
+const REVENUE_ACCOUNTS = new Set(['500', '501', '480'])
 
 function hasExpenseSignal(accounts: ReadonlySet<string>): boolean {
   for (const account of accounts) {

@@ -11,6 +11,7 @@ import {
   recommendNextTasks,
   recommendationToGeneratorOptions,
   recordAttempt,
+  ohneVatOmittedReason,
   skillsFromDiagnosisKinds,
   skillsForTemplateCase,
 } from './index'
@@ -51,6 +52,14 @@ describe('skillsFromDiagnosisKinds', () => {
     expect(expense).toContain('expense')
     const revenue = skillsFromDiagnosisKinds(['wrong_account'], ['240', '500'])
     expect(revenue).toContain('revenue')
+    const products = skillsFromDiagnosisKinds(['wrong_account'], ['240', '501'])
+    expect(products).toContain('revenue')
+  })
+
+  it('treats 240 Forderungen as balance_sheet, not revenue', () => {
+    const skills = skillsFromDiagnosisKinds(['wrong_account'], ['280', '240'])
+    expect(skills).toContain('balance_sheet')
+    expect(skills).not.toContain('revenue')
   })
 
   it('never invents skills from empty unclear without accounts', () => {
@@ -234,6 +243,72 @@ describe('recommendNextTasks', () => {
     for (const item of result.recommendations) {
       expect(getTemplate(item.templateId)).toBeDefined()
       expect(item.reason.length).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('ohneVatOmittedReason', () => {
+  it('labels goods_sale/ohne as Erlösbuchung, not Bestand or Aufwand', () => {
+    const reason = ohneVatOmittedReason(skillsForTemplateCase('goods_sale', 'ohne'))
+    expect(reason).toContain('Erlösbuchung')
+    expect(reason).toContain('Umsatzsteuerbuchung nicht berücksichtigt')
+    expect(reason).not.toMatch(/Bestands-|Aufwand/)
+    expect(reason.toLowerCase()).not.toMatch(/befreit|steuerfrei|ohne ust/)
+  })
+
+  it('labels products_sale/ohne as Erlösbuchung, not Bestand or Aufwand', () => {
+    const reason = ohneVatOmittedReason(
+      skillsForTemplateCase('products_sale', 'ohne'),
+    )
+    expect(reason).toContain('Erlösbuchung')
+    expect(reason).toContain('Umsatzsteuerbuchung nicht berücksichtigt')
+    expect(reason).not.toMatch(/Bestands-|Aufwand/)
+    expect(reason.toLowerCase()).not.toMatch(/befreit|steuerfrei|ohne ust/)
+  })
+
+  it('labels an expense template with ohne as Aufwandsbuchung', () => {
+    const reason = ohneVatOmittedReason(skillsForTemplateCase('rent_bank', 'ohne'))
+    expect(reason).toContain('Aufwandsbuchung')
+    expect(reason).toContain('Umsatzsteuerbuchung nicht berücksichtigt')
+    expect(reason).not.toContain('Erlösbuchung')
+    expect(reason.toLowerCase()).not.toMatch(/befreit|steuerfrei|ohne ust/)
+  })
+
+  it('labels a balance-sheet template with ohne as Bestandsbuchung', () => {
+    const reason = ohneVatOmittedReason(
+      skillsForTemplateCase('bank_receivable', 'ohne'),
+    )
+    expect(reason).toContain('Bestandsbuchung')
+    expect(reason).toContain('Umsatzsteuerbuchung nicht berücksichtigt')
+    expect(reason).not.toMatch(/Aufwand|Erlös/)
+  })
+
+  it('never labels sale ohne recommendations as Bestands- oder Aufwandbuchung', () => {
+    const session = recordAttempt(
+      emptySession(),
+      buildAttempt({
+        templateId: 'goods_sale',
+        vatCase: 'ohne',
+        correct: false,
+        diagnosisKinds: ['wrong_account'],
+        relevantAccounts: ['240', '501'],
+      }),
+    )
+    const result = recommendNextTasks({
+      session,
+      lastTemplateId: 'goods_sale',
+      lastVatCase: 'ohne',
+      limit: 20,
+    })
+    const saleOhne = result.recommendations.filter(
+      (item) =>
+        (item.templateId === 'goods_sale' || item.templateId === 'products_sale') &&
+        item.preferredVatCase === 'ohne',
+    )
+    expect(saleOhne.length).toBeGreaterThan(0)
+    for (const item of saleOhne) {
+      expect(item.reason).not.toContain('Bestands- oder Aufwandbuchung')
+      expect(item.reason.toLowerCase()).not.toMatch(/befreit|steuerfrei/)
     }
   })
 })
