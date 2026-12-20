@@ -1,0 +1,121 @@
+import type { FeatureAvailability, FeatureRow, PlanId } from './types'
+
+/**
+ * Entitlement matrix for marketing copy (PR1).
+ * Enforcement lands in the entitlements PR — Free’s “one task per category”
+ * is documented here as `limited`, not enforced yet.
+ */
+export const FEATURE_MATRIX: FeatureRow[] = [
+  {
+    id: 'catalog_lernen_ueben',
+    label: 'Lernen und Üben (Katalog)',
+    description:
+      'Free: eine Aufgabe pro Themenkategorie. Flow und Ultra: voller Katalog.',
+    availability: {
+      free: 'limited',
+      flow: 'yes',
+      ultra: 'yes',
+    },
+  },
+  {
+    id: 'test_groups',
+    label: 'Testgruppen',
+    description: 'Klassen oder Kohorten für zugewiesene Tests.',
+    availability: {
+      free: 'no',
+      flow: 'yes',
+      ultra: 'yes',
+    },
+  },
+  {
+    id: 'private_referral',
+    label: 'Privates Empfehlungsprogramm',
+    availability: {
+      free: 'yes',
+      flow: 'yes',
+      ultra: 'yes',
+    },
+  },
+  {
+    id: 'school_contact',
+    label: 'Schul-Kontaktformular',
+    availability: {
+      free: 'yes',
+      flow: 'yes',
+      ultra: 'yes',
+    },
+  },
+  {
+    id: 'school_admin',
+    label: 'Schul-Administration',
+    description: 'Mitglieder und Klassen verwalten — mit Schul-Sitz.',
+    availability: {
+      free: 'no',
+      flow: 'school',
+      ultra: 'school',
+    },
+  },
+  {
+    id: 'ultra_generator',
+    label: 'Aufgaben-Generator',
+    description: 'Neue Übungsfälle erzeugen (nur Ultra).',
+    availability: {
+      free: 'no',
+      flow: 'no',
+      ultra: 'yes',
+    },
+  },
+  {
+    id: 'ultra_diagnosis',
+    label: 'Fehlerdiagnose',
+    description: 'Warum Soll, Haben oder Konto nicht passt.',
+    availability: {
+      free: 'no',
+      flow: 'no',
+      ultra: 'yes',
+    },
+  },
+  {
+    id: 'ultra_hints',
+    label: 'Progressive Hinweise',
+    description: 'Schrittweise Tipps ohne den vollständigen Schlüssel.',
+    availability: {
+      free: 'no',
+      flow: 'no',
+      ultra: 'yes',
+    },
+  },
+  {
+    id: 'ultra_adaptive',
+    label: 'Adaptives Weiterlernen',
+    description: 'Nächste Aufgabe anhand von Fehlern und Fortschritt.',
+    availability: {
+      free: 'no',
+      flow: 'no',
+      ultra: 'yes',
+    },
+  },
+]
+
+export function availabilityLabel(value: FeatureAvailability): string {
+  switch (value) {
+    case 'yes':
+      return 'Enthalten'
+    case 'no':
+      return '—'
+    case 'limited':
+      return 'Begrenzt'
+    case 'school':
+      return 'Schul-Sitz'
+  }
+}
+
+export function planHasFeature(
+  planId: PlanId,
+  featureId: FeatureRow['id'],
+): boolean {
+  const row = FEATURE_MATRIX.find((item) => item.id === featureId)
+  if (!row) return false
+  const value = row.availability[planId]
+  return value === 'yes' || value === 'limited' || value === 'school'
+}

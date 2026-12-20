@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Menu, Settings, LogOut } from 'lucide-react'
+import { ChevronDown, Menu, Settings, LogOut, Layers } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useOrg } from '../auth/OrgContext'
@@ -24,9 +24,11 @@ export function Topbar({ onMenuClick }: TopbarProps) {
         ? location.pathname === '/'
         : location.pathname.startsWith(item.path),
     ) ??
-    (location.pathname.startsWith('/einstellungen')
-      ? { label: 'Einstellungen' }
-      : navItems[0])
+    (location.pathname.startsWith('/plaene')
+      ? { label: 'Pläne' }
+      : location.pathname.startsWith('/einstellungen')
+        ? { label: 'Einstellungen' }
+        : navItems[0])
 
   const displayName = user?.email?.split('@')[0] ?? 'Lernende/r'
   const roleLabel =
@@ -97,6 +99,15 @@ export function Topbar({ onMenuClick }: TopbarProps) {
           </button>
           {menuOpen ? (
             <div className="user-dropdown" role="menu">
+              <Link
+                to="/plaene"
+                className="user-dropdown-item"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+              >
+                <Layers size={16} aria-hidden />
+                Pläne
+              </Link>
               <Link
                 to="/einstellungen"
                 className="user-dropdown-item"

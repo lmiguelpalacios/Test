@@ -5,6 +5,7 @@ export type NavItemId =
   | 'konten'
   | 'journal'
   | 'fortschritt'
+  | 'plaene'
   | 'einstellungen'
   /** Legacy ERP — nicht mehr in der Hauptnavigation. */
   | 'buchhaltung'
