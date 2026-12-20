@@ -11,9 +11,15 @@ import { getSubscription } from '../../lib/stripeApi'
 import { json, methodNotAllowed, withCors } from '../../lib/http'
 import { resolveStripeUser } from '../../lib/resolveUser'
 import {
+  shouldAttemptReferralReward,
+  shouldAttemptReferralRevoke,
+} from '../../../src/referral/rules'
+import {
   applyEntitlementAction,
   claimWebhookEvent,
   markWebhookEvent,
+  revokeReferralRewardForPurchase,
+  tryCompleteReferralReward,
   upsertStripeCustomer,
 } from '../../lib/supabaseAdmin'
 import { verifyStripeWebhook } from '../../lib/webhookVerify'
@@ -297,6 +303,41 @@ async function handleWebhook(context: {
     )
   }
 
+  let referral: { ok: boolean; detail: string } | null = null
+
+  // First successful Flow purchase or Ultra subscribe → referrer Ultra (1 month).
+  // Recurring Ultra renewals never reward (action.type === 'renew').
+  if (
+    shouldAttemptReferralReward({
+      actionType: action.type,
+      applied: result.applied,
+      planId: action.type === 'grant' ? action.planId : undefined,
+    }) &&
+    action.type === 'grant'
+  ) {
+    referral = await tryCompleteReferralReward({
+      admin,
+      referredUserId: user.userId,
+      planId: action.planId,
+      sourceRef: action.sourceRef,
+      isRenewal: false,
+    })
+  } else if (
+    shouldAttemptReferralRevoke({
+      actionType: action.type,
+      applied: result.applied,
+      sourceRef: action.type === 'revoke' ? action.sourceRef : undefined,
+      reason: action.type === 'revoke' ? action.reason : undefined,
+    }) &&
+    action.type === 'revoke' &&
+    action.sourceRef
+  ) {
+    referral = await revokeReferralRewardForPurchase({
+      admin,
+      sourceRef: action.sourceRef,
+    })
+  }
+
   await markWebhookEvent({ admin, eventId: event.id, status: 'processed' })
 
   return json({
@@ -305,5 +346,6 @@ async function handleWebhook(context: {
     detail: result.detail,
     action: action.type,
     idempotency: claim,
+    referral,
   })
 }
