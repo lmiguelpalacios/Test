@@ -228,4 +228,41 @@ describe('demo local activation', () => {
       resolveEffectivePlan(grants, null, new Date('2026-03-15T00:00:00.000Z')),
     ).toBe('flow')
   })
+
+  it('keeps a grant per member and revokes only the removed user', () => {
+    const group = createDemoTestGroup({
+      organizationId: 'demo-org',
+      name: 'Kohorte C',
+      createdBy: 'demo-admin',
+    })
+    assignDemoMember({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      assignedBy: 'demo-admin',
+    })
+    assignDemoMember({
+      testGroupId: group.id,
+      userId: 'demo-student-2',
+      assignedBy: 'demo-admin',
+    })
+    activateDemoTestGroup(group.id, new Date('2026-03-01T00:00:00.000Z'))
+
+    const afterActivate = readDemoEntitlementGrants().filter(
+      (item) => item.planId === 'ultra' && !item.revokedAt,
+    )
+    expect(afterActivate).toHaveLength(2)
+    expect(afterActivate.map((item) => item.userId).sort()).toEqual([
+      'demo-student-1',
+      'demo-student-2',
+    ])
+
+    unassignDemoMember(group.id, 'demo-student-1')
+    const afterRemove = readDemoEntitlementGrants().filter(
+      (item) => item.planId === 'ultra',
+    )
+    const revoked = afterRemove.find((item) => item.userId === 'demo-student-1')
+    const kept = afterRemove.find((item) => item.userId === 'demo-student-2')
+    expect(revoked?.revokedAt).toBeTruthy()
+    expect(kept?.revokedAt).toBeNull()
+  })
 })

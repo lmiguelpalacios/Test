@@ -20,12 +20,12 @@ import {
   canOpenCatalogTask as canOpenCatalogTaskPure,
   claimCatalogTaskLocal,
 } from './freeCatalog'
-import { readDemoEntitlementGrants } from '../testGroups/localStore'
 import {
   readDebugPlanOverride,
   readLocalFreeOpens,
   writeLocalFreeOpens,
 } from './localStore'
+import { demoGrantsForSession } from './sessionGrants'
 import { hasFullCatalogAccess, parsePlanId, resolveEffectivePlan } from './resolve'
 import type {
   ClaimResult,
@@ -52,7 +52,7 @@ function mapGrantRow(row: Record<string, unknown>): EntitlementGrant | null {
   if (!isEntitlementSource(row.source)) return null
   if (typeof row.id !== 'string') return null
   if (typeof row.user_id !== 'string') return null
-  if (typeof row.starts_at !== 'string') return null
+    if (typeof row.starts_at !== 'string') return null
   return {
     id: row.id,
     planId,
@@ -63,6 +63,7 @@ function mapGrantRow(row: Record<string, unknown>): EntitlementGrant | null {
     startsAt: row.starts_at,
     endsAt: typeof row.ends_at === 'string' ? row.ends_at : null,
     revokedAt: typeof row.revoked_at === 'string' ? row.revoked_at : null,
+    userId: typeof row.user_id === 'string' ? row.user_id : null,
   }
 }
 
@@ -110,9 +111,18 @@ export function EntitlementProvider({ children }: { children: ReactNode }) {
   const [remotePlan, setRemotePlan] = useState<PlanId | null>(null)
 
   const refresh = useCallback(async () => {
-    if (mode !== 'supabase' || !user) {
-      // Demo/Preview: optional local test_group / Flow grants from Testgruppen UI.
-      setGrants(readDemoEntitlementGrants())
+    if (mode === 'local') {
+      // Demo/Preview only: optional local test_group / Flow grants.
+      setGrants(demoGrantsForSession('local'))
+      setRemotePlan(null)
+      setFreeOpens(readLocalFreeOpens())
+      setLoading(false)
+      return
+    }
+
+    if (!user) {
+      // Online signed-out: never inherit localStorage demo Ultra grants.
+      setGrants([])
       setRemotePlan(null)
       setFreeOpens(readLocalFreeOpens())
       setLoading(false)
@@ -183,7 +193,7 @@ export function EntitlementProvider({ children }: { children: ReactNode }) {
       return resolveEffectivePlan(grants, activeOrganizationId)
     }
     if (mode === 'local') {
-      const demoGrants = readDemoEntitlementGrants()
+      const demoGrants = demoGrantsForSession('local')
       if (demoGrants.length > 0) {
         return resolveEffectivePlan(demoGrants, activeOrganizationId)
       }

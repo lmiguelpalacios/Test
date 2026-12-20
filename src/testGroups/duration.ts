@@ -71,5 +71,6 @@ export function buildTestGroupUltraGrant(options: {
     startsAt: options.activatedAt,
     endsAt: options.ultraEndsAt,
     revokedAt: null,
+    userId: options.userId,
   }
 }

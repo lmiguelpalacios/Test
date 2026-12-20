@@ -53,7 +53,7 @@ export async function listTestGroups(options: {
   mode: 'local' | 'supabase'
   organizationId: string | null
 }): Promise<TestGroup[]> {
-  if (options.mode === 'local' || !options.organizationId) {
+  if (options.mode === 'local') {
     return readDemoTestGroups().filter(
       (item) =>
         !options.organizationId ||
@@ -61,6 +61,8 @@ export async function listTestGroups(options: {
         item.organizationId === 'demo-org',
     )
   }
+
+  if (!options.organizationId) return []
 
   const client = getSupabaseClient()
   if (!client) return []
@@ -120,12 +122,14 @@ export async function listOrgRoster(options: {
   mode: 'local' | 'supabase'
   organizationId: string | null
 }): Promise<OrgRosterEntry[]> {
-  if (options.mode === 'local' || !options.organizationId) {
+  if (options.mode === 'local') {
     return readDemoOrgRoster()
   }
 
+  if (!options.organizationId) return []
+
   const client = getSupabaseClient()
-  if (!client) return readDemoOrgRoster()
+  if (!client) return []
 
   const { data, error } = await client.rpc('list_test_group_org_roster', {
     p_organization_id: options.organizationId,
@@ -156,7 +160,7 @@ export async function createTestGroup(options: {
   const name = options.name.trim()
   if (!name) return { ok: false, message: 'Name fehlt.' }
 
-  if (options.mode === 'local' || !options.organizationId) {
+  if (options.mode === 'local') {
     const group = createDemoTestGroup({
       organizationId: options.organizationId ?? 'demo-org',
       name,
@@ -164,6 +168,10 @@ export async function createTestGroup(options: {
       createdBy: options.createdBy,
     })
     return { ok: true, group }
+  }
+
+  if (!options.organizationId) {
+    return { ok: false, message: 'Keine aktive Klasse.' }
   }
 
   const client = getSupabaseClient()

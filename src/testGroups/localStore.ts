@@ -83,16 +83,33 @@ export function writeDemoEntitlementGrants(grants: EntitlementGrant[]): void {
   writeJson(GRANTS_KEY, grants)
 }
 
+function demoGrantUserId(grant: EntitlementGrant): string | null {
+  if (typeof grant.userId === 'string' && grant.userId.length > 0) {
+    return grant.userId
+  }
+  return null
+}
+
+function sameDemoGrantKey(
+  item: EntitlementGrant,
+  grant: EntitlementGrant,
+): boolean {
+  const itemUser = demoGrantUserId(item)
+  const grantUser = demoGrantUserId(grant)
+  return (
+    itemUser != null &&
+    grantUser != null &&
+    itemUser === grantUser &&
+    item.source === grant.source &&
+    item.sourceRef === grant.sourceRef &&
+    item.planId === grant.planId
+  )
+}
+
 export function upsertDemoEntitlementGrant(grant: EntitlementGrant): void {
   const existing = readDemoEntitlementGrants()
   const next = existing.filter(
-    (item) =>
-      !(
-        item.source === grant.source &&
-        item.sourceRef === grant.sourceRef &&
-        item.planId === grant.planId &&
-        !item.revokedAt
-      ),
+    (item) => !(sameDemoGrantKey(item, grant) && !item.revokedAt),
   )
   next.push(grant)
   writeDemoEntitlementGrants(next)
@@ -108,12 +125,10 @@ export function revokeDemoTestGroupGrant(
       grant.source === 'test_group' &&
       grant.sourceRef === testGroupId &&
       grant.planId === 'ultra' &&
-      !grant.revokedAt
+      !grant.revokedAt &&
+      demoGrantUserId(grant) === userId
     ) {
-      // Match by source_ref; demo grants don't store userId — filter via id prefix.
-      if (grant.id.includes(userId) || grant.id.startsWith(`tg-${testGroupId}`)) {
-        return { ...grant, revokedAt: now }
-      }
+      return { ...grant, revokedAt: now }
     }
     return grant
   })
@@ -225,21 +240,7 @@ export function unassignDemoMember(
         !(item.testGroupId === testGroupId && item.userId === userId),
     ),
   )
-  const now = new Date().toISOString()
-  writeDemoEntitlementGrants(
-    readDemoEntitlementGrants().map((grant) => {
-      if (
-        grant.source === 'test_group' &&
-        grant.sourceRef === testGroupId &&
-        grant.planId === 'ultra' &&
-        !grant.revokedAt &&
-        grant.id.includes(userId)
-      ) {
-        return { ...grant, revokedAt: now }
-      }
-      return grant
-    }),
-  )
+  revokeDemoTestGroupGrant(userId, testGroupId)
 }
 
 export function activateDemoTestGroup(

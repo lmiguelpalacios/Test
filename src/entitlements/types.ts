@@ -16,6 +16,8 @@ export interface EntitlementGrant {
   startsAt: string
   endsAt: string | null
   revokedAt: string | null
+  /** Present on demo grants so per-member upsert/revoke stays isolated. */
+  userId?: string | null
 }
 
 /** Free: one opened task id per Themenkategorie (theme id). */

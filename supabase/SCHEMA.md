@@ -16,7 +16,8 @@
 | `migrations/20261013140100_nordlicht_booking_rpcs_v1.sql` | Echte Booking-RPCs + Revoke direkter Journal/Payment-Writes |
 | `migrations/20261218120000_entitlements_v1.sql` | Migration A, **one-shot** (no IF NOT EXISTS): plans `free`\|`flow`\|`ultra`; `user_entitlements`, `free_catalog_opens`; RLS SELECT-own; `get_effective_plan` / `claim_free_catalog_task` — **repo only; no handels apply without Miguel OK** |
 | `migrations/20261218130000_stripe_entitlements.sql` | Stripe bridge: `stripe_customers`, `stripe_webhook_events` (idempotency). Writes via service_role from Pages Function webhook — **repo only; no handels apply without Miguel OK** |
-| `migrations/20261218140000_test_groups.sql` | Test cohorts: `test_groups`, `test_group_members`; RPCs create/assign/unassign/activate; activate grants Ultra 3 months via `user_entitlements` `source=test_group` (not Stripe). Flow lifetime independent — **repo only; no handels apply without Miguel OK** |
+| `migrations/20261218140000_test_groups.sql` | Test cohorts: `test_groups`, `test_group_members`; RPCs create/assign/unassign/activate; activate grants Ultra 3 months via `user_entitlements` `source=test_group` (not Stripe). Re-assign after revoke un-revokes the same row. Flow lifetime independent — **repo only; no handels apply without Miguel OK** |
+| `sql/local_review/50_test_groups_grant_reassign.sql` | Local-only: assign → activate → remove → re-assign leaves exactly one active `test_group` Ultra grant; Stripe rows untouched |
 | `sql/rpc_booking_stubs.sql` | Rest-Stubs (goods/learning/import); Kern-RPCs in Migration |
 | `sql/security_checks.sql` | Prüfabfragen für isolierte Review-DB |
 | Store-Spiegel | `/cursor/stores/self/docs/supabase-schema-v1.md` |

@@ -42,6 +42,13 @@ comment on table public.test_groups is
 comment on column public.test_groups.ultra_ends_at is
   'Activation + 3 months. Matching entitlement rows share this ends_at.';
 
+-- One active test_group Ultra row per user + cohort (revoked rows may remain).
+create unique index user_entitlements_active_test_group_uidx
+  on public.user_entitlements (user_id, source_ref)
+  where source = 'test_group'
+    and source_ref is not null
+    and revoked_at is null;
+
 -- ---------------------------------------------------------------------------
 -- test_group_members — assigned users
 -- ---------------------------------------------------------------------------
@@ -105,6 +112,7 @@ set search_path = public
 as $$
 declare
   v_source_ref text := p_test_group_id::text;
+  v_revoked_id uuid;
 begin
   -- Idempotent: refresh ends_at on existing active test_group grant for this cohort.
   update public.user_entitlements e
@@ -124,6 +132,38 @@ begin
     and e.revoked_at is null;
 
   if found then
+    return;
+  end if;
+
+  -- Re-assign after unassign: revive the latest revoked test_group Ultra row.
+  -- Never touches source <> 'test_group' or other users.
+  select e.id
+  into v_revoked_id
+  from public.user_entitlements e
+  where e.user_id = p_user_id
+    and e.source = 'test_group'
+    and e.source_ref = v_source_ref
+    and e.plan_id = 'ultra'
+    and e.revoked_at is not null
+  order by e.revoked_at desc, e.updated_at desc
+  limit 1
+  for update;
+
+  if v_revoked_id is not null then
+    update public.user_entitlements e
+    set
+      revoked_at = null,
+      starts_at = p_starts_at,
+      ends_at = p_ends_at,
+      organization_id = p_organization_id,
+      updated_at = now(),
+      metadata = coalesce(e.metadata, '{}'::jsonb) || jsonb_build_object(
+        'test_group_id', p_test_group_id,
+        'grant_kind', 'test_group_ultra'
+      )
+    where e.id = v_revoked_id
+      and e.user_id = p_user_id
+      and e.source = 'test_group';
     return;
   end if;
 
