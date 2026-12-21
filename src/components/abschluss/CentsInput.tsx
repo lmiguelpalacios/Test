@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatCents, parseEuroInput } from '../../accounting/money'
 
 interface CentsInputProps {
@@ -9,7 +9,7 @@ interface CentsInputProps {
   allowNegative?: boolean
 }
 
-/** Euro-Eingabe ↔ Cent; leeres Feld = 0. */
+/** Euro-Eingabe ↔ Cent; leeres Feld = 0. Tippen bleibt unformatiert bis zum Verlassen. */
 export function CentsInput({
   valueCents,
   onChange,
@@ -18,9 +18,10 @@ export function CentsInput({
   allowNegative = true,
 }: CentsInputProps) {
   const [text, setText] = useState(() => formatInput(valueCents))
+  const focused = useRef(false)
 
   useEffect(() => {
-    setText(formatInput(valueCents))
+    if (!focused.current) setText(formatInput(valueCents))
   }, [valueCents])
 
   return (
@@ -30,6 +31,9 @@ export function CentsInput({
       className="cents-input"
       inputMode="decimal"
       value={text}
+      onFocus={() => {
+        focused.current = true
+      }}
       onChange={(event) => {
         const next = event.target.value
         setText(next)
@@ -42,7 +46,16 @@ export function CentsInput({
         if (!allowNegative && parsed < 0) return
         onChange(parsed)
       }}
-      onBlur={() => setText(formatInput(valueCents))}
+      onBlur={() => {
+        focused.current = false
+        const parsed = parseEuroInput(text)
+        if (parsed !== null && (allowNegative || parsed >= 0)) {
+          onChange(parsed)
+          setText(formatInput(parsed))
+          return
+        }
+        setText(formatInput(valueCents))
+      }}
     />
   )
 }

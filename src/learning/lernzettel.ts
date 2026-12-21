@@ -468,28 +468,91 @@ export const LERNZETTEL: Lernzettel[] = [
   {
     id: 'bwl-kennzahlen',
     title: 'BWL-Kennzahlen',
-    kicker: 'Ausblick',
+    kicker: 'Auswertung',
     merksatz:
-      'Kennzahlen verdichten Bilanz und GuV. Sie ersetzen keine Buchung: zuerst müssen Bestand und Erfolg korrekt stehen, danach lassen sich Quoten und Liquidität lesen.',
+      'Kennzahlen verdichten Bilanz und GuV. Zuerst müssen Bestand und Erfolg korrekt stehen, danach lassen sich Kapitalstruktur, Anlagendeckung, Liquidität und Rentabilität lesen. Jede Formel ist Zähler geteilt durch Nenner, meist mal 100.',
     rules: [
       {
         kind: 'formula',
         title: 'Eigenkapitalquote',
-        numerator: 'Eigenkapital 300 (ggf. mit 335)',
+        numerator: 'Eigenkapital 300',
         denominator: 'Gesamtkapital (Bilanzsumme)',
-        note: 'Eigenkapitalquote = Eigenkapital / Gesamtkapital. Je höher die Quote, desto unabhängiger ist das Unternehmen von Gläubigern.',
+        note: 'Eigenkapitalquote = Eigenkapital / Gesamtkapital × 100. Beispiel: 55.000 / 100.000 × 100 = 55,0 %. Je höher die Quote, desto unabhängiger ist das Unternehmen von Gläubigern.',
+      },
+      {
+        kind: 'formula',
+        title: 'Fremdkapitalquote',
+        numerator: 'Fremdkapital, z. B. 42 + 44',
+        denominator: 'Gesamtkapital (Bilanzsumme)',
+        note: 'Fremdkapitalquote = Fremdkapital / Gesamtkapital × 100. Beispiel: 45.000 / 100.000 × 100 = 45,0 %. Eigenkapitalquote und Fremdkapitalquote ergeben zusammen 100 %.',
+      },
+      {
+        kind: 'formula',
+        title: 'Verschuldungsgrad',
+        numerator: 'Fremdkapital',
+        denominator: 'Eigenkapital',
+        note: 'Verschuldungsgrad = Fremdkapital / Eigenkapital × 100. Beispiel: 45.000 / 55.000 × 100 = 81,8 %. Unter 100 % übersteigt das Eigenkapital das Fremdkapital.',
+      },
+      {
+        kind: 'formula',
+        title: 'Deckungsgrad A (Anlagendeckung I)',
+        numerator: 'Eigenkapital',
+        denominator: 'Anlagevermögen',
+        note: 'Deckungsgrad A = Eigenkapital / Anlagevermögen × 100. Beispiel: 48.000 / 80.000 × 100 = 60,0 %. Unter 100 % deckt das Eigenkapital das Anlagevermögen nicht allein.',
+      },
+      {
+        kind: 'formula',
+        title: 'Deckungsgrad B (Anlagendeckung II)',
+        numerator: 'Eigenkapital + langfristiges Fremdkapital 42',
+        denominator: 'Anlagevermögen',
+        note: 'Deckungsgrad B = (Eigenkapital + langfristiges Fremdkapital) / Anlagevermögen × 100. Beispiel: (55.000 + 30.000) / 40.000 × 100 = 212,5 %. Über 100 % ist die goldene Bilanzregel im weiteren Sinn erfüllt.',
       },
       {
         kind: 'formula',
         title: 'Liquidität 1. Grades',
         numerator: 'Flüssige Mittel 280 Bank + 282 Kasse',
-        denominator: 'kurzfristige Verbindlichkeiten, z. B. 44',
-        note: 'Liquidität 1. Grades = liquide Mittel / kurzfristige Verbindlichkeiten. Die Kennzahl misst, ob fällige Schulden sofort zahlbar sind.',
+        denominator: 'kurzfristige Verbindlichkeiten 44',
+        note: 'Liquidität 1. Grades = flüssige Mittel / kurzfristige Verbindlichkeiten × 100. Beispiel: 10.000 / 30.000 × 100 = 33,3 %. Die Kennzahl misst die sofortige Zahlungsfähigkeit.',
+      },
+      {
+        kind: 'formula',
+        title: 'Liquidität 2. Grades',
+        numerator: 'Flüssige Mittel + kurzfristige Forderungen 240',
+        denominator: 'kurzfristige Verbindlichkeiten 44',
+        note: 'Liquidität 2. Grades = (flüssige Mittel + Forderungen) / kurzfristige Verbindlichkeiten × 100. Beispiel: 42.000 / 15.000 × 100 = 280,0 %.',
+      },
+      {
+        kind: 'formula',
+        title: 'Liquidität 3. Grades',
+        numerator: 'Umlaufvermögen',
+        denominator: 'kurzfristige Verbindlichkeiten 44',
+        note: 'Liquidität 3. Grades = Umlaufvermögen / kurzfristige Verbindlichkeiten × 100. Beispiel: 40.000 / 30.000 × 100 = 133,3 %. Vorräte zählen mit, sind aber nicht sofort zahlungswirksam.',
+      },
+      {
+        kind: 'formula',
+        title: 'Eigenkapitalrentabilität',
+        numerator: 'Jahresüberschuss',
+        denominator: 'Eigenkapital',
+        note: 'Eigenkapitalrentabilität = Jahresüberschuss / Eigenkapital × 100. Beispiel: 27.000 / 55.000 × 100 = 49,1 %.',
+      },
+      {
+        kind: 'formula',
+        title: 'Gesamtkapitalrentabilität',
+        numerator: 'Jahresüberschuss + Fremdkapitalzinsen 751',
+        denominator: 'Gesamtkapital (Bilanzsumme)',
+        note: 'Gesamtkapitalrentabilität = (Jahresüberschuss + Zinsaufwand) / Gesamtkapital × 100. Beispiel: (17.800 + 4.200) / 120.000 × 100 = 18,3 %.',
+      },
+      {
+        kind: 'formula',
+        title: 'Umsatzrentabilität',
+        numerator: 'Jahresüberschuss',
+        denominator: 'Umsatzerlöse 501',
+        note: 'Umsatzrentabilität = Jahresüberschuss / Umsatzerlöse × 100. Beispiel: 27.000 / 180.000 × 100 = 15,0 %.',
       },
     ],
     example: {
       prompt:
-        'Nach der Einlage stehen 10.000,00 € auf 280 Bank und 10.000,00 € auf 300 Eigenkapital. Bilanzsumme 10.000,00 €, Eigenkapitalquote 100 %. Zugrunde liegende Buchung:',
+        'Mini-Bilanz: Eigenkapital 55.000,00 €, Gesamtkapital 100.000,00 €, Eigenkapitalquote 55,0 %. Nach der Einlage stehen 10.000,00 € auf 280 Bank und 10.000,00 € auf 300 Eigenkapital. Zugrunde liegende Buchung der Einlage:',
       entries: [
         {
           lines: [
@@ -501,13 +564,13 @@ export const LERNZETTEL: Lernzettel[] = [
     },
     pitfalls: [
       'Kennzahlen aus unfertigen Konten lesen — erst Abschluss, dann Quote.',
-      'Umsatzsteuer 480 und Vorsteuer 260 in der Liquidität vergessen oder doppelt zählen.',
-      'Eigenkapitalquote mit der Umsatzrendite verwechseln. Die eine kommt aus der Bilanz, die andere aus der GuV.',
+      'Zähler und Nenner vertauschen. Die Eigenkapitalquote teilt Eigenkapital durch Gesamtkapital, nicht umgekehrt.',
+      'Bei der Gesamtkapitalrentabilität die Zinsen 751 im Zähler vergessen.',
+      'Liquidität 1. Grades mit Liquidität 3. Grades verwechseln: Vorräte gehören erst in die dritte Stufe.',
     ],
     practicePath: '/ueben/kennzahlen',
-    practiceLabel: 'Zum Kennzahlen-Bereich',
-    accountNumbers: ['300', '335', '280', '282', '44', '480', '260'],
-    upcoming: true,
+    practiceLabel: 'Kennzahlen üben',
+    accountNumbers: ['300', '42', '44', '071', '087', '240', '280', '282', '501', '751'],
   },
 ]
 

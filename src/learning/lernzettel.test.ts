@@ -87,10 +87,21 @@ describe('Lernzettel-Sammlung', () => {
     const sheet = getLernzettel('bwl-kennzahlen')!
     expect(sheet.rules.map((rule) => rule.title)).toEqual([
       'Eigenkapitalquote',
+      'Fremdkapitalquote',
+      'Verschuldungsgrad',
+      'Deckungsgrad A (Anlagendeckung I)',
+      'Deckungsgrad B (Anlagendeckung II)',
       'Liquidität 1. Grades',
+      'Liquidität 2. Grades',
+      'Liquidität 3. Grades',
+      'Eigenkapitalrentabilität',
+      'Gesamtkapitalrentabilität',
+      'Umsatzrentabilität',
     ])
     expect(sheet.rules.every(isFormulaRule)).toBe(true)
     expect(sheet.rules.some(isBookingRule)).toBe(false)
+    expect(sheet.upcoming).toBeUndefined()
+    expect(sheet.practicePath).toBe('/ueben/kennzahlen')
 
     const html = render(createElement(LernzettelSheet, { sheet }))
     const rulesHtml = html.split('Konkretes Beispiel')[0] ?? html
@@ -98,10 +109,13 @@ describe('Lernzettel-Sammlung', () => {
     expect(rulesHtml).toContain('Zähler')
     expect(rulesHtml).toContain('Nenner')
     expect(rulesHtml).toContain('Eigenkapitalquote = Eigenkapital / Gesamtkapital')
+    expect(rulesHtml).toContain('Deckungsgrad B')
+    expect(rulesHtml).toContain('Gesamtkapitalrentabilität')
     expect(rulesHtml).not.toContain('Nächster Schritt')
     expect(rulesHtml).not.toContain('>Soll<')
     expect(rulesHtml).not.toContain('>Haben<')
     expect(rulesHtml).not.toContain('soll-haben-tag')
+    expect(html).not.toContain('Übungen folgen im nächsten Schritt')
   })
 
   it('zeigt den vollständigen Kontenabschluss mit drei ausgeglichenen Buchungen', () => {

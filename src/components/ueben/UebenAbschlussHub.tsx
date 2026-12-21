@@ -4,7 +4,13 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useAccounting } from '../../accounting/AccountingContext'
 import { EXERCISE_DIFFICULTY_LABELS, EXERCISE_TYPE_LABELS } from '../../learning/catalog'
 import {
+  ABSCHLUSS_EXERCISES,
+  ABSCHLUSS_TOPIC_LABELS,
+  abschlussExercisePath,
+} from '../../learning/abschlussExercises'
+import {
   countCompleted,
+  countCompletedIds,
   listAbschlussPracticeTasks,
   practiceTaskPath,
   UEBEN_HUB_PATH,
@@ -15,8 +21,14 @@ import { PageHeader } from '../PageHeader'
 
 export function UebenAbschlussHub() {
   const { learning, persistWarning } = useAccounting()
-  const tasks = useMemo(() => listAbschlussPracticeTasks(), [])
-  const completed = countCompleted(tasks, learning)
+  const catalogTasks = useMemo(() => listAbschlussPracticeTasks(), [])
+  const catalogCompleted = countCompleted(catalogTasks, learning)
+  const interactiveCompleted = countCompletedIds(
+    ABSCHLUSS_EXERCISES.map((task) => task.id),
+    learning,
+  )
+  const total = catalogTasks.length + ABSCHLUSS_EXERCISES.length
+  const completed = catalogCompleted + interactiveCompleted
   const progressById = useMemo(
     () => new Map(learning.progress.map((item) => [item.taskId, item])),
     [learning.progress],
@@ -27,7 +39,7 @@ export function UebenAbschlussHub() {
       <DemoBanner detail={persistWarning} />
       <PageHeader
         title="Kontenabschluss, GuV & Bilanz"
-        subtitle={`${tasks.length} vorhandene Aufgaben · ${completed} abgeschlossen`}
+        subtitle={`${total} Aufgaben · ${completed} abgeschlossen`}
         actions={
           <Link to={UEBEN_HUB_PATH} className="btn btn-secondary">
             <ArrowLeft size={16} aria-hidden />
@@ -42,7 +54,8 @@ export function UebenAbschlussHub() {
         </header>
         <p className="learn-prose">
           Der bestehende Trainingsfall schließt das Journal über GuV und Schlussbilanz.
-          Interaktive Katalogaufgaben zu T-Konten, GuV und Bilanz folgen darunter.
+          Die interaktiven Aufgaben darunter üben Kontenabschluss, GuV und Bilanzierung
+          mit dem Schulkontenrahmen.
         </p>
         <Link to="/berichte/abschluss" className="btn btn-primary">
           Abschluss üben
@@ -52,13 +65,47 @@ export function UebenAbschlussHub() {
 
       <section className="surface-block">
         <header className="surface-header">
+          <h2 className="surface-title">Interaktive Abschlussaufgaben</h2>
+        </header>
+        <p className="learn-prose">
+          {ABSCHLUSS_EXERCISES.length} Aufgaben von einfach bis schwer ·{' '}
+          {interactiveCompleted} abgeschlossen
+        </p>
+        <ul className="unit-list">
+          {ABSCHLUSS_EXERCISES.map((task) => {
+            const progress = progressById.get(task.id)
+            return (
+              <li key={task.id}>
+                <Link to={abschlussExercisePath(task.id)} className="unit-row">
+                  <div className="unit-row-main">
+                    <p className="unit-row-title">{task.title}</p>
+                    <p className="unit-row-meta">
+                      {ABSCHLUSS_TOPIC_LABELS[task.topic]} ·{' '}
+                      {EXERCISE_DIFFICULTY_LABELS[task.difficulty]}
+                      {progress?.completed
+                        ? ' · abgeschlossen'
+                        : progress
+                          ? ` · ${progress.attempts}× versucht`
+                          : ''}
+                    </p>
+                  </div>
+                  <ArrowRight size={18} aria-hidden />
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
+      <section className="surface-block">
+        <header className="surface-header">
           <h2 className="surface-title">Vorhandene Abschlussaufgaben</h2>
         </header>
-        {tasks.length === 0 ? (
+        {catalogTasks.length === 0 ? (
           <p className="panel-note">Noch keine Abschlussaufgaben im Katalog.</p>
         ) : (
           <ul className="unit-list">
-            {tasks.map((task) => {
+            {catalogTasks.map((task) => {
               const progress = progressById.get(task.id)
               return (
                 <li key={task.id}>
@@ -83,16 +130,6 @@ export function UebenAbschlussHub() {
             })}
           </ul>
         )}
-      </section>
-
-      <section className="surface-block ueben-slot" aria-label="Nächster Ausbau">
-        <header className="surface-header">
-          <h2 className="surface-title">Interaktive Abschlussaufgaben</h2>
-        </header>
-        <p className="learn-prose">
-          Dieser Bereich ist für die nächsten Kontenabschluss-, GuV- und Bilanzaufgaben
-          vorbereitet. Die bestehenden URLs der Katalogaufgaben bleiben unverändert.
-        </p>
       </section>
     </div>
   )
