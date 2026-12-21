@@ -10,8 +10,22 @@ export function eurosToCents(euros: number): Cents {
 }
 
 export function parseEuroInput(value: string): Cents | null {
-  const normalized = value.trim().replace(/\s/g, '').replace(',', '.')
+  let normalized = value.trim().replace(/\s/g, '').replace('€', '')
   if (normalized === '') return null
+
+  const hasComma = normalized.includes(',')
+  const hasDot = normalized.includes('.')
+  if (hasComma && hasDot) {
+    // Deutsche Schreibweise: 18.400,00
+    if (!/^-?\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(normalized)) return null
+    normalized = normalized.replace(/\./g, '').replace(',', '.')
+  } else if (hasComma) {
+    normalized = normalized.replace(',', '.')
+  } else if (/^-?\d{1,3}(\.\d{3})+$/.test(normalized)) {
+    // 18.400 ohne Nachkommastellen = Tausenderpunkt
+    normalized = normalized.replace(/\./g, '')
+  }
+
   if (!/^-?\d+(\.\d{1,2})?$/.test(normalized)) return null
   const euros = Number(normalized)
   if (!Number.isFinite(euros)) return null

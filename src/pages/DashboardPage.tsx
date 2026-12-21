@@ -11,6 +11,7 @@ import { DemoBanner } from '../components/DemoBanner'
 import { useAccounting } from '../accounting/AccountingContext'
 import { companyInfo } from '../data/demo-data'
 import { buildPracticeCatalog } from '../learning/catalog'
+import { practiceProgressTarget } from '../learning/uebenHub'
 import {
   buildCurriculum,
   lastTouchedUnit,
@@ -229,12 +230,16 @@ export function DashboardPage() {
             <ul className="activity-plain">
               {recentProgress.map((item) => {
                 const task = catalog.find((entry) => entry.id === item.taskId)
+                const extra = practiceProgressTarget(item.taskId)
                 return (
                   <li key={item.taskId}>
-                    <Link to={`/ueben/aufgaben/${item.taskId}`} className="activity-plain-link">
+                    <Link
+                      to={task ? `/ueben/aufgaben/${item.taskId}` : extra.path}
+                      className="activity-plain-link"
+                    >
                       <span>
                         <span className="activity-plain-title">
-                          {task?.title ?? item.taskId}
+                          {task?.title ?? extra.title ?? item.taskId}
                         </span>
                         <span className="activity-plain-meta">
                           {item.completed ? 'Abgeschlossen' : `${item.attempts}× versucht`}

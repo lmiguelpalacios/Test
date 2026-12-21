@@ -57,7 +57,9 @@ import {
   UebenOverviewPage,
   UebenBuchungssaetzePage,
   UebenAbschlussPage,
+  UebenAbschlussTaskPage,
   UebenKennzahlenPage,
+  UebenKennzahlenTaskPage,
   UebenThemaVorschlagenPage,
   UebenThemeOverviewPage,
   UebenCatalogTaskPage,
@@ -101,7 +103,9 @@ export default function App() {
                       <Route index element={<UebenOverviewPage />} />
                       <Route path="buchungssaetze" element={<UebenBuchungssaetzePage />} />
                       <Route path="abschluss" element={<UebenAbschlussPage />} />
+                      <Route path="abschluss/:taskId" element={<UebenAbschlussTaskPage />} />
                       <Route path="kennzahlen" element={<UebenKennzahlenPage />} />
+                      <Route path="kennzahlen/:taskId" element={<UebenKennzahlenTaskPage />} />
                       <Route
                         path="thema-vorschlagen"
                         element={<UebenThemaVorschlagenPage />}

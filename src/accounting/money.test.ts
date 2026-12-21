@@ -14,7 +14,9 @@ describe('money (Cent-Arithmetik)', () => {
   })
 
   it('parst deutsche und punktierte Eingaben', () => {
-    expect(parseEuroInput('1.234,56')).toBeNull()
+    expect(parseEuroInput('1.234,56')).toBe(123456)
+    expect(parseEuroInput('18.400,00')).toBe(1_840_000)
+    expect(parseEuroInput('18.400')).toBe(1_840_000)
     expect(parseEuroInput('1234,56')).toBe(123456)
     expect(parseEuroInput('99.5')).toBe(9950)
     expect(parseEuroInput('')).toBeNull()

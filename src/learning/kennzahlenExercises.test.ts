@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import {
+  emptyKennzahlenAnswer,
+  evaluateKennzahlenExercise,
+  KENNZAHLEN_EXERCISES,
+  KENNZAHL_FORMULAS,
+  miniBalanceIsBalanced,
+  miniBalanceSum,
+  miniGuvMatches,
+  sheetStructureHolds,
+  unknownKennzahlenAccounts,
+} from './kennzahlenExercises'
+import { formatDecimalDe } from './practiceNumbers'
+
+describe('Kennzahlen-Übungskatalog', () => {
+  it('deckt alle geforderten Kennzahlen mit mindestens acht Aufgaben ab', () => {
+    expect(KENNZAHLEN_EXERCISES.length).toBeGreaterThanOrEqual(10)
+    const covered = new Set(KENNZAHLEN_EXERCISES.map((task) => task.kennzahl))
+    for (const id of Object.keys(KENNZAHL_FORMULAS)) {
+      expect(covered.has(id as keyof typeof KENNZAHL_FORMULAS), id).toBe(true)
+    }
+    expect(KENNZAHLEN_EXERCISES.some((task) => task.difficulty === 'leicht')).toBe(true)
+    expect(KENNZAHLEN_EXERCISES.some((task) => task.difficulty === 'schwer')).toBe(true)
+  })
+
+  it('hält Mini-Bilanzen, GuV und Schulkonten konsistent', () => {
+    for (const task of KENNZAHLEN_EXERCISES) {
+      expect(miniBalanceIsBalanced(task.bilanz), task.id).toBe(true)
+      expect(sheetStructureHolds(task.bilanz), task.id).toBe(true)
+      expect(unknownKennzahlenAccounts(task), task.id).toEqual([])
+      expect(task.denominatorCents).toBeGreaterThan(0)
+      expect(task.prompt.length).toBeGreaterThan(40)
+      expect(task.explanation.length).toBeGreaterThan(40)
+      if (task.guv) expect(miniGuvMatches(task.guv), task.id).toBe(true)
+    }
+    expect(miniBalanceSum(KENNZAHLEN_EXERCISES[0]!.bilanz)).toBe(10_000_000)
+  })
+
+  it('prüft die hinterlegten Formeln gegen die Mini-Daten', () => {
+    const byId = Object.fromEntries(KENNZAHLEN_EXERCISES.map((task) => [task.id, task]))
+    expect(byId['kz-01']?.roundedPercent).toBe(55)
+    expect(byId['kz-02']?.roundedPercent).toBe(45)
+    expect(byId['kz-03']?.roundedPercent).toBe(81.8)
+    expect(byId['kz-04']?.roundedPercent).toBe(60)
+    expect(byId['kz-05']?.roundedPercent).toBe(212.5)
+    expect(byId['kz-06']?.roundedPercent).toBe(33.3)
+    expect(byId['kz-07']?.roundedPercent).toBe(280)
+    expect(byId['kz-08']?.roundedPercent).toBe(133.3)
+    expect(byId['kz-09']?.roundedPercent).toBe(49.1)
+    expect(byId['kz-10']?.roundedPercent).toBe(18.3)
+    expect(byId['kz-11']?.roundedPercent).toBe(15)
+    expect(byId['kz-10']?.numeratorCents).toBe(2_200_000)
+  })
+
+  it('akzeptiert Komma, Punkt und die Rundungstoleranz', () => {
+    const task = KENNZAHLEN_EXERCISES.find((item) => item.id === 'kz-03')!
+    const base = {
+      formulaId: task.kennzahl,
+      interpretationId: task.expectedInterpretationId,
+    }
+    expect(evaluateKennzahlenExercise(task, { ...base, valueInput: '81,8' }).ok).toBe(true)
+    expect(evaluateKennzahlenExercise(task, { ...base, valueInput: '81.8' }).ok).toBe(true)
+    expect(evaluateKennzahlenExercise(task, { ...base, valueInput: '81,85' }).ok).toBe(true)
+    expect(evaluateKennzahlenExercise(task, { ...base, valueInput: '81,6' }).ok).toBe(false)
+    expect(evaluateKennzahlenExercise(task, { ...base, valueInput: 'abc' }).ok).toBe(false)
+  })
+
+  it('verlangt Formel, Wert und Deutung und liefert Rechenschritte', () => {
+    for (const task of KENNZAHLEN_EXERCISES) {
+      const ok = evaluateKennzahlenExercise(task, {
+        formulaId: task.kennzahl,
+        valueInput: formatDecimalDe(task.roundedPercent, 1),
+        interpretationId: task.expectedInterpretationId,
+      })
+      expect(ok.ok, task.id).toBe(true)
+      expect(ok.steps.some((step) => step.includes('× 100'))).toBe(true)
+
+      const empty = evaluateKennzahlenExercise(task, emptyKennzahlenAnswer())
+      expect(empty.ok, task.id).toBe(false)
+    }
+  })
+})

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import appSource from '../App.tsx?raw'
 import { UebenHubGrid } from '../components/ueben/UebenHub'
+import { createEmptyLearningState } from '../data/learning-tasks'
 import { EXERCISE_THEMES } from './catalog'
 import {
   UEBEN_ABSCHLUSS_PATH,
@@ -12,7 +13,10 @@ import {
   UEBEN_KENNZAHLEN_PATH,
   UEBEN_PRESERVED_PATHS,
   UEBEN_THEMA_VORSCHLAGEN_PATH,
+  abschlussHubCounts,
   categoryByPath,
+  hubCategoriesWithProgress,
+  kennzahlenHubCounts,
   listAbschlussPracticeTasks,
   practiceTaskPath,
 } from './uebenHub'
@@ -26,7 +30,8 @@ describe('Üben-Kategorie-Hub', () => {
       UEBEN_THEMA_VORSCHLAGEN_PATH,
     ])
     expect(categoryByPath('/ueben/buchungssaetze')?.title).toBe('Buchungssätze')
-    expect(categoryByPath('/ueben/kennzahlen')?.status).toBe('upcoming')
+    expect(categoryByPath('/ueben/abschluss')?.status).toBe('ready')
+    expect(categoryByPath('/ueben/kennzahlen')?.status).toBe('ready')
     expect(categoryByPath('/ueben/thema-vorschlagen')?.status).toBe('upcoming')
   })
 
@@ -43,6 +48,19 @@ describe('Üben-Kategorie-Hub', () => {
     expect(html).toContain('href="/ueben/kennzahlen"')
     expect(html).toContain('href="/ueben/thema-vorschlagen"')
     expect(html).not.toContain('href="/ueben/themen/grundlagen"')
+  })
+
+  it('zeigt auf den Hub-Kacheln die echten Abschluss- und Kennzahlenstände', () => {
+    const learning = createEmptyLearningState()
+    const html = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(UebenHubGrid, { categories: hubCategoriesWithProgress(learning) }),
+      ),
+    )
+    expect(html).toContain(`0/${abschlussHubCounts(learning).total} abgeschlossen`)
+    expect(html).toContain(`0/${kennzahlenHubCounts(learning).total} abgeschlossen`)
   })
 
   it('sammelt vorhandene Abschlussaufgaben und behält ihre Katalog-URLs', () => {
@@ -79,7 +97,9 @@ describe('Üben-Kategorie-Hub', () => {
     expect(app).toContain('path="aufgaben/:taskId"')
     expect(app).toContain('path="buchungssaetze"')
     expect(app).toContain('path="abschluss"')
+    expect(app).toContain('path="abschluss/:taskId"')
     expect(app).toContain('path="kennzahlen"')
+    expect(app).toContain('path="kennzahlen/:taskId"')
     expect(app).toContain('path="thema-vorschlagen"')
     expect(app).toContain('path="schule"')
   })

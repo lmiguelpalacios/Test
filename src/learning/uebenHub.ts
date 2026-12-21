@@ -1,5 +1,7 @@
 import type { LearningState } from '../types/learning'
+import { ABSCHLUSS_EXERCISES } from './abschlussExercises'
 import { buildPracticeCatalog, type PracticeTask } from './catalog'
+import { KENNZAHLEN_EXERCISES } from './kennzahlenExercises'
 
 export const UEBEN_HUB_PATH = '/ueben'
 export const UEBEN_BUCHUNGSSAETZE_PATH = '/ueben/buchungssaetze'
@@ -52,19 +54,19 @@ export const UEBEN_HUB_CATEGORIES: UebenHubCategory[] = [
     id: 'abschluss',
     title: 'Kontenabschluss, GuV & Bilanz',
     description:
-      'T-Konten, GuV, Bilanz und der geführte Abschluss. Interaktive Abschlussaufgaben folgen im nächsten Schritt.',
+      'Kontenabschluss über 801 und 802, GuV-Ergebnis, Bilanzstruktur und Bilanzveränderungen.',
     path: UEBEN_ABSCHLUSS_PATH,
-    status: 'partial',
-    statusLabel: 'Vorhandene Aufgaben · Ausbau folgt',
+    status: 'ready',
+    statusLabel: 'Aufgaben bereit',
   },
   {
     id: 'kennzahlen',
     title: 'BWL-Kennzahlen',
     description:
-      'Quoten, Liquidität und weitere Kennzahlen. Die Übungen kommen im nächsten Schritt.',
+      'Kapitalstruktur, Anlagendeckung, Liquidität und Rentabilität aus Mini-Bilanz und GuV.',
     path: UEBEN_KENNZAHLEN_PATH,
-    status: 'upcoming',
-    statusLabel: 'Bereit für den nächsten Schritt',
+    status: 'ready',
+    statusLabel: 'Aufgaben bereit',
   },
   {
     id: 'thema-vorschlagen',
@@ -93,10 +95,79 @@ export function countCompleted(
   tasks: readonly PracticeTask[],
   learning: LearningState,
 ): number {
+  return countCompletedIds(
+    tasks.map((task) => task.id),
+    learning,
+  )
+}
+
+export function countCompletedIds(
+  ids: readonly string[],
+  learning: LearningState,
+): number {
   const done = new Set(
     learning.progress.filter((item) => item.completed).map((item) => item.taskId),
   )
-  return tasks.filter((task) => done.has(task.id)).length
+  return ids.filter((id) => done.has(id)).length
+}
+
+export function listAbschlussInteractiveIds(): string[] {
+  return ABSCHLUSS_EXERCISES.map((task) => task.id)
+}
+
+export function listKennzahlenTaskIds(): string[] {
+  return KENNZAHLEN_EXERCISES.map((task) => task.id)
+}
+
+export function abschlussHubCounts(learning: LearningState): {
+  total: number
+  completed: number
+} {
+  const catalog = listAbschlussPracticeTasks()
+  const ids = [...catalog.map((task) => task.id), ...listAbschlussInteractiveIds()]
+  return { total: ids.length, completed: countCompletedIds(ids, learning) }
+}
+
+export function kennzahlenHubCounts(learning: LearningState): {
+  total: number
+  completed: number
+} {
+  const ids = listKennzahlenTaskIds()
+  return { total: ids.length, completed: countCompletedIds(ids, learning) }
+}
+
+export function hubCategoriesWithProgress(
+  learning: LearningState,
+): UebenHubCategory[] {
+  const abschluss = abschlussHubCounts(learning)
+  const kennzahlen = kennzahlenHubCounts(learning)
+  return UEBEN_HUB_CATEGORIES.map((category) => {
+    if (category.id === 'abschluss') {
+      return {
+        ...category,
+        statusLabel: `${abschluss.completed}/${abschluss.total} abgeschlossen`,
+      }
+    }
+    if (category.id === 'kennzahlen') {
+      return {
+        ...category,
+        statusLabel: `${kennzahlen.completed}/${kennzahlen.total} abgeschlossen`,
+      }
+    }
+    return category
+  })
+}
+
+export function practiceProgressTarget(taskId: string): { title?: string; path: string } {
+  const abschluss = ABSCHLUSS_EXERCISES.find((task) => task.id === taskId)
+  if (abschluss) {
+    return { title: abschluss.title, path: `/ueben/abschluss/${abschluss.id}` }
+  }
+  const kennzahl = KENNZAHLEN_EXERCISES.find((task) => task.id === taskId)
+  if (kennzahl) {
+    return { title: kennzahl.title, path: `/ueben/kennzahlen/${kennzahl.id}` }
+  }
+  return { path: `/ueben/aufgaben/${taskId}` }
 }
 
 export function practiceTaskPath(task: PracticeTask): string {

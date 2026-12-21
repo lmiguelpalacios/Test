@@ -1,0 +1,25 @@
+import type { PracticeCheckResult } from '../../learning/practiceCheck'
+
+export function PracticeFeedback({ result }: { result: PracticeCheckResult }) {
+  return (
+    <div
+      className={result.ok ? 'practice-feedback is-ok' : 'practice-feedback is-bad'}
+      role="status"
+    >
+      <p className="practice-feedback-lead">{result.feedback}</p>
+      <div className="learn-explain">
+        <p className="learn-explain-label">Erklärung</p>
+        <p className="learn-prose">{result.explanation}</p>
+        {result.ok ? (
+          <ol className="practice-steps">
+            {result.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        ) : (
+          <p className="panel-note">Die vollständigen Rechenschritte erscheinen nach der richtigen Lösung.</p>
+        )}
+      </div>
+    </div>
+  )
+}

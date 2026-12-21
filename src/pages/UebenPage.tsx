@@ -2,7 +2,9 @@ import { Outlet } from 'react-router-dom'
 import { UebenHub } from '../components/ueben/UebenHub'
 import { UebenOverview } from '../components/ueben/UebenOverview'
 import { UebenAbschlussHub } from '../components/ueben/UebenAbschlussHub'
+import { AbschlussExercisePage } from '../components/ueben/AbschlussExercisePage'
 import { UebenKennzahlenHub } from '../components/ueben/UebenKennzahlenHub'
+import { KennzahlenExercisePage } from '../components/ueben/KennzahlenExercisePage'
 import { UebenThemaVorschlagen } from '../components/ueben/UebenThemaVorschlagen'
 import { UebenThemePage } from '../components/ueben/UebenThemePage'
 import { UebenTaskPage as CatalogTaskPage } from '../components/ueben/UebenTaskPage'
@@ -24,8 +26,16 @@ export function UebenAbschlussPage() {
   return <UebenAbschlussHub />
 }
 
+export function UebenAbschlussTaskPage() {
+  return <AbschlussExercisePage />
+}
+
 export function UebenKennzahlenPage() {
   return <UebenKennzahlenHub />
+}
+
+export function UebenKennzahlenTaskPage() {
+  return <KennzahlenExercisePage />
 }
 
 export function UebenThemaVorschlagenPage() {

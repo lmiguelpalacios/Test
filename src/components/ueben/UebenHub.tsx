@@ -3,6 +3,7 @@ import { GraduationCap } from 'lucide-react'
 import { useAccounting } from '../../accounting/AccountingContext'
 import { buildPracticeCatalog } from '../../learning/catalog'
 import {
+  hubCategoriesWithProgress,
   UEBEN_HUB_CATEGORIES,
   type UebenHubCategory,
 } from '../../learning/uebenHub'
@@ -55,7 +56,7 @@ export function UebenHub() {
           </span>
         }
       />
-      <UebenHubGrid />
+      <UebenHubGrid categories={hubCategoriesWithProgress(learning)} />
     </div>
   )
 }
