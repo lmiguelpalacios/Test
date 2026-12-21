@@ -6,16 +6,32 @@ export interface LernzettelBookingLine {
   amountCents: number
 }
 
-export interface LernzettelRule {
+export interface LernzettelBookingRule {
+  kind: 'booking'
   title: string
   soll: string
   haben: string
   note?: string
 }
 
+export interface LernzettelFormulaRule {
+  kind: 'formula'
+  title: string
+  numerator: string
+  denominator: string
+  note?: string
+}
+
+export type LernzettelRule = LernzettelBookingRule | LernzettelFormulaRule
+
+export interface LernzettelBookingEntry {
+  title?: string
+  lines: LernzettelBookingLine[]
+}
+
 export interface LernzettelExample {
   prompt: string
-  lines: LernzettelBookingLine[]
+  entries: LernzettelBookingEntry[]
 }
 
 export interface Lernzettel {
@@ -41,18 +57,21 @@ export const LERNZETTEL: Lernzettel[] = [
       'Die Inventur erfasst die Bestände, das Inventar listet sie auf, die Bilanz stellt Vermögen und Kapital gegenüber. Aktiva und Passiva müssen dieselbe Summe haben.',
     rules: [
       {
+        kind: 'booking',
         title: 'Drei Schritte',
         soll: 'Inventur = zählen, messen, wiegen',
         haben: 'Inventar = Verzeichnis mit Werten',
         note: 'Die Bilanz verdichtet das Inventar auf Aktiva (Vermögen) und Passiva (Kapital).',
       },
       {
+        kind: 'booking',
         title: 'Bilanzgleichung',
         soll: 'Aktiva: Anlage- und Umlaufvermögen',
         haben: 'Passiva: Eigenkapital und Schulden',
         note: 'Summe Aktiva = Summe Passiva. Fehlt eine Seite, stimmt die Erfassung nicht.',
       },
       {
+        kind: 'booking',
         title: 'Eröffnung über 800',
         soll: 'Aktivkonten an 800 Eröffnungsbilanz',
         haben: '800 Eröffnungsbilanz an Passivkonten',
@@ -62,12 +81,16 @@ export const LERNZETTEL: Lernzettel[] = [
     example: {
       prompt:
         'Inventur am 01.01.: Geschäftsausstattung 8.000,00 €, Forderungen 2.380,00 €, Bank 15.000,00 €, Kasse 500,00 €, Verbindlichkeiten 3.570,00 €. Eigenkapital als Rest 22.310,00 €. Eröffnung der Aktivkonten:',
-      lines: [
-        { accountNumber: '087', side: 'soll', amountCents: 800_000 },
-        { accountNumber: '240', side: 'soll', amountCents: 238_000 },
-        { accountNumber: '280', side: 'soll', amountCents: 1_500_000 },
-        { accountNumber: '282', side: 'soll', amountCents: 50_000 },
-        { accountNumber: '800', side: 'haben', amountCents: 2_588_000 },
+      entries: [
+        {
+          lines: [
+            { accountNumber: '087', side: 'soll', amountCents: 800_000 },
+            { accountNumber: '240', side: 'soll', amountCents: 238_000 },
+            { accountNumber: '280', side: 'soll', amountCents: 1_500_000 },
+            { accountNumber: '282', side: 'soll', amountCents: 50_000 },
+            { accountNumber: '800', side: 'haben', amountCents: 2_588_000 },
+          ],
+        },
       ],
     },
     pitfalls: [
@@ -87,18 +110,21 @@ export const LERNZETTEL: Lernzettel[] = [
       'Bestandskonten führen Anfangsbestand und Endbestand. Aktivkonten mehren sich im Soll, Passivkonten mehren sich im Haben.',
     rules: [
       {
+        kind: 'booking',
         title: 'Aktivkonto',
         soll: 'Anfangsbestand und Zugänge',
         haben: 'Abgänge und Schlussbestand (SBK 801)',
         note: 'Beispiele: 280 Bank, 282 Kasse, 240 Forderungen, 087 Geschäftsausstattung.',
       },
       {
+        kind: 'booking',
         title: 'Passivkonto',
         soll: 'Abgänge und Schlussbestand (SBK 801)',
         haben: 'Anfangsbestand und Zugänge',
         note: 'Beispiele: 300 Eigenkapital, 44 Verbindlichkeiten, 480 Umsatzsteuer.',
       },
       {
+        kind: 'booking',
         title: 'Aktiv-Passiv-Mehrung',
         soll: 'Aktivkonto nimmt zu',
         haben: 'Passivkonto nimmt zu',
@@ -107,9 +133,13 @@ export const LERNZETTEL: Lernzettel[] = [
     ],
     example: {
       prompt: 'Bareinlage 10.000,00 € auf das Bankkonto. Bank steigt, Eigenkapital steigt.',
-      lines: [
-        { accountNumber: '280', side: 'soll', amountCents: 1_000_000 },
-        { accountNumber: '300', side: 'haben', amountCents: 1_000_000 },
+      entries: [
+        {
+          lines: [
+            { accountNumber: '280', side: 'soll', amountCents: 1_000_000 },
+            { accountNumber: '300', side: 'haben', amountCents: 1_000_000 },
+          ],
+        },
       ],
     },
     pitfalls: [
@@ -129,18 +159,21 @@ export const LERNZETTEL: Lernzettel[] = [
       'Aufwandskonten stehen im Soll, Ertragskonten im Haben. Am Periodenende gehen sie über die GuV (802) und verändern das Eigenkapital.',
     rules: [
       {
+        kind: 'booking',
         title: 'Aufwandskonto',
         soll: 'Aufwand entsteht',
         haben: 'Abschluss über 802 G+V',
         note: 'Beispiele: 670 Mieten, 608 Handelswaren, 650 Abschreibungen, 680 Büromaterial.',
       },
       {
+        kind: 'booking',
         title: 'Ertragskonto',
         soll: 'Abschluss über 802 G+V',
         haben: 'Ertrag entsteht',
         note: 'Beispiele: 501 Umsatzerlöse Handelswaren, 500 Umsatzerlöse Erzeugnisse, 571 Zinserträge.',
       },
       {
+        kind: 'booking',
         title: 'Erfolgswirksamer Zahlungsausgang',
         soll: 'Aufwandskonto',
         haben: '280 Bank oder 282 Kasse',
@@ -149,9 +182,13 @@ export const LERNZETTEL: Lernzettel[] = [
     ],
     example: {
       prompt: 'Büromiete 1.200,00 € ohne Umsatzsteuer per Bank. Aufwand steigt, Bank sinkt.',
-      lines: [
-        { accountNumber: '670', side: 'soll', amountCents: 120_000 },
-        { accountNumber: '280', side: 'haben', amountCents: 120_000 },
+      entries: [
+        {
+          lines: [
+            { accountNumber: '670', side: 'soll', amountCents: 120_000 },
+            { accountNumber: '280', side: 'haben', amountCents: 120_000 },
+          ],
+        },
       ],
     },
     pitfalls: [
@@ -171,18 +208,21 @@ export const LERNZETTEL: Lernzettel[] = [
       'Keine Buchung ohne Beleg. Jeder Buchungssatz nennt zuerst die Sollkonten, dann die Habenkonten, mit Betrag und Buchungstext.',
     rules: [
       {
+        kind: 'booking',
         title: 'Satzbau',
         soll: 'Sollkonto Betrag',
         haben: 'an Habenkonto Betrag',
         note: 'Mehrere Konten auf einer Seite sind erlaubt, die Summen müssen gleich sein.',
       },
       {
+        kind: 'booking',
         title: 'Zielkauf Handelswaren mit Vorsteuer',
         soll: '608 Aufwand und 260 Vorsteuer',
         haben: '44 Verbindlichkeiten (brutto)',
         note: 'Wareneingang läuft über 608, nicht über ein erfundenes Wareneingangskonto.',
       },
       {
+        kind: 'booking',
         title: 'Belegarten',
         soll: 'Eingangsrechnung, Bankbeleg, Quittung',
         haben: 'Ausgangsrechnung, Eigenbeleg',
@@ -192,10 +232,14 @@ export const LERNZETTEL: Lernzettel[] = [
     example: {
       prompt:
         'Eingangsrechnung Handelswaren 5.000,00 € netto zuzüglich 19 % Vorsteuer, Zielkauf. Brutto 5.950,00 € auf 44.',
-      lines: [
-        { accountNumber: '608', side: 'soll', amountCents: 500_000 },
-        { accountNumber: '260', side: 'soll', amountCents: 95_000 },
-        { accountNumber: '44', side: 'haben', amountCents: 595_000 },
+      entries: [
+        {
+          lines: [
+            { accountNumber: '608', side: 'soll', amountCents: 500_000 },
+            { accountNumber: '260', side: 'soll', amountCents: 95_000 },
+            { accountNumber: '44', side: 'haben', amountCents: 595_000 },
+          ],
+        },
       ],
     },
     pitfalls: [
@@ -215,17 +259,20 @@ export const LERNZETTEL: Lernzettel[] = [
       'Vorsteuer 260 entsteht beim Einkauf im Soll. Umsatzsteuer 480 entsteht beim Verkauf im Haben. Die Zahllast ist Umsatzsteuer minus Vorsteuer.',
     rules: [
       {
+        kind: 'booking',
         title: 'Einkauf mit Vorsteuer',
         soll: 'Aufwand oder Bestand netto und 260 Vorsteuer',
         haben: '280 Bank, 282 Kasse oder 44 Verbindlichkeiten brutto',
         note: '260 und 480 gelten im Schulkontenrahmen für 7 % und 19 %. 0 % bucht keine Steuerzeile.',
       },
       {
+        kind: 'booking',
         title: 'Verkauf mit Umsatzsteuer',
         soll: '240 Forderungen oder 280 Bank brutto',
         haben: '501 Erlöse netto und 480 Umsatzsteuer',
       },
       {
+        kind: 'booking',
         title: 'Zahllast',
         soll: '480 Umsatzsteuer',
         haben: '260 Vorsteuer, Rest an 280 Bank',
@@ -235,10 +282,14 @@ export const LERNZETTEL: Lernzettel[] = [
     example: {
       prompt:
         'Warenverkauf auf Ziel 12.000,00 € netto zuzüglich 19 % Umsatzsteuer. Forderung brutto 14.280,00 €.',
-      lines: [
-        { accountNumber: '240', side: 'soll', amountCents: 1_428_000 },
-        { accountNumber: '501', side: 'haben', amountCents: 1_200_000 },
-        { accountNumber: '480', side: 'haben', amountCents: 228_000 },
+      entries: [
+        {
+          lines: [
+            { accountNumber: '240', side: 'soll', amountCents: 1_428_000 },
+            { accountNumber: '501', side: 'haben', amountCents: 1_200_000 },
+            { accountNumber: '480', side: 'haben', amountCents: 228_000 },
+          ],
+        },
       ],
     },
     pitfalls: [
@@ -258,17 +309,20 @@ export const LERNZETTEL: Lernzettel[] = [
       'Skonto ist ein Preisnachlass für schnelle Zahlung. Liefererskonto mindert den Aufwand über 6003, Kundenskonto mindert den Erlös über 5002. Die Umsatzsteuer wird mitberichtigt.',
     rules: [
       {
+        kind: 'booking',
         title: 'Liefererskonto (wir zahlen)',
         soll: '44 Verbindlichkeiten (voller Rechnungsbetrag)',
         haben: '280 Bank (Zahlbetrag), 6003 Lieferskonti (netto), 260 Vorsteuer (Korrektur)',
         note: 'Skontobetrag immer vom Bruttobetrag rechnen, dann in netto und Steuer zerlegen.',
       },
       {
+        kind: 'booking',
         title: 'Kundenskonto (Kunde zahlt)',
         soll: '280 Bank, 5002 Kundenskonti, 480 Umsatzsteuer',
         haben: '240 Forderungen (voller Rechnungsbetrag)',
       },
       {
+        kind: 'booking',
         title: 'Rabatt und Rücksendung',
         soll: 'Nachlass vor der Zahlung auf 6002 bzw. 5001',
         haben: 'Sofort vom Warenwert absetzen, nicht erst beim Skonto',
@@ -278,11 +332,15 @@ export const LERNZETTEL: Lernzettel[] = [
     example: {
       prompt:
         'Verbindlichkeit 11.900,00 € brutto. Zahlung unter Abzug von 2 % Skonto: 238,00 € brutto = 200,00 € netto + 38,00 € Vorsteuer. Bank 11.662,00 €.',
-      lines: [
-        { accountNumber: '44', side: 'soll', amountCents: 1_190_000 },
-        { accountNumber: '280', side: 'haben', amountCents: 1_166_200 },
-        { accountNumber: '6003', side: 'haben', amountCents: 20_000 },
-        { accountNumber: '260', side: 'haben', amountCents: 3_800 },
+      entries: [
+        {
+          lines: [
+            { accountNumber: '44', side: 'soll', amountCents: 1_190_000 },
+            { accountNumber: '280', side: 'haben', amountCents: 1_166_200 },
+            { accountNumber: '6003', side: 'haben', amountCents: 20_000 },
+            { accountNumber: '260', side: 'haben', amountCents: 3_800 },
+          ],
+        },
       ],
     },
     pitfalls: [
@@ -302,18 +360,21 @@ export const LERNZETTEL: Lernzettel[] = [
       'Abschreibung verteilt Anschaffungskosten auf die Nutzungsdauer. Eine Rückstellung bildet eine ungewisse Verbindlichkeit. Beides ist Aufwand der Periode.',
     rules: [
       {
+        kind: 'booking',
         title: 'Lineare direkte AfA',
         soll: '650 Abschreibungen auf Sachanlagen',
         haben: 'Anlagekonto, z. B. 071 Maschinen oder 087 Geschäftsausstattung',
         note: 'Jahres-AfA = Anschaffungskosten / Nutzungsdauer. Unterjährig monatsgenau rechnen.',
       },
       {
+        kind: 'booking',
         title: 'Rückstellung bilden',
         soll: '698 Zuführung zu Rückstellungen für Gewährleistung',
         haben: '39 Sonstige Rückstellungen',
         note: 'Die Rückstellung ist Passivkonto: Zugang im Haben.',
       },
       {
+        kind: 'booking',
         title: 'GWG',
         soll: '654 Abschreibungen auf geringwertige Wirtschaftsgüter',
         haben: '089 Geringwertige Wirtschaftsgüter',
@@ -323,9 +384,13 @@ export const LERNZETTEL: Lernzettel[] = [
     example: {
       prompt:
         'Maschine 071, Anschaffung 12.000,00 €, Nutzungsdauer 4 Jahre, lineare AfA. Jahresbetrag 3.000,00 €.',
-      lines: [
-        { accountNumber: '650', side: 'soll', amountCents: 300_000 },
-        { accountNumber: '071', side: 'haben', amountCents: 300_000 },
+      entries: [
+        {
+          lines: [
+            { accountNumber: '650', side: 'soll', amountCents: 300_000 },
+            { accountNumber: '071', side: 'haben', amountCents: 300_000 },
+          ],
+        },
       ],
     },
     pitfalls: [
@@ -345,16 +410,19 @@ export const LERNZETTEL: Lernzettel[] = [
       'Erfolgskonten schließen über die GuV (802), Bestandskonten über die Schlussbilanz (801). Der Saldo der GuV ist Gewinn oder Verlust und geht ins Eigenkapital.',
     rules: [
       {
+        kind: 'booking',
         title: 'Erträge abschließen',
         soll: 'Ertragskonto, z. B. 501',
         haben: '802 G+V',
       },
       {
+        kind: 'booking',
         title: 'Aufwendungen abschließen',
         soll: '802 G+V',
         haben: 'Aufwandskonto, z. B. 670',
       },
       {
+        kind: 'booking',
         title: 'Gewinn und Schlussbilanz',
         soll: '802 G+V (Gewinn) bzw. Aktivkonto an 801',
         haben: '300 Eigenkapital bzw. 801 an Passivkonto',
@@ -363,10 +431,29 @@ export const LERNZETTEL: Lernzettel[] = [
     ],
     example: {
       prompt:
-        'GuV: Erlöse 501 12.000,00 €, Miete 670 1.200,00 €. Gewinn 10.800,00 €. Abschluss der Erlöse und der GuV:',
-      lines: [
-        { accountNumber: '501', side: 'soll', amountCents: 1_200_000 },
-        { accountNumber: '802', side: 'haben', amountCents: 1_200_000 },
+        'GuV: Erlöse 501 12.000,00 €, Miete 670 1.200,00 €. Gewinn 10.800,00 €. Abschluss der Erlöse, des Aufwands und der GuV:',
+      entries: [
+        {
+          title: 'Erlöse abschließen: 501 an 802',
+          lines: [
+            { accountNumber: '501', side: 'soll', amountCents: 1_200_000 },
+            { accountNumber: '802', side: 'haben', amountCents: 1_200_000 },
+          ],
+        },
+        {
+          title: 'Mietaufwand abschließen: 802 an 670',
+          lines: [
+            { accountNumber: '802', side: 'soll', amountCents: 120_000 },
+            { accountNumber: '670', side: 'haben', amountCents: 120_000 },
+          ],
+        },
+        {
+          title: 'Gewinnabschluss: 802 an 300',
+          lines: [
+            { accountNumber: '802', side: 'soll', amountCents: 1_080_000 },
+            { accountNumber: '300', side: 'haben', amountCents: 1_080_000 },
+          ],
+        },
       ],
     },
     pitfalls: [
@@ -386,30 +473,37 @@ export const LERNZETTEL: Lernzettel[] = [
       'Kennzahlen verdichten Bilanz und GuV. Sie ersetzen keine Buchung: zuerst müssen Bestand und Erfolg korrekt stehen, danach lassen sich Quoten und Liquidität lesen.',
     rules: [
       {
+        kind: 'formula',
         title: 'Eigenkapitalquote',
-        soll: 'Eigenkapital 300 (ggf. mit 335)',
-        haben: 'geteilt durch Gesamtkapital (Bilanzsumme)',
-        note: 'Je höher die Quote, desto unabhängiger ist das Unternehmen von Gläubigern.',
+        numerator: 'Eigenkapital 300 (ggf. mit 335)',
+        denominator: 'Gesamtkapital (Bilanzsumme)',
+        note: 'Eigenkapitalquote = Eigenkapital / Gesamtkapital. Je höher die Quote, desto unabhängiger ist das Unternehmen von Gläubigern.',
       },
       {
+        kind: 'formula',
         title: 'Liquidität 1. Grades',
-        soll: 'Flüssige Mittel 280 Bank + 282 Kasse',
-        haben: 'geteilt durch kurzfristige Verbindlichkeiten, z. B. 44',
-        note: 'Die Kennzahl misst, ob fällige Schulden sofort zahlbar sind.',
+        numerator: 'Flüssige Mittel 280 Bank + 282 Kasse',
+        denominator: 'kurzfristige Verbindlichkeiten, z. B. 44',
+        note: 'Liquidität 1. Grades = liquide Mittel / kurzfristige Verbindlichkeiten. Die Kennzahl misst, ob fällige Schulden sofort zahlbar sind.',
       },
       {
+        kind: 'formula',
         title: 'Nächster Schritt',
-        soll: 'Interaktive Kennzahlen-Aufgaben',
-        haben: 'folgen unter Üben → BWL-Kennzahlen',
+        numerator: 'Interaktive Kennzahlen-Aufgaben',
+        denominator: 'folgen unter Üben → BWL-Kennzahlen',
         note: 'Bis dahin gelten die Buchungsregeln der übrigen Lernzettel als Grundlage.',
       },
     ],
     example: {
       prompt:
         'Nach der Einlage stehen 10.000,00 € auf 280 Bank und 10.000,00 € auf 300 Eigenkapital. Bilanzsumme 10.000,00 €, Eigenkapitalquote 100 %. Zugrunde liegende Buchung:',
-      lines: [
-        { accountNumber: '280', side: 'soll', amountCents: 1_000_000 },
-        { accountNumber: '300', side: 'haben', amountCents: 1_000_000 },
+      entries: [
+        {
+          lines: [
+            { accountNumber: '280', side: 'soll', amountCents: 1_000_000 },
+            { accountNumber: '300', side: 'haben', amountCents: 1_000_000 },
+          ],
+        },
       ],
     },
     pitfalls: [
@@ -450,8 +544,22 @@ export function accountShortLabel(accountNumber: string): string {
   return `${account.number} ${shortName}`
 }
 
+export function exampleBookingLines(sheet: Lernzettel): LernzettelBookingLine[] {
+  return sheet.example.entries.flatMap((entry) => entry.lines)
+}
+
+export function bookingEntryIsBalanced(entry: LernzettelBookingEntry): boolean {
+  const soll = entry.lines
+    .filter((line) => line.side === 'soll')
+    .reduce((sum, line) => sum + line.amountCents, 0)
+  const haben = entry.lines
+    .filter((line) => line.side === 'haben')
+    .reduce((sum, line) => sum + line.amountCents, 0)
+  return soll === haben && soll > 0
+}
+
 export function collectLernzettelAccounts(sheet: Lernzettel): string[] {
-  const fromLines = sheet.example.lines.map((line) => line.accountNumber)
+  const fromLines = exampleBookingLines(sheet).map((line) => line.accountNumber)
   return [...new Set([...sheet.accountNumbers, ...fromLines])]
 }
 
@@ -460,13 +568,18 @@ export function unknownLernzettelAccounts(sheet: Lernzettel): string[] {
 }
 
 export function exampleIsBalanced(sheet: Lernzettel): boolean {
-  const soll = sheet.example.lines
-    .filter((line) => line.side === 'soll')
-    .reduce((sum, line) => sum + line.amountCents, 0)
-  const haben = sheet.example.lines
-    .filter((line) => line.side === 'haben')
-    .reduce((sum, line) => sum + line.amountCents, 0)
-  return soll === haben && soll > 0
+  return (
+    sheet.example.entries.length > 0 &&
+    sheet.example.entries.every((entry) => bookingEntryIsBalanced(entry))
+  )
+}
+
+export function isBookingRule(rule: LernzettelRule): rule is LernzettelBookingRule {
+  return rule.kind === 'booking'
+}
+
+export function isFormulaRule(rule: LernzettelRule): rule is LernzettelFormulaRule {
+  return rule.kind === 'formula'
 }
 
 export function formatEuroFromCents(amountCents: number): string {

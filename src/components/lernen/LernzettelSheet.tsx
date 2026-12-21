@@ -3,8 +3,75 @@ import { ArrowRight, BookOpen } from 'lucide-react'
 import {
   accountShortLabel,
   formatEuroFromCents,
+  isBookingRule,
+  isFormulaRule,
   type Lernzettel,
+  type LernzettelBookingEntry,
+  type LernzettelRule,
 } from '../../learning/lernzettel'
+
+function RuleSchema({ rule }: { rule: LernzettelRule }) {
+  if (isFormulaRule(rule)) {
+    return (
+      <div className="lernzettel-schema is-formula">
+        <p>
+          <span className="formula-tag numerator">Zähler</span>
+          {rule.numerator}
+        </p>
+        <p>
+          <span className="formula-tag denominator">Nenner</span>
+          {rule.denominator}
+        </p>
+      </div>
+    )
+  }
+
+  if (!isBookingRule(rule)) return null
+
+  return (
+    <div className="lernzettel-schema">
+      <p>
+        <span className="soll-haben-tag soll">Soll</span>
+        {rule.soll}
+      </p>
+      <p>
+        <span className="soll-haben-tag haben">Haben</span>
+        {rule.haben}
+      </p>
+    </div>
+  )
+}
+
+function BookingEntry({ entry }: { entry: LernzettelBookingEntry }) {
+  const soll = entry.lines.filter((line) => line.side === 'soll')
+  const haben = entry.lines.filter((line) => line.side === 'haben')
+
+  return (
+    <div className="lernzettel-entry">
+      {entry.title ? <p className="lernzettel-entry-title">{entry.title}</p> : null}
+      <div className="lernzettel-booking" role="table" aria-label={entry.title ?? 'Buchungssatz'}>
+        <div className="lernzettel-booking-col">
+          <p className="lernzettel-booking-side soll">Soll</p>
+          {soll.map((line) => (
+            <p key={`soll-${line.accountNumber}-${line.amountCents}`}>
+              <span>{accountShortLabel(line.accountNumber)}</span>
+              <span>{formatEuroFromCents(line.amountCents)} €</span>
+            </p>
+          ))}
+        </div>
+        <div className="lernzettel-booking-col">
+          <p className="lernzettel-booking-side haben">Haben</p>
+          {haben.map((line) => (
+            <p key={`haben-${line.accountNumber}-${line.amountCents}`}>
+              <span>{accountShortLabel(line.accountNumber)}</span>
+              <span>{formatEuroFromCents(line.amountCents)} €</span>
+            </p>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export function LernzettelSheet({
   sheet,
@@ -13,8 +80,7 @@ export function LernzettelSheet({
   sheet: Lernzettel
   showTitle?: boolean
 }) {
-  const soll = sheet.example.lines.filter((line) => line.side === 'soll')
-  const haben = sheet.example.lines.filter((line) => line.side === 'haben')
+  const formulaOnly = sheet.rules.every(isFormulaRule)
 
   return (
     <article className="lernzettel" aria-labelledby={`lernzettel-${sheet.id}`}>
@@ -40,21 +106,12 @@ export function LernzettelSheet({
       </section>
 
       <section className="lernzettel-block">
-        <h3>Regeln und Buchungsschema</h3>
+        <h3>{formulaOnly ? 'Regeln und Formeln' : 'Regeln und Buchungsschema'}</h3>
         <ul className="lernzettel-rules">
           {sheet.rules.map((rule) => (
             <li key={rule.title}>
               <p className="lernzettel-rule-title">{rule.title}</p>
-              <div className="lernzettel-schema">
-                <p>
-                  <span className="soll-haben-tag soll">Soll</span>
-                  {rule.soll}
-                </p>
-                <p>
-                  <span className="soll-haben-tag haben">Haben</span>
-                  {rule.haben}
-                </p>
-              </div>
+              <RuleSchema rule={rule} />
               {rule.note ? <p className="lernzettel-note">{rule.note}</p> : null}
             </li>
           ))}
@@ -64,25 +121,10 @@ export function LernzettelSheet({
       <section className="lernzettel-block">
         <h3>Konkretes Beispiel</h3>
         <p className="lernzettel-example-prompt">{sheet.example.prompt}</p>
-        <div className="lernzettel-booking" role="table" aria-label="Buchungssatz">
-          <div className="lernzettel-booking-col">
-            <p className="lernzettel-booking-side soll">Soll</p>
-            {soll.map((line) => (
-              <p key={`soll-${line.accountNumber}-${line.amountCents}`}>
-                <span>{accountShortLabel(line.accountNumber)}</span>
-                <span>{formatEuroFromCents(line.amountCents)} €</span>
-              </p>
-            ))}
-          </div>
-          <div className="lernzettel-booking-col">
-            <p className="lernzettel-booking-side haben">Haben</p>
-            {haben.map((line) => (
-              <p key={`haben-${line.accountNumber}-${line.amountCents}`}>
-                <span>{accountShortLabel(line.accountNumber)}</span>
-                <span>{formatEuroFromCents(line.amountCents)} €</span>
-              </p>
-            ))}
-          </div>
+        <div className="lernzettel-entries">
+          {sheet.example.entries.map((entry, index) => (
+            <BookingEntry key={entry.title ?? `entry-${index}`} entry={entry} />
+          ))}
         </div>
       </section>
 

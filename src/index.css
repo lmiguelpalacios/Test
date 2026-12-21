@@ -3971,11 +3971,42 @@ button.text-link {
   color: var(--haben);
 }
 
+.formula-tag {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 750;
+  border-radius: 999px;
+  padding: 0.12rem 0.45rem;
+}
+
+.formula-tag.numerator {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.formula-tag.denominator {
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+}
+
+.lernzettel-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 0.75rem;
+}
+
+.lernzettel-entry-title {
+  margin: 0 0 0.4rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
 .lernzettel-booking {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
-  margin-top: 0.75rem;
 }
 
 .lernzettel-booking-col {

@@ -8,8 +8,12 @@ import { LernzettelSheet } from '../components/lernen/LernzettelSheet'
 import { EXERCISE_THEMES } from './catalog'
 import {
   LERNZETTEL,
+  bookingEntryIsBalanced,
+  exampleBookingLines,
   exampleIsBalanced,
   getLernzettel,
+  isBookingRule,
+  isFormulaRule,
   isLernzettelId,
   unknownLernzettelAccounts,
 } from './lernzettel'
@@ -51,10 +55,14 @@ describe('Lernzettel-Sammlung', () => {
     for (const sheet of LERNZETTEL) {
       expect(sheet.merksatz.length).toBeGreaterThan(40)
       expect(sheet.rules.length).toBeGreaterThanOrEqual(2)
-      expect(sheet.example.lines.length).toBeGreaterThanOrEqual(2)
+      expect(exampleBookingLines(sheet).length).toBeGreaterThanOrEqual(2)
+      expect(sheet.example.entries.length).toBeGreaterThanOrEqual(1)
       expect(sheet.pitfalls.length).toBeGreaterThanOrEqual(2)
       expect(sheet.practicePath.startsWith('/ueben')).toBe(true)
       expect(exampleIsBalanced(sheet), sheet.id).toBe(true)
+      for (const entry of sheet.example.entries) {
+        expect(bookingEntryIsBalanced(entry), `${sheet.id} entry`).toBe(true)
+      }
       expect(unknownLernzettelAccounts(sheet), sheet.id).toEqual([])
     }
   })
@@ -62,17 +70,60 @@ describe('Lernzettel-Sammlung', () => {
   it('nutzt die Schulkonten 260, 480, 240, 280 und 44 wo das Thema sie braucht', () => {
     const ust = getLernzettel('umsatzsteuer-vorsteuer')!
     expect(ust.accountNumbers).toEqual(expect.arrayContaining(['260', '480']))
-    expect(ust.example.lines.some((line) => line.accountNumber === '480')).toBe(true)
+    expect(exampleBookingLines(ust).some((line) => line.accountNumber === '480')).toBe(true)
 
     const buchung = getLernzettel('buchungssaetze-belege')!
-    expect(buchung.example.lines.map((line) => line.accountNumber)).toEqual(
+    expect(exampleBookingLines(buchung).map((line) => line.accountNumber)).toEqual(
       expect.arrayContaining(['608', '260', '44']),
     )
 
     const skonto = getLernzettel('skonto-preisnachlaesse')!
-    expect(skonto.example.lines.map((line) => line.accountNumber)).toEqual(
+    expect(exampleBookingLines(skonto).map((line) => line.accountNumber)).toEqual(
       expect.arrayContaining(['44', '280', '6003', '260']),
     )
+  })
+
+  it('zeigt BWL-Kennzahlen als Formeln ohne Soll/Haben-Köpfe', () => {
+    const sheet = getLernzettel('bwl-kennzahlen')!
+    expect(sheet.rules.every(isFormulaRule)).toBe(true)
+    expect(sheet.rules.some(isBookingRule)).toBe(false)
+
+    const html = render(createElement(LernzettelSheet, { sheet }))
+    const rulesHtml = html.split('Konkretes Beispiel')[0] ?? html
+    expect(html).toContain('Regeln und Formeln')
+    expect(rulesHtml).toContain('Zähler')
+    expect(rulesHtml).toContain('Nenner')
+    expect(rulesHtml).toContain('Eigenkapitalquote = Eigenkapital / Gesamtkapital')
+    expect(rulesHtml).not.toContain('>Soll<')
+    expect(rulesHtml).not.toContain('>Haben<')
+    expect(rulesHtml).not.toContain('soll-haben-tag')
+  })
+
+  it('zeigt den vollständigen Kontenabschluss mit drei ausgeglichenen Buchungen', () => {
+    const sheet = getLernzettel('kontenabschluss')!
+    expect(sheet.example.entries).toHaveLength(3)
+    expect(sheet.example.entries.map((entry) => entry.lines.map((line) => line.accountNumber))).toEqual([
+      ['501', '802'],
+      ['802', '670'],
+      ['802', '300'],
+    ])
+    for (const entry of sheet.example.entries) {
+      expect(bookingEntryIsBalanced(entry)).toBe(true)
+      for (const line of entry.lines) {
+        expect(unknownLernzettelAccounts({ ...sheet, example: { prompt: '', entries: [entry] } })).toEqual(
+          [],
+        )
+        expect(line.amountCents).toBeGreaterThan(0)
+      }
+    }
+
+    const html = render(createElement(LernzettelSheet, { sheet }))
+    expect(html).toContain('501 an 802')
+    expect(html).toContain('802 an 670')
+    expect(html).toContain('802 an 300')
+    expect(html).toContain('12.000,00 €')
+    expect(html).toContain('1.200,00 €')
+    expect(html).toContain('10.800,00 €')
   })
 
   it('rendert die Sammlung und einen Lernzettel mit CTA nach /ueben', () => {
