@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthContext'
 import { validateAuthCredentials } from '../../auth/authMessages'
 import { useOrg } from '../../auth/OrgContext'
+import { FibuFlowLogo } from '../FibuFlowLogo'
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { mode, loading, user, signInWithPassword, signUpWithPassword, signOut } =
@@ -45,7 +46,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return (
       <div className="auth-gate">
         <div className="auth-card">
-          <p className="home-kicker">FiBuFlow · FiBu lernen</p>
+          <div className="auth-brand">
+            <FibuFlowLogo size={48} aria-hidden />
+            <div className="auth-brand-text">
+              <span className="auth-brand-name">FiBuFlow</span>
+              <span className="auth-brand-tag">FiBu lernen</span>
+            </div>
+          </div>
           <h1>Anmelden</h1>
           <p className="auth-lead">
             Konto anlegen und anmelden, um Lernen, Üben und deinen Fortschritt zu nutzen.

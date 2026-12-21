@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, Menu, Settings, LogOut, Layers } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { FibuFlowLogo } from '../components/FibuFlowLogo'
 import { ModeBadge } from '../components/ModeBadge'
 import { companyInfo } from '../data/demo-data'
 import { navItems } from './nav'
@@ -73,7 +74,11 @@ export function Topbar({ onMenuClick }: TopbarProps) {
         >
           <Menu size={20} />
         </button>
-        <div>
+        <div className="topbar-brand">
+          <FibuFlowLogo size={28} className="topbar-brand-logo" aria-hidden />
+          <span className="topbar-brand-name">FiBuFlow</span>
+        </div>
+        <div className="topbar-title">
           <p className="topbar-section">{current.label}</p>
           <p className="topbar-period">{companyInfo.businessPeriod}</p>
         </div>

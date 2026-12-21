@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import { X } from 'lucide-react'
+import { FibuFlowLogo } from '../components/FibuFlowLogo'
 import { ModeBadge } from '../components/ModeBadge'
 import { companyInfo } from '../data/demo-data'
 import { useAccounting } from '../accounting/AccountingContext'
@@ -24,9 +25,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       />
       <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Hauptnavigation">
         <div className="sidebar-brand">
-          <div className="brand-mark" aria-hidden>
-            <span className="brand-mark-glyph">F</span>
-          </div>
+          <FibuFlowLogo size={38} className="brand-logo" aria-hidden />
           <div className="brand-text">
             <span className="brand-name">FiBuFlow</span>
             <span className="brand-tag">FiBu lernen</span>
