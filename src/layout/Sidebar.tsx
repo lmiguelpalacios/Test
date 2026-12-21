@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { ModeBadge } from '../components/ModeBadge'
 import { companyInfo } from '../data/demo-data'
@@ -12,6 +12,8 @@ interface SidebarProps {
 
 export function Sidebar({ open, onClose }: SidebarProps) {
   const { isLocalDemoMode } = useAccounting()
+  const location = useLocation()
+  const kontenblattActive = location.pathname.startsWith('/berichte/kontenblatt')
 
   return (
     <>
@@ -47,9 +49,10 @@ export function Sidebar({ open, onClose }: SidebarProps) {
                 key={item.id}
                 to={item.path}
                 end={item.path === '/'}
-                className={({ isActive }) =>
-                  `nav-link ${isActive ? 'active' : ''}`
-                }
+                className={({ isActive }) => {
+                  const highlightKonten = item.id === 'konten' && kontenblattActive
+                  return `nav-link ${isActive || highlightKonten ? 'active' : ''}`
+                }}
                 onClick={onClose}
               >
                 <Icon size={18} aria-hidden />

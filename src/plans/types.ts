@@ -23,6 +23,8 @@ export interface PlanDefinition {
   billing: PlanBilling
   /** Highlight on the pricing cards (Flow is the default upgrade). */
   highlighted?: boolean
+  /** Customer-facing bullet points on the pricing card. */
+  highlights?: string[]
   stripe?: PlanStripeRef
 }
 

@@ -1,5 +1,6 @@
 import { chartOfAccounts, getAccountMap } from '../data/chart-of-accounts'
 import type { LearningDifficulty } from '../types/learning'
+import { EXERCISE_DIFFICULTY_LABELS } from './catalog/types'
 import { checkResult, type PracticeCheckResult } from './practiceCheck'
 import {
   formatDecimalDe,
@@ -9,6 +10,43 @@ import {
   roundHalfUp,
   withinTolerance,
 } from './practiceNumbers'
+
+/** Safe German difficulty label — never empty for hub/page subtitles. */
+export function kennzahlenDifficultyLabel(difficulty: LearningDifficulty): string {
+  return EXERCISE_DIFFICULTY_LABELS[difficulty] || 'Mittel'
+}
+
+/**
+ * Conceptual hint for unsolved Kennzahlen tasks — no formula title, numerator,
+ * denominator, or plugged-in percentage (those stay in explanation/steps for reveal).
+ */
+export function kennzahlenHint(task: KennzahlenExercise): string {
+  const conceptual: Record<KennzahlId, string> = {
+    eigenkapitalquote:
+      'Diese Kennzahl beschreibt, wie stark das Unternehmen aus eigenen Mitteln finanziert ist. Lies die Mini-Bilanz und runde auf eine Nachkommastelle.',
+    fremdkapitalquote:
+      'Diese Kennzahl beschreibt den Anteil der Fremdfinanzierung. Lies die Passivseite der Mini-Bilanz und runde auf eine Nachkommastelle.',
+    verschuldungsgrad:
+      'Diese Kennzahl setzt fremde und eigene Finanzierungsmittel ins Verhältnis. Prüfe beide Passivblöcke und runde auf eine Nachkommastelle.',
+    deckungsgrad_a:
+      'Diese Kennzahl prüft, ob langfristig genutzte Vermögenswerte durch eigene Mittel gedeckt sind. Vergleiche die beiden Größen und runde auf eine Nachkommastelle.',
+    deckungsgrad_b:
+      'Diese Kennzahl prüft die Anlagendeckung inklusive langfristiger Schulden. Vergleiche Deckungsmittel und langfristig genutzte Vermögenswerte und runde auf eine Nachkommastelle.',
+    liquiditaet_1:
+      'Diese Kennzahl misst die sofortige Zahlungsfähigkeit. Vergleiche sofort verfügbares Geld mit kurz fälligen Schulden und runde auf eine Nachkommastelle.',
+    liquiditaet_2:
+      'Diese Kennzahl erweitert die Barliquidität um kurzfristig eingehende Forderungen. Vergleiche Geld plus Forderungen mit kurz fälligen Schulden und runde auf eine Nachkommastelle.',
+    liquiditaet_3:
+      'Diese Kennzahl setzt die kurzfristig gebundenen Vermögensteile zu den kurz fälligen Schulden. Lies beide Werte und runde auf eine Nachkommastelle.',
+    eigenkapitalrentabilitaet:
+      'Diese Rentabilitätskennzahl setzt den Periodenerfolg zu den eigenen Mitteln. Nutze GuV und Bilanz und runde auf eine Nachkommastelle.',
+    gesamtkapitalrentabilitaet:
+      'Diese Rentabilitätskennzahl bezieht den Erfolg auf das gesamte Kapital und berücksichtigt Zinsen. Nutze GuV und Bilanz und runde auf eine Nachkommastelle.',
+    umsatzrentabilitaet:
+      'Diese Rentabilitätskennzahl setzt den Periodenerfolg zum Umsatz. Lies GuV-Werte und runde auf eine Nachkommastelle.',
+  }
+  return conceptual[task.kennzahl]
+}
 
 export const KENNZAHLEN_HUB_PATH = '/ueben/kennzahlen'
 
@@ -669,13 +707,15 @@ export function evaluateKennzahlenExercise(
 ): PracticeCheckResult {
   const formula = KENNZAHL_FORMULAS[task.kennzahl]
   const steps = kennzahlenSteps(task)
+  const hint = kennzahlenHint(task)
 
   if (answer.formulaId !== task.kennzahl) {
     return checkResult(
       false,
-      `Die passende Formel ist ${formula.title}: ${formula.numerator} / ${formula.denominator} × 100.`,
+      'Noch nicht die passende Formel. Überlege, welche Größen diese Kennzahl ins Verhältnis setzt — ohne die Rechnung schon einzusetzen.',
       task.explanation,
       steps,
+      hint,
     )
   }
 
@@ -686,24 +726,27 @@ export function evaluateKennzahlenExercise(
       'Bitte eine Zahl eingeben, zum Beispiel 40,5 oder 40.5.',
       task.explanation,
       steps,
+      hint,
     )
   }
 
   if (!withinTolerance(parsed, task.roundedPercent, task.tolerance)) {
     return checkResult(
       false,
-      `Noch nicht richtig. Erwartet sind ${formatDecimalDe(task.roundedPercent, 1)} % (Toleranz ±0,1).`,
+      'Noch nicht richtig. Prüfe Zähler und Nenner in der Mini-Bilanz bzw. GuV und runde auf eine Nachkommastelle (Toleranz ±0,1).',
       task.explanation,
       steps,
+      hint,
     )
   }
 
   if (answer.interpretationId !== task.expectedInterpretationId) {
     return checkResult(
       false,
-      `Der Wert stimmt, die Deutung noch nicht. ${task.interpretation}`,
+      'Der Wert stimmt, die Deutung noch nicht. Überlege, was die Kennzahl über Finanzierung oder Liquidität aussagt.',
       task.explanation,
       steps,
+      hint,
     )
   }
 
@@ -712,6 +755,7 @@ export function evaluateKennzahlenExercise(
     `Richtig. ${formula.title} = ${formatDecimalDe(task.roundedPercent, 1)} %. ${task.interpretation}`,
     task.explanation,
     steps,
+    hint,
   )
 }
 

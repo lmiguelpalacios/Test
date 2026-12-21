@@ -1,11 +1,11 @@
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { useAccounting } from '../../accounting/AccountingContext'
-import { EXERCISE_DIFFICULTY_LABELS } from '../../learning/catalog'
 import {
   getKennzahlenExercise,
   KENNZAHLEN_HUB_PATH,
   KENNZAHL_FORMULAS,
+  kennzahlenDifficultyLabel,
 } from '../../learning/kennzahlenExercises'
 import { DemoBanner } from '../DemoBanner'
 import { PageHeader } from '../PageHeader'
@@ -26,7 +26,7 @@ export function KennzahlenExercisePage() {
       <DemoBanner detail={persistWarning} />
       <PageHeader
         title={task.title}
-        subtitle={`${EXERCISE_DIFFICULTY_LABELS[task.difficulty]} · ${KENNZAHL_FORMULAS[task.kennzahl].title}`}
+        subtitle={`${kennzahlenDifficultyLabel(task.difficulty)} · ${KENNZAHL_FORMULAS[task.kennzahl].title}`}
         actions={
           <Link to={KENNZAHLEN_HUB_PATH} className="btn btn-secondary">
             <ArrowLeft size={16} aria-hidden />

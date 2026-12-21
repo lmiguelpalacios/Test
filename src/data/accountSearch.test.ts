@@ -7,6 +7,7 @@ import {
   filterAccounts,
   filterKontenAccounts,
   groupAccountsByType,
+  kontenResultLabel,
 } from './accountSearch'
 
 describe('Kontensuche', () => {
@@ -56,6 +57,19 @@ describe('Kontensuche', () => {
 
     const abschluss = filterKontenAccounts('', 'abschluss')
     expect(abschluss.map((account) => account.number)).toEqual(['80', '800', '801', '802'])
+
+    const passiv = filterKontenAccounts('', 'passiv')
+    expect(passiv.every((account) => account.type === 'passiv')).toBe(true)
+    expect(passiv.map((account) => account.number)).not.toContain('802')
+    expect(passiv.map((account) => account.number)).not.toContain('801')
+    expect(passiv.map((account) => account.number)).not.toContain('800')
+    expect(passiv.map((account) => account.number)).not.toContain('80')
+  })
+
+  it('nutzt Singular „1 Konto“ im Ergebniszähler', () => {
+    expect(kontenResultLabel(1)).toBe('1 Konto')
+    expect(kontenResultLabel(0)).toBe('0 Konten')
+    expect(kontenResultLabel(12)).toBe('12 Konten')
   })
 
   it('nennt Zugangsseite und vorhandene Hinweise ohne Saldo', () => {

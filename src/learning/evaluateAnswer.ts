@@ -12,6 +12,8 @@ import {
   validateBookingLines,
   type BookingLineInput,
 } from '../accounting/booking'
+import { omitCompletelyEmptyBookingLines } from '../accounting/emptyBookingLines'
+import { isTaxLineAccount } from '../accounting/vat'
 import { chartOfAccounts, getAccountMap } from '../data/chart-of-accounts'
 import type {
   BookingLearningTask,
@@ -130,10 +132,12 @@ export function evaluateBookingLinesAnswer(
     return mismatchResult(maxPoints, 'Kein Zeilenschlüssel für diese Aufgabe.')
   }
 
-  const booking = validateBookingLines(lines, chartOfAccounts)
+  const compactLines = omitCompletelyEmptyBookingLines(lines)
+  const booking = validateBookingLines(compactLines, chartOfAccounts)
   const bookingOk = booking.ok
   const linesMatch =
     bookingOk && sameBookingLineSet(booking.bookingLines, expected)
+  const mentionsVatOrSkonto = bookingTaskMentionsVatOrSkonto(task, expected, vatEnabled)
 
   const criteria = [
     {
@@ -155,12 +159,17 @@ export function evaluateBookingLinesAnswer(
       maxPoints: Math.max(0, maxPoints - 1),
       feedback: linesMatch
         ? 'Die Zeilen entsprechen dem Schlüssel (Konto, Betrag, Soll/Haben).'
-        : 'Die Zeilen weichen vom Schlüssel ab — inkl. Steuerzeilen bei USt, Skonto oder Preisnachlass.',
+        : mentionsVatOrSkonto
+          ? 'Die Zeilen weichen vom Schlüssel ab — inkl. Steuerzeilen bei USt, Skonto oder Preisnachlass.'
+          : 'Die Zeilen weichen vom Schlüssel ab. Prüfe Konten, Beträge und Soll/Haben.',
     },
   ]
 
   const score = criteria.reduce((sum, item) => sum + item.points, 0)
   const fullyCorrect = Boolean(linesMatch) && bookingOk
+  const wrongSummary = mentionsVatOrSkonto
+    ? `Teilweise oder falsch (${score}/${maxPoints}). Bei USt, Skonto und Preisnachlässen gehören alle Zeilen in dieselbe Buchung.`
+    : `Teilweise oder falsch (${score}/${maxPoints}). Prüfe Konten, Beträge und Soll/Haben.`
   return {
     score: fullyCorrect ? maxPoints : score,
     maxPoints,
@@ -168,8 +177,20 @@ export function evaluateBookingLinesAnswer(
     criteria,
     summary: fullyCorrect
       ? 'Vollständig richtig. Die Mehrzeilenbuchung entspricht dem Schlüssel.'
-      : `Teilweise oder falsch (${fullyCorrect ? maxPoints : score}/${maxPoints}). Bei USt, Skonto und Preisnachlässen gehören alle Zeilen in dieselbe Buchung.`,
+      : wrongSummary,
   }
+}
+
+function bookingTaskMentionsVatOrSkonto(
+  task: BookingLearningTask,
+  expected: readonly { accountNumber: string }[],
+  vatEnabled: boolean,
+): boolean {
+  if (vatEnabled && task.solution.vatRate > 0) return true
+  if (expected.some((line) => isTaxLineAccount(line.accountNumber))) return true
+  // Skonto / Nachlass can be 0 % USt but still need multi-line tax/correction rows.
+  const blob = `${task.title} ${task.scenario}`.toLowerCase()
+  return /skonto|preisnachlass/.test(blob)
 }
 
 function evaluateBookingAnswer(

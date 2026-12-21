@@ -8,6 +8,7 @@ import {
   accountNote,
   filterKontenAccounts,
   isClosingAccount,
+  kontenResultLabel,
   type KontenClassFilter,
 } from '../../data/accountSearch'
 import { LEARNING_CHART_NOTICE, chartOfAccounts } from '../../data/chart-of-accounts'
@@ -59,7 +60,7 @@ export function KontenAccountsPanel() {
         <section className="konten-table-panel" aria-label="Kontenliste">
           <header className="konten-table-header">
             <h2 className="konten-table-title">Schulkontenrahmen</h2>
-            <span className="panel-badge">{visible.length} Konten</span>
+            <span className="panel-badge">{kontenResultLabel(visible.length)}</span>
           </header>
           <p className="konten-table-scroll-hint">
             Seitlich scrollen für Kategorie, Zugang und T-Konto.

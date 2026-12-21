@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { DemoBanner } from '../components/DemoBanner'
-import { ModeBadge } from '../components/ModeBadge'
 import { PageHeader } from '../components/PageHeader'
 import { PlanBadge } from '../components/PlanBadge'
 import {
@@ -121,12 +120,7 @@ export function SchulePage() {
       <PageHeader
         title="Schule anfragen"
         subtitle="Kontaktformular für Schulen — kein LMS, Verträge manuell"
-        actions={
-          <>
-            <PlanBadge />
-            <ModeBadge />
-          </>
-        }
+        actions={<PlanBadge />}
       />
 
       <section className="panel">
@@ -159,6 +153,18 @@ export function SchulePage() {
           </p>
         ) : null}
         <form className="school-contact-form" onSubmit={(e) => void handleSubmit(e)}>
+          {/* Honeypot outside the grid — hidden from sighted users, keyboard, and AT */}
+          <label className="school-contact-honeypot" aria-hidden="true">
+            <span>Company URL</span>
+            <input
+              type="text"
+              name="company_url"
+              value={companyUrl}
+              onChange={(e) => setCompanyUrl(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+            />
+          </label>
           <div className="school-contact-grid">
             <label className="school-contact-field">
               <span>Schulname *</span>
@@ -204,18 +210,6 @@ export function SchulePage() {
                 onChange={(e) => setWebsite(e.target.value)}
                 placeholder="https://"
                 maxLength={300}
-              />
-            </label>
-            {/* Honeypot — hidden from humans, bots often fill company_url */}
-            <label className="school-contact-honeypot" aria-hidden="true">
-              <span>Company URL</span>
-              <input
-                type="text"
-                name="company_url"
-                value={companyUrl}
-                onChange={(e) => setCompanyUrl(e.target.value)}
-                tabIndex={-1}
-                autoComplete="off"
               />
             </label>
             <label className="school-contact-field">

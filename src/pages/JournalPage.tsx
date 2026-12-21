@@ -59,10 +59,14 @@ export function JournalPage() {
       <section className="surface-block">
         <header className="surface-header">
           <h2 className="surface-title">Buchungssätze</h2>
-          <span className="panel-badge">gemeinsame Datenquelle</span>
+          <span className="panel-badge">Unternehmensjournal</span>
         </header>
         {entries.length === 0 ? (
-          <p className="empty-state">Noch keine Buchungen im Journal.</p>
+          <p className="empty-state">
+            Noch keine Buchungen im Journal. Hier erscheinen manuelle Buchungen
+            sowie gebuchte Belege aus Verkauf und Einkauf — gelöste Übungen unter
+            „Üben“ schreiben nicht automatisch ins Journal.
+          </p>
         ) : (
           <div className="journal-list">
             {entries.map((entry) => (
