@@ -3842,6 +3842,200 @@ button.text-link {
   }
 }
 
+.konten-table-toolbar {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.konten-table-toolbar .konten-search {
+  width: 100%;
+  min-width: 0;
+  flex: none;
+}
+
+.konten-table-panel {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.konten-table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem 0.75rem;
+}
+
+.konten-table-title {
+  margin: 0;
+  font-size: 1.02rem;
+  color: var(--ink);
+}
+
+.konten-table-scroll-hint {
+  display: none;
+  margin: 0;
+  padding: 0 1rem 0.65rem;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.konten-table-scroll {
+  overflow: auto;
+  max-height: min(72vh, 44rem);
+  border-top: 1px solid var(--border);
+}
+
+.konten-table {
+  width: 100%;
+  min-width: 46rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+}
+
+.konten-table th,
+.konten-table td {
+  padding: 0.7rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.konten-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f7f9fb;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.konten-table tbody tr:hover {
+  background: #f4f8f6;
+}
+
+.konten-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.konten-table .account-number-pill {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' on;
+}
+
+.konten-table-name {
+  min-width: 14rem;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.konten-table-name-link {
+  color: inherit;
+}
+
+.konten-table-name-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.konten-table-name-link:focus-visible,
+.konten-table-action .text-link:focus-visible,
+.konten-toolbar .chip-button:focus-visible {
+  outline: 2px solid #b7d8cb;
+  outline-offset: 2px;
+}
+
+.konten-category-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.konten-category-pill.is-aktiv {
+  background: var(--soll-soft);
+  color: var(--soll);
+}
+
+.konten-category-pill.is-passiv {
+  background: var(--haben-soft);
+  color: var(--haben);
+}
+
+.konten-category-pill.is-aufwand {
+  background: #f8efd9;
+  color: #8a5a12;
+}
+
+.konten-category-pill.is-ertrag {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.konten-category-pill.is-abschluss {
+  background: var(--bg-muted);
+  color: var(--ink);
+}
+
+.konten-increase {
+  font-weight: 700;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.konten-increase.is-soll {
+  color: var(--soll);
+}
+
+.konten-increase.is-haben {
+  color: var(--haben);
+}
+
+.konten-increase.is-abschluss {
+  color: var(--text-secondary);
+}
+
+.konten-table-note {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  min-width: 9rem;
+}
+
+.konten-table-action {
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .konten-table-header {
+    padding: 0.8rem 0.85rem 0.65rem;
+  }
+
+  .konten-table-scroll-hint {
+    display: block;
+    padding: 0 0.85rem 0.55rem;
+  }
+
+  .konten-table th,
+  .konten-table td {
+    padding: 0.62rem 0.7rem;
+  }
+}
+
 /* —— Paket 3: Lernzettel und Übungs-Hub —— */
 
 .lernzettel-grid,

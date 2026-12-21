@@ -27,6 +27,59 @@ export const ACCOUNT_CLASS_FILTERS = [
 
 export type AccountClassFilter = (typeof ACCOUNT_CLASS_FILTERS)[number]['id']
 
+/** Technische Abschlusskonten des Schulkontenrahmens (Klasse 8). */
+export const CLOSING_ACCOUNT_NUMBERS = ['80', '800', '801', '802'] as const
+
+const CLOSING_ACCOUNT_SET = new Set<string>(CLOSING_ACCOUNT_NUMBERS)
+
+export const KONTEN_CLASS_FILTERS = [
+  { id: 'alle', label: 'Alle' },
+  { id: 'aktiv', label: 'Aktivkonten' },
+  { id: 'passiv', label: 'Passivkonten' },
+  { id: 'aufwand', label: 'Aufwandskonten' },
+  { id: 'ertrag', label: 'Ertragskonten' },
+  { id: 'abschluss', label: 'Abschlusskonten' },
+] as const
+
+export type KontenClassFilter = (typeof KONTEN_CLASS_FILTERS)[number]['id']
+
+export function isClosingAccount(accountNumber: string): boolean {
+  return CLOSING_ACCOUNT_SET.has(accountNumber)
+}
+
+/** Planreihenfolge: Ziffernstrings, nicht als ganze Zahlen (07 vor 070). */
+export function compareAccountNumbers(left: string, right: string): number {
+  return left.localeCompare(right, 'en', { numeric: false, sensitivity: 'base' })
+}
+
+export function sortAccountsByNumber(accounts: readonly Account[]): Account[] {
+  return [...accounts].sort((left, right) =>
+    compareAccountNumbers(left.number, right.number),
+  )
+}
+
+export function accountCategoryLabel(account: Account): string {
+  if (isClosingAccount(account.number)) return 'Abschluss'
+  return ACCOUNT_TYPE_SHORT_LABELS[account.type]
+}
+
+export function accountIncreaseHint(account: Account): string {
+  if (isClosingAccount(account.number)) return 'Abschlusskonto'
+  if (account.type === 'aktiv' || account.type === 'aufwand') return 'Soll'
+  return 'Haben'
+}
+
+/** Nur vorhandene Planangaben: Kontengruppe und die dokumentierten USt-Hinweise. */
+export function accountNote(account: Account): string {
+  if (account.number === '260' || account.number === '480') {
+    return `${account.group} · 7 % und 19 %`
+  }
+  if (account.number === '608') {
+    return `${account.group} · auch 0 % ohne Vorsteuer`
+  }
+  return account.group
+}
+
 function normalizeSearch(value: string): string {
   return value
     .trim()
@@ -69,4 +122,20 @@ export function groupAccountsByType(
     label: ACCOUNT_TYPE_GROUP_LABELS[type],
     accounts: accounts.filter((account) => account.type === type),
   })).filter((group) => group.accounts.length > 0)
+}
+
+export function filterKontenAccounts(
+  query: string,
+  accountClass: KontenClassFilter = 'alle',
+  accounts: readonly Account[] = chartOfAccounts,
+): Account[] {
+  const filtered = accounts.filter((account) => {
+    if (accountClass === 'abschluss') {
+      if (!isClosingAccount(account.number)) return false
+    } else if (accountClass !== 'alle' && account.type !== accountClass) {
+      return false
+    }
+    return accountMatchesQuery(account, query)
+  })
+  return sortAccountsByNumber(filtered)
 }
