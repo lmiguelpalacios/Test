@@ -16,10 +16,36 @@ export function kennzahlenDifficultyLabel(difficulty: LearningDifficulty): strin
   return EXERCISE_DIFFICULTY_LABELS[difficulty] || 'Mittel'
 }
 
-/** Formula hint without plugged-in final percentage. */
+/**
+ * Conceptual hint for unsolved Kennzahlen tasks — no formula title, numerator,
+ * denominator, or plugged-in percentage (those stay in explanation/steps for reveal).
+ */
 export function kennzahlenHint(task: KennzahlenExercise): string {
-  const formula = KENNZAHL_FORMULAS[task.kennzahl]
-  return `${formula.title}: ${formula.numerator} / ${formula.denominator} × 100. Runde kaufmännisch auf eine Nachkommastelle.`
+  const conceptual: Record<KennzahlId, string> = {
+    eigenkapitalquote:
+      'Diese Kennzahl beschreibt, wie stark das Unternehmen aus eigenen Mitteln finanziert ist. Lies die Mini-Bilanz und runde auf eine Nachkommastelle.',
+    fremdkapitalquote:
+      'Diese Kennzahl beschreibt den Anteil der Fremdfinanzierung. Lies die Passivseite der Mini-Bilanz und runde auf eine Nachkommastelle.',
+    verschuldungsgrad:
+      'Diese Kennzahl setzt fremde und eigene Finanzierungsmittel ins Verhältnis. Prüfe beide Passivblöcke und runde auf eine Nachkommastelle.',
+    deckungsgrad_a:
+      'Diese Kennzahl prüft, ob langfristig genutzte Vermögenswerte durch eigene Mittel gedeckt sind. Vergleiche die beiden Größen und runde auf eine Nachkommastelle.',
+    deckungsgrad_b:
+      'Diese Kennzahl prüft die Anlagendeckung inklusive langfristiger Schulden. Vergleiche Deckungsmittel und langfristig genutzte Vermögenswerte und runde auf eine Nachkommastelle.',
+    liquiditaet_1:
+      'Diese Kennzahl misst die sofortige Zahlungsfähigkeit. Vergleiche sofort verfügbares Geld mit kurz fälligen Schulden und runde auf eine Nachkommastelle.',
+    liquiditaet_2:
+      'Diese Kennzahl erweitert die Barliquidität um kurzfristig eingehende Forderungen. Vergleiche Geld plus Forderungen mit kurz fälligen Schulden und runde auf eine Nachkommastelle.',
+    liquiditaet_3:
+      'Diese Kennzahl setzt die kurzfristig gebundenen Vermögensteile zu den kurz fälligen Schulden. Lies beide Werte und runde auf eine Nachkommastelle.',
+    eigenkapitalrentabilitaet:
+      'Diese Rentabilitätskennzahl setzt den Periodenerfolg zu den eigenen Mitteln. Nutze GuV und Bilanz und runde auf eine Nachkommastelle.',
+    gesamtkapitalrentabilitaet:
+      'Diese Rentabilitätskennzahl bezieht den Erfolg auf das gesamte Kapital und berücksichtigt Zinsen. Nutze GuV und Bilanz und runde auf eine Nachkommastelle.',
+    umsatzrentabilitaet:
+      'Diese Rentabilitätskennzahl setzt den Periodenerfolg zum Umsatz. Lies GuV-Werte und runde auf eine Nachkommastelle.',
+  }
+  return conceptual[task.kennzahl]
 }
 
 export const KENNZAHLEN_HUB_PATH = '/ueben/kennzahlen'
@@ -686,7 +712,7 @@ export function evaluateKennzahlenExercise(
   if (answer.formulaId !== task.kennzahl) {
     return checkResult(
       false,
-      `Noch nicht die passende Formel. Denk an: ${formula.numerator} / ${formula.denominator} × 100.`,
+      'Noch nicht die passende Formel. Überlege, welche Größen diese Kennzahl ins Verhältnis setzt — ohne die Rechnung schon einzusetzen.',
       task.explanation,
       steps,
       hint,

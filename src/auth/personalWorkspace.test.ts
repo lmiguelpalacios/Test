@@ -19,13 +19,20 @@ describe('silent personal workspace', () => {
     ).toBe('personal-a1b2c3d4-e5f6-7890-abcd-ef1234567890-retry1')
   })
 
-  it('detects organizations_slug_key / 23505 conflicts', () => {
+  it('matches only organizations_slug_key, not generic unique conflicts', () => {
     expect(
       isOrganizationSlugConflict({
         code: '23505',
         message: 'duplicate key value violates unique constraint "organizations_slug_key"',
       }),
     ).toBe(true)
+    expect(
+      isOrganizationSlugConflict({
+        code: '23505',
+        message: 'duplicate key value violates unique constraint "organization_members_pkey"',
+      }),
+    ).toBe(false)
+    expect(isOrganizationSlugConflict({ code: '409', message: 'Conflict' })).toBe(false)
     expect(isOrganizationSlugConflict({ code: 'PGRST116', message: 'not found' })).toBe(
       false,
     )

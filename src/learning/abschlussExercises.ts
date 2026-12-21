@@ -16,13 +16,16 @@ export function abschlussDifficultyLabel(difficulty: LearningDifficulty): string
   return EXERCISE_DIFFICULTY_LABELS[difficulty] || 'Mittel'
 }
 
-/** Non-spoiling principle hint — no final booking like „801 an 280“. */
+/**
+ * Non-spoiling principle hint for unsolved Abschluss tasks.
+ * No closing-account numbers, finished bookings, or answer-side Soll/Haben rules.
+ */
 export function abschlussHint(task: AbschlussExercise): string {
   if (task.kind === 'close_accounts') {
-    return 'Bestandskonten schließen über 801 Schlussbilanz, Erfolgskonten über 802 G+V. Aktivkonten schließen im Haben, Passiv- und Erfolgskonten im Soll.'
+    return 'Denk in zwei Schritten: Welches Konto wird geschlossen, und welches Abschlusskonto nimmt den Schlussbestand auf? Bestandskonten und Erfolgskonten nutzen unterschiedliche Abschlusswege.'
   }
   if (task.kind === 'guv') {
-    return 'Erträge und Aufwendungen getrennt summieren. Bei Gewinn: 802 an 300; bei Verlust: 300 an 802.'
+    return 'Trenne Erträge und Aufwendungen, bilde das Ergebnis und überlege erst danach, wie Gewinn oder Verlust ins Eigenkapital übergeht.'
   }
   if (task.kind === 'classify') {
     return 'Aktiva = Anlage- und Umlaufvermögen. Passiva = Eigenkapital und Fremdkapital. Beide Seiten müssen gleich groß sein.'
@@ -613,7 +616,7 @@ function evaluateCloseAccounts(
   }
   return checkResult(
     false,
-    'Noch nicht richtig. Prüfe Konten, Soll/Haben und Beträge. Bestandskonten schließen über 801, Erfolgskonten über 802.',
+    'Noch nicht richtig. Prüfe Konten, Beträge und die Abschlussrichtung. Bestandskonten und Erfolgskonten folgen unterschiedlichen Abschlusswegen.',
     task.explanation,
     task.steps,
     hint,
@@ -682,7 +685,7 @@ function evaluateGuv(
   ) {
     return checkResult(
       false,
-      'Prüfe die Abschlussrichtung: Gewinn über 802 an 300, Verlust über 300 an 802.',
+      'Prüfe die Abschlussrichtung: Gewinn erhöht das Eigenkapital, Verlust mindert es — Soll und Haben entsprechend tauschen.',
       task.explanation,
       task.steps,
       hint,
@@ -707,7 +710,7 @@ function evaluateClassify(
     const first = wrong[0]!
     return checkResult(
       false,
-      `${first.accountNumber} ${accountName(first.accountNumber)} ist noch falsch zugeordnet. Denk an Anlage-/Umlaufvermögen bzw. Eigen-/Fremdkapital.`,
+      `${first.accountNumber} ${accountName(first.accountNumber)} ist noch falsch zugeordnet. Prüfe Anlage-/Umlaufvermögen bzw. Eigen-/Fremdkapital.`,
       task.explanation,
       task.steps,
       hint,

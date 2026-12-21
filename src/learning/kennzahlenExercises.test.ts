@@ -112,4 +112,24 @@ describe('Kennzahlen-Übungskatalog', () => {
     // Full plugged-in solution stays in explanation for reveal-after-success.
     expect(wrong.explanation).toContain('55,0')
   })
+
+  it('verrät bei falscher Formel weder Zähler/Nenner noch das Ergebnis', () => {
+    for (const task of KENNZAHLEN_EXERCISES) {
+      const formula = KENNZAHL_FORMULAS[task.kennzahl]
+      const distractor = task.formulaChoices.find((choice) => choice.id !== task.kennzahl)!
+      const wrong = evaluateKennzahlenExercise(task, {
+        formulaId: distractor.id,
+        valueInput: '12,0',
+        interpretationId: task.expectedInterpretationId,
+      })
+      expect(wrong.ok, task.id).toBe(false)
+      const leaked = `${wrong.feedback}\n${wrong.hint ?? ''}`
+      expect(leaked, `${task.id} numerator`).not.toContain(formula.numerator)
+      expect(leaked, `${task.id} denominator`).not.toContain(formula.denominator)
+      expect(leaked, `${task.id} title`).not.toContain(formula.title)
+      expect(leaked, `${task.id} result`).not.toContain(
+        formatDecimalDe(task.roundedPercent, 1),
+      )
+    }
+  })
 })

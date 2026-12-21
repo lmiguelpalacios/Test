@@ -9,10 +9,24 @@ import {
 /** One in-flight ensure per user — prevents concurrent create_organization 409s. */
 const inflightByUser = new Map<string, Promise<void>>()
 
+async function fetchMembershipCount(
+  client: SupabaseClient,
+  userId: string,
+): Promise<number> {
+  const { data, error } = await client
+    .from('organization_members')
+    .select('organization_id')
+    .eq('user_id', userId)
+    .limit(1)
+  if (error) return 0
+  return data?.length ?? 0
+}
+
 /**
  * Ensures the signed-in user has a personal organization membership.
- * Skips create when memberships already exist; treats slug 409 as success;
- * retries once with a unique suffix if needed.
+ * Skips create when memberships already exist. On organizations_slug_key
+ * conflict, re-checks memberships before treating as success; otherwise
+ * retries once with a unique slug suffix and surfaces other errors.
  */
 export async function ensurePersonalOrganization(
   client: SupabaseClient,
@@ -25,13 +39,7 @@ export async function ensurePersonalOrganization(
   }
 
   const run = (async () => {
-    const { data: members, error: membersError } = await client
-      .from('organization_members')
-      .select('organization_id')
-      .eq('user_id', userId)
-      .limit(1)
-
-    if (!membersError && (members?.length ?? 0) > 0) {
+    if ((await fetchMembershipCount(client, userId)) > 0) {
       return
     }
 
@@ -41,22 +49,32 @@ export async function ensurePersonalOrganization(
       p_slug: baseSlug,
     })
 
-    if (!first.error || isOrganizationSlugConflict(first.error)) {
+    if (!first.error) {
       return
     }
 
-    const retrySlug = personalWorkspaceSlugWithSuffix(
-      userId,
-      `${Date.now().toString(36)}`,
-    )
-    const second = await client.rpc('create_organization', {
-      p_name: PERSONAL_WORKSPACE_NAME,
-      p_slug: retrySlug,
-    })
-
-    if (second.error && !isOrganizationSlugConflict(second.error)) {
-      throw second.error
+    if (isOrganizationSlugConflict(first.error)) {
+      // Concurrent create may have succeeded for this user — verify membership.
+      if ((await fetchMembershipCount(client, userId)) > 0) {
+        return
+      }
+      // Slug taken but this user has no membership — try a unique alternative.
+      const retrySlug = personalWorkspaceSlugWithSuffix(
+        userId,
+        `${Date.now().toString(36)}`,
+      )
+      const second = await client.rpc('create_organization', {
+        p_name: PERSONAL_WORKSPACE_NAME,
+        p_slug: retrySlug,
+      })
+      if (second.error) {
+        throw second.error
+      }
+      return
     }
+
+    // Unrelated errors (including other unique violations) must not be swallowed.
+    throw first.error
   })()
 
   inflightByUser.set(userId, run)

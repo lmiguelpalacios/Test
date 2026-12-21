@@ -19,7 +19,10 @@ export function personalWorkspaceSlugWithSuffix(
 
 export const PERSONAL_WORKSPACE_NAME = 'FiBuFlow'
 
-/** Unique-violation / conflict from create_organization (organizations_slug_key). */
+/**
+ * True only for the organizations.slug unique constraint (`organizations_slug_key`).
+ * Generic `23505` / HTTP `409` alone are NOT enough — those can be other conflicts.
+ */
 export function isOrganizationSlugConflict(error: {
   code?: string | null
   message?: string | null
@@ -27,13 +30,6 @@ export function isOrganizationSlugConflict(error: {
   hint?: string | null
 } | null | undefined): boolean {
   if (!error) return false
-  const code = String(error.code ?? '').toLowerCase()
-  if (code === '23505' || code === '409') return true
   const blob = `${error.message ?? ''} ${error.details ?? ''} ${error.hint ?? ''}`.toLowerCase()
-  return (
-    blob.includes('organizations_slug_key') ||
-    blob.includes('duplicate key') ||
-    blob.includes('unique constraint') ||
-    blob.includes('already exists')
-  )
+  return blob.includes('organizations_slug_key')
 }

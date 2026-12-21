@@ -147,23 +147,50 @@ describe('Abschluss-Übungskatalog', () => {
       closingHaben: '802',
     })
     expect(result.ok).toBe(false)
-    expect(result.feedback).toContain('802')
+    expect(result.feedback.length).toBeGreaterThan(10)
   })
 
-  it('verrät bei falscher Antwort nicht den finalen Buchungssatz', () => {
-    const task = getAbschlussExercise('ab-01') as CloseAccountsExercise
-    const wrong = evaluateAbschlussExercise(task, {
+  it('verrät bei falscher Antwort keine Abschlusskonten oder fertigen Buchungssätze', () => {
+    // Closing accounts + finished booking patterns (e.g. „801 an 280“, „802 an 300“).
+    const spoiler = /\b(800|801|802)\b|\b\d+\s+an\s+\d+\b|\ban\s+300\b|\b300\s+an\b/i
+    const byKind = {
+      close_accounts: getAbschlussExercise('ab-01') as CloseAccountsExercise,
+      guv: getAbschlussExercise('ab-06') as GuvExercise,
+      classify: getAbschlussExercise('ab-09')!,
+      equation: getAbschlussExercise('ab-10')!,
+      change: getAbschlussExercise('ab-11')!,
+    }
+
+    for (const [kind, task] of Object.entries(byKind)) {
+      expect(task.kind, kind).toBe(kind)
+      const wrong = evaluateAbschlussExercise(task, emptyAbschlussAnswer(task))
+      expect(wrong.ok, task.id).toBe(false)
+      expect(wrong.feedback, `${task.id} feedback`).not.toMatch(spoiler)
+      expect(wrong.hint ?? '', `${task.id} hint`).not.toMatch(spoiler)
+      expect(abschlussHint(task), `${task.id} abschlussHint`).not.toMatch(spoiler)
+    }
+
+    const closeWrong = evaluateAbschlussExercise(byKind.close_accounts, {
       kind: 'close_accounts',
       lines: [
         { accountNumber: '280', amountCents: 1_840_000, side: 'soll' },
         { accountNumber: '801', amountCents: 1_840_000, side: 'haben' },
       ],
     })
-    expect(wrong.ok).toBe(false)
-    expect(wrong.feedback).not.toMatch(/801 an 280/)
-    expect(wrong.hint).toBe(abschlussHint(task))
-    expect(wrong.hint).not.toMatch(/801 an 280/)
+    expect(closeWrong.ok).toBe(false)
+    expect(closeWrong.feedback).not.toMatch(spoiler)
+    expect(closeWrong.hint ?? '').not.toMatch(spoiler)
     // Full solution remains available for explicit reveal / correct answer.
-    expect(wrong.explanation).toMatch(/801 an 280/)
+    expect(closeWrong.explanation).toMatch(/801 an 280/)
+
+    const guvWrongClose = evaluateAbschlussExercise(byKind.guv, {
+      ...correctAnswer(byKind.guv),
+      kind: 'guv',
+      closingSoll: '300',
+      closingHaben: '802',
+    } as Extract<AbschlussAnswer, { kind: 'guv' }>)
+    expect(guvWrongClose.ok).toBe(false)
+    expect(guvWrongClose.feedback).not.toMatch(spoiler)
+    expect(guvWrongClose.hint ?? '').not.toMatch(spoiler)
   })
 })
