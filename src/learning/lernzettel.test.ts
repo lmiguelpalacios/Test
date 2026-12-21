@@ -85,6 +85,10 @@ describe('Lernzettel-Sammlung', () => {
 
   it('zeigt BWL-Kennzahlen als Formeln ohne Soll/Haben-Köpfe', () => {
     const sheet = getLernzettel('bwl-kennzahlen')!
+    expect(sheet.rules.map((rule) => rule.title)).toEqual([
+      'Eigenkapitalquote',
+      'Liquidität 1. Grades',
+    ])
     expect(sheet.rules.every(isFormulaRule)).toBe(true)
     expect(sheet.rules.some(isBookingRule)).toBe(false)
 
@@ -94,6 +98,7 @@ describe('Lernzettel-Sammlung', () => {
     expect(rulesHtml).toContain('Zähler')
     expect(rulesHtml).toContain('Nenner')
     expect(rulesHtml).toContain('Eigenkapitalquote = Eigenkapital / Gesamtkapital')
+    expect(rulesHtml).not.toContain('Nächster Schritt')
     expect(rulesHtml).not.toContain('>Soll<')
     expect(rulesHtml).not.toContain('>Haben<')
     expect(rulesHtml).not.toContain('soll-haben-tag')

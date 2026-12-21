@@ -486,13 +486,6 @@ export const LERNZETTEL: Lernzettel[] = [
         denominator: 'kurzfristige Verbindlichkeiten, z. B. 44',
         note: 'Liquidität 1. Grades = liquide Mittel / kurzfristige Verbindlichkeiten. Die Kennzahl misst, ob fällige Schulden sofort zahlbar sind.',
       },
-      {
-        kind: 'formula',
-        title: 'Nächster Schritt',
-        numerator: 'Interaktive Kennzahlen-Aufgaben',
-        denominator: 'folgen unter Üben → BWL-Kennzahlen',
-        note: 'Bis dahin gelten die Buchungsregeln der übrigen Lernzettel als Grundlage.',
-      },
     ],
     example: {
       prompt:
