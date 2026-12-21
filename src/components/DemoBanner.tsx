@@ -14,7 +14,7 @@ export function DemoBanner({ detail }: DemoBannerProps) {
       <div className="demo-banner demo-banner-online" role="status">
         <Info size={16} aria-hidden />
         <span>
-          Online — Daten gehören zu deiner Organisation.
+          Online — dein Lernfortschritt und deine Übungsdaten sind gespeichert.
           {detail ? ` ${detail}` : ''}
         </span>
       </div>

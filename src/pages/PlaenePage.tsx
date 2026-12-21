@@ -163,7 +163,7 @@ export function PlaenePage() {
 
       <section className="plans-intro" aria-labelledby="plans-intro-title">
         <h2 id="plans-intro-title" className="plans-intro-title">
-          FiBuFlow für Lernen, Üben und Klasse
+          FiBuFlow für Lernen und Üben
         </h2>
         <p className="plans-intro-lead">
           Flow einmalig, Ultra monatlich — Checkout über Stripe Testmodus.

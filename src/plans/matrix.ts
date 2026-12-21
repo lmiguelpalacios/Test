@@ -21,11 +21,11 @@ export const FEATURE_MATRIX: FeatureRow[] = [
     id: 'test_groups',
     label: 'Testgruppen',
     description:
-      'Einfache Kohorten: zuweisen und Ultra für 3 Monate freischalten (nicht Stripe).',
+      'Plattform-Admin: Kohorten, E-Mail-Zuweisung und Ultra für 3 Monate (nicht Stripe).',
     availability: {
       free: 'no',
-      flow: 'yes',
-      ultra: 'yes',
+      flow: 'no',
+      ultra: 'no',
     },
   },
   {

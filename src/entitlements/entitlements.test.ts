@@ -153,7 +153,8 @@ describe('free catalog limit', () => {
     expect(planHasFeature('free', 'ultra_generator')).toBe(false)
     expect(planHasFeature('flow', 'ultra_hints')).toBe(false)
     expect(planHasFeature('ultra', 'ultra_adaptive')).toBe(true)
-    expect(planHasFeature('flow', 'test_groups')).toBe(true)
+    expect(planHasFeature('flow', 'test_groups')).toBe(false)
+    expect(planHasFeature('ultra', 'test_groups')).toBe(false)
   })
 })
 

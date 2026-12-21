@@ -258,7 +258,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         vatEnabled: true,
         source: 'empty' as PersistSource,
         warning: awaitingRemoteSession
-          ? 'Warte auf Anmeldung oder Klasse…'
+          ? 'Warte auf Anmeldung…'
           : undefined,
       }
     }

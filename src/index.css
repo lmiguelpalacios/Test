@@ -3336,9 +3336,16 @@ button.text-link {
   align-items: center;
 }
 
-.test-groups-assign select {
+.test-groups-assign select,
+.test-groups-assign input {
   min-width: min(100%, 18rem);
   flex: 1;
+  border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.12));
+  border-radius: 0.4rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--surface-raised, #fff);
+  color: var(--text-primary);
+  font: inherit;
 }
 
 .test-groups-members {

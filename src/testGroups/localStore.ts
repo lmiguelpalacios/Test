@@ -3,6 +3,7 @@ import { buildTestGroupUltraGrant, ultraEndsAtFromActivation } from './duration'
 import type {
   ActivateResult,
   OrgRosterEntry,
+  PlatformUser,
   TestGroup,
   TestGroupMember,
 } from './types'
@@ -161,8 +162,36 @@ export function readDemoOrgRoster(): OrgRosterEntry[] {
   ]
 }
 
+export function searchDemoPlatformUsers(query: string): PlatformUser[] {
+  const needle = query.trim().toLowerCase()
+  return readDemoOrgRoster()
+    .filter((person) => !needle || person.email.toLowerCase().includes(needle))
+    .map((person) => ({
+      userId: person.userId,
+      email: person.email,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    }))
+}
+
+export function assignDemoMemberByEmail(options: {
+  testGroupId: string
+  email: string
+  assignedBy: string
+}): TestGroupMember {
+  const email = options.email.trim().toLowerCase()
+  const person = readDemoOrgRoster().find(
+    (item) => item.email.trim().toLowerCase() === email,
+  )
+  if (!person) throw new Error('user_not_found')
+  return assignDemoMember({
+    testGroupId: options.testGroupId,
+    userId: person.userId,
+    assignedBy: options.assignedBy,
+  })
+}
+
 export function createDemoTestGroup(options: {
-  organizationId: string
+  organizationId: string | null
   name: string
   notes?: string | null
   createdBy: string

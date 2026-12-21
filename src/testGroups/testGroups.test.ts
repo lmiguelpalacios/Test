@@ -10,8 +10,10 @@ import {
 import {
   activateDemoTestGroup,
   assignDemoMember,
+  assignDemoMemberByEmail,
   createDemoTestGroup,
   readDemoEntitlementGrants,
+  searchDemoPlatformUsers,
   setDemoTestGroupStorage,
   unassignDemoMember,
   writeDemoEntitlementGrants,
@@ -264,5 +266,29 @@ describe('demo local activation', () => {
     const kept = afterRemove.find((item) => item.userId === 'demo-student-2')
     expect(revoked?.revokedAt).toBeTruthy()
     expect(kept?.revokedAt).toBeNull()
+  })
+
+  it('assigns demo members by trimmed case-insensitive email', () => {
+    const group = createDemoTestGroup({
+      organizationId: null,
+      name: 'Mail Kohorte',
+      createdBy: 'demo-admin',
+    })
+    const member = assignDemoMemberByEmail({
+      testGroupId: group.id,
+      email: '  ALEX@demo.fibuflow ',
+      assignedBy: 'demo-admin',
+    })
+    expect(member.userId).toBe('demo-student-1')
+    expect(searchDemoPlatformUsers('sam@demo').map((item) => item.email)).toEqual([
+      'sam@demo.fibuflow',
+    ])
+    expect(() =>
+      assignDemoMemberByEmail({
+        testGroupId: group.id,
+        email: 'missing@demo.fibuflow',
+        assignedBy: 'demo-admin',
+      }),
+    ).toThrow('user_not_found')
   })
 })

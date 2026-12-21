@@ -23,7 +23,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
   flow: {
     id: 'flow',
     label: 'Flow',
-    tagline: 'Voller Katalog, Testgruppen und Schul-Sitz — einmalig.',
+    tagline: 'Voller Katalog und Schul-Sitz — einmalig.',
     billing: { kind: 'one_time', amountCents: 999, currency: 'eur' },
     highlighted: true,
     stripe: { ...STRIPE_TEST_FLOW },

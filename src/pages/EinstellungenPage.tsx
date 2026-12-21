@@ -1,29 +1,27 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { useOrg } from '../auth/OrgContext'
 import { DemoBanner } from '../components/DemoBanner'
 import { ModeBadge } from '../components/ModeBadge'
 import { PlanBadge } from '../components/PlanBadge'
 import { WorkspaceImportWizard } from '../components/import/WorkspaceImportWizard'
 import { PageHeader } from '../components/PageHeader'
 import { useAccounting } from '../accounting/AccountingContext'
-import { UpgradeCallout, useEntitlement } from '../entitlements'
+import { useEntitlement } from '../entitlements'
 import { getPlan } from '../plans'
+import { canManageAdminTestGroups } from '../testGroups'
 
 export function EinstellungenPage() {
   const { mode, user, signOut } = useAuth()
-  const {
-    memberships,
-    activeOrganizationId,
-    activeMembership,
-    setActiveOrganizationId,
-  } = useOrg()
   const { capabilities, backendBusy, reloadFromBackend } = useAccounting()
-  const { planId, hasFullCatalog, canAccess } = useEntitlement()
-  const testGroupsUnlocked = canAccess('test_groups') || mode === 'local'
+  const { planId, hasFullCatalog } = useEntitlement()
   const [reloadMessage, setReloadMessage] = useState<string | undefined>()
+  const [showTestGroups, setShowTestGroups] = useState(mode === 'local')
   const plan = getPlan(planId)
+
+  useEffect(() => {
+    void canManageAdminTestGroups({ mode }).then(setShowTestGroups)
+  }, [mode])
 
   return (
     <div className="page-stack">
@@ -31,7 +29,7 @@ export function EinstellungenPage() {
 
       <PageHeader
         title="Einstellungen"
-        subtitle="Konto und Klasse"
+        subtitle="Konto und Plan"
         actions={
           <>
             <PlanBadge />
@@ -72,24 +70,17 @@ export function EinstellungenPage() {
           </div>
         </dl>
         <p className="panel-meta">{plan.tagline}</p>
-        {testGroupsUnlocked ? (
+        {showTestGroups ? (
           <>
             <p className="panel-meta" role="status">
-              Testgruppen: Kohorte anlegen, Nutzer zuweisen, Ultra für 3 Monate
-              freischalten (ohne Stripe). Flow bleibt danach bestehen.
+              Testgruppen: Kohorte anlegen, Nutzer per E-Mail zuweisen, Ultra für
+              3 Monate freischalten (ohne Stripe). Nur für Plattform-Admins.
             </p>
             <Link to="/testgruppen" className="btn btn-secondary">
               Testgruppen öffnen
             </Link>
           </>
-        ) : (
-          <UpgradeCallout
-            requiredPlan="flow"
-            compact
-            title="Testgruppen mit Flow"
-            detail="Im Free-Tarif sind Testgruppen noch gesperrt."
-          />
-        )}
+        ) : null}
         <p className="panel-meta" role="status">
           Privates Empfehlungsprogramm: persönlicher Link — 1 Monat Ultra bei
           erstem erfolgreichem Flow-Kauf oder Ultra-Abo (nicht bei Verlängerung).
@@ -129,42 +120,7 @@ export function EinstellungenPage() {
             <dd>{user?.email ?? '— (Demo ohne Login)'}</dd>
           </div>
         </dl>
-        {mode === 'supabase' && user ? (
-          <button type="button" className="btn btn-secondary" onClick={() => void signOut()}>
-            Abmelden
-          </button>
-        ) : null}
-      </section>
-
-      {mode === 'supabase' ? (
-        <section className="panel">
-          <h2 className="panel-title">Klasse</h2>
-          {memberships.length === 0 ? (
-            <p className="panel-meta">Noch keine Klasse — lass dich von deiner Lehrkraft einladen.</p>
-          ) : (
-            <ul className="org-list">
-              {memberships.map((item) => (
-                <li key={item.organizationId}>
-                  <button
-                    type="button"
-                    className={
-                      item.organizationId === activeOrganizationId
-                        ? 'btn btn-primary'
-                        : 'btn btn-secondary'
-                    }
-                    onClick={() => setActiveOrganizationId(item.organizationId)}
-                  >
-                    {item.organizationName} · {item.role}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {activeMembership ? (
-            <p className="panel-meta">
-              Aktiv: {activeMembership.organizationName} ({activeMembership.role})
-            </p>
-          ) : null}
+        {mode === 'supabase' ? (
           <button
             type="button"
             className="btn btn-secondary"
@@ -177,9 +133,14 @@ export function EinstellungenPage() {
           >
             {backendBusy ? 'Lädt…' : 'Neu laden'}
           </button>
-          {reloadMessage ? <p className="auth-info">{reloadMessage}</p> : null}
-        </section>
-      ) : null}
+        ) : null}
+        {reloadMessage ? <p className="auth-info">{reloadMessage}</p> : null}
+        {mode === 'supabase' && user ? (
+          <button type="button" className="btn btn-secondary" onClick={() => void signOut()}>
+            Abmelden
+          </button>
+        ) : null}
+      </section>
 
       {!capabilities.learningPracticeJournal || !capabilities.manualJournal ? (
         <section className="panel">

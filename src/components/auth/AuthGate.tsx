@@ -5,18 +5,10 @@ import { useOrg } from '../../auth/OrgContext'
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { mode, loading, user, signInWithPassword, signUpWithPassword, signOut } =
     useAuth()
-  const {
-    loading: orgLoading,
-    memberships,
-    activeOrganizationId,
-    setActiveOrganizationId,
-    createOrganization,
-  } = useOrg()
+  const { loading: orgLoading, activeOrganizationId } = useOrg()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState<string | undefined>()
-  const [orgName, setOrgName] = useState('FiBuFlow Übungsklasse')
-  const [orgSlug, setOrgSlug] = useState('fibuflow-uebung')
   const [busy, setBusy] = useState(false)
 
   if (mode === 'local') return <>{children}</>
@@ -50,7 +42,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <p className="home-kicker">FiBuFlow · FiBu lernen</p>
           <h1>Anmelden</h1>
           <p className="auth-lead">
-            Konto anlegen und anmelden. Lass dich von deiner Lehrkraft einladen.
+            Konto anlegen und anmelden, um Lernen, Üben und deinen Fortschritt zu nutzen.
           </p>
           <form className="auth-form" onSubmit={(event) => void onSubmit(event, 'in')}>
             <label>
@@ -97,72 +89,23 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (orgLoading) {
     return (
       <div className="auth-gate">
-        <p>Organisationen werden geladen…</p>
+        <p>Konto wird vorbereitet…</p>
       </div>
     )
   }
 
   if (!activeOrganizationId) {
-    const onCreate = async (event: FormEvent) => {
-      event.preventDefault()
-      setBusy(true)
-      setMessage(undefined)
-      const result = await createOrganization(orgName, orgSlug)
-      setBusy(false)
-      if (!result.ok) setMessage(result.message)
-    }
-
     return (
       <div className="auth-gate">
         <div className="auth-card">
-          <h1>Klasse wählen</h1>
+          <h1>Konto nicht bereit</h1>
           <p className="auth-lead">
-            Angemeldet als {user.email}. Lass dich von deiner Lehrkraft einladen —
-            oder lege eine eigene Übungsklasse an.
+            Dein Lernbereich konnte gerade nicht geladen werden. Bitte später erneut
+            versuchen.
           </p>
-          {memberships.length > 0 ? (
-            <ul className="org-list">
-              {memberships.map((item) => (
-                <li key={item.organizationId}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => setActiveOrganizationId(item.organizationId)}
-                  >
-                    {item.organizationName} ({item.role})
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <form className="auth-form" onSubmit={(event) => void onCreate(event)}>
-            <label>
-              Name
-              <input
-                value={orgName}
-                onChange={(event) => setOrgName(event.target.value)}
-                required
-              />
-            </label>
-            <label>
-              Slug
-              <input
-                value={orgSlug}
-                onChange={(event) => setOrgSlug(event.target.value)}
-                required
-                pattern="[a-z0-9-]+"
-              />
-            </label>
-            {message ? <p className="auth-error">{message}</p> : null}
-            <div className="auth-actions">
-              <button type="submit" className="btn btn-primary" disabled={busy}>
-                Übungsklasse anlegen
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={() => void signOut()}>
-                Abmelden
-              </button>
-            </div>
-          </form>
+          <button type="button" className="btn btn-secondary" onClick={() => void signOut()}>
+            Abmelden
+          </button>
         </div>
       </div>
     )

@@ -82,7 +82,7 @@ export function AccountingOverview() {
             {isLocalDemoMode ? 'Demo' : 'Online'}
           </p>
           <p className="kpi-hint">
-            {isLocalDemoMode ? 'In diesem Browser' : 'In deiner Organisation'}
+            {isLocalDemoMode ? 'In diesem Browser' : 'Online gespeichert'}
           </p>
         </article>
       </section>
