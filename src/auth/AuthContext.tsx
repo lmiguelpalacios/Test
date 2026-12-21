@@ -23,6 +23,12 @@ import { resolveDataBackendMode, type DataBackendMode } from '../supabase/env'
 
 type AuthResult = { ok: true } | { ok: false; message: string }
 
+function thrownAuthMessage(err: unknown): string {
+  if (err instanceof Error) return mapAuthErrorMessage(err.message)
+  if (typeof err === 'string') return mapAuthErrorMessage(err)
+  return mapAuthErrorMessage(undefined)
+}
+
 interface AuthContextValue {
   mode: DataBackendMode
   loading: boolean
@@ -35,7 +41,12 @@ interface AuthContextValue {
   requestPasswordReset: (email: string) => Promise<AuthResult>
   updatePassword: (password: string, confirmPassword: string) => Promise<AuthResult>
   clearPasswordRecovery: () => void
-  signOut: () => Promise<void>
+  /**
+   * Signs out. Clears the recovery latch only after a successful logout
+   * (or when no client is configured). On failure returns a German error
+   * and keeps recovery mode active.
+   */
+  signOut: () => Promise<AuthResult>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -113,12 +124,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!client) return { ok: false as const, message: 'Anmeldung ist gerade nicht verfügbar.' }
       const validationError = validateAuthCredentials(email, password)
       if (validationError) return { ok: false as const, message: validationError }
-      const { error } = await client.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      })
-      if (error) return { ok: false as const, message: mapAuthErrorMessage(error.message) }
-      return { ok: true as const }
+      try {
+        const { error } = await client.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        })
+        if (error) return { ok: false as const, message: mapAuthErrorMessage(error.message) }
+        return { ok: true as const }
+      } catch (err) {
+        return { ok: false as const, message: thrownAuthMessage(err) }
+      }
     },
     [client],
   )
@@ -128,15 +143,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!client) return { ok: false as const, message: 'Anmeldung ist gerade nicht verfügbar.' }
       const validationError = validateAuthCredentials(email, password)
       if (validationError) return { ok: false as const, message: validationError }
-      const { error } = await client.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/`,
-        },
-      })
-      if (error) return { ok: false as const, message: mapAuthErrorMessage(error.message) }
-      return { ok: true as const }
+      try {
+        const { error } = await client.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/`,
+          },
+        })
+        if (error) return { ok: false as const, message: mapAuthErrorMessage(error.message) }
+        return { ok: true as const }
+      } catch (err) {
+        return { ok: false as const, message: thrownAuthMessage(err) }
+      }
     },
     [client],
   )
@@ -148,16 +167,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const validationError = validateResetEmail(email)
       if (validationError) return { ok: false as const, message: validationError }
-      const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: window.location.origin,
-      })
-      if (error) {
-        if (isPasswordResetEnumerationError(error.message)) {
-          return { ok: true as const }
+      try {
+        const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: window.location.origin,
+        })
+        if (error) {
+          if (isPasswordResetEnumerationError(error.message)) {
+            return { ok: true as const }
+          }
+          return { ok: false as const, message: mapAuthErrorMessage(error.message) }
         }
-        return { ok: false as const, message: mapAuthErrorMessage(error.message) }
+        return { ok: true as const }
+      } catch (err) {
+        return { ok: false as const, message: thrownAuthMessage(err) }
       }
-      return { ok: true as const }
     },
     [client],
   )
@@ -169,20 +192,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const validationError = validateNewPassword(password, confirmPassword)
       if (validationError) return { ok: false as const, message: validationError }
-      const { error } = await client.auth.updateUser({ password })
-      if (error) return { ok: false as const, message: mapAuthErrorMessage(error.message) }
-      clearPasswordRecovery()
-      return { ok: true as const }
+      try {
+        const { error } = await client.auth.updateUser({ password })
+        if (error) return { ok: false as const, message: mapAuthErrorMessage(error.message) }
+        clearPasswordRecovery()
+        return { ok: true as const }
+      } catch (err) {
+        return { ok: false as const, message: thrownAuthMessage(err) }
+      }
     },
     [client, clearPasswordRecovery],
   )
 
   const signOut = useCallback(async () => {
-    recoveryLatchRef.current = false
-    setIsPasswordRecovery(false)
-    clearAuthParamsFromUrl()
-    if (!client) return
-    await client.auth.signOut()
+    if (!client) {
+      recoveryLatchRef.current = false
+      setIsPasswordRecovery(false)
+      clearAuthParamsFromUrl()
+      return { ok: true as const }
+    }
+    try {
+      const { error } = await client.auth.signOut()
+      if (error) {
+        return {
+          ok: false as const,
+          message: mapAuthErrorMessage(error.message || 'Abmelden fehlgeschlagen.'),
+        }
+      }
+      recoveryLatchRef.current = false
+      setIsPasswordRecovery(false)
+      clearAuthParamsFromUrl()
+      return { ok: true as const }
+    } catch (err) {
+      return { ok: false as const, message: thrownAuthMessage(err) }
+    }
   }, [client])
 
   const value = useMemo<AuthContextValue>(

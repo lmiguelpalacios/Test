@@ -63,6 +63,7 @@ describe('Auth-Validierung und deutsche Fehlermeldung', () => {
     expect(mapAuthErrorMessage('For security purposes, you can only request this after')).toMatch(
       /warten/i,
     )
+    expect(mapAuthErrorMessage('Network error')).toMatch(/Netzwerkfehler/i)
     expect(mapAuthErrorMessage('Email not confirmed')).toMatch(/Bestätigungs/i)
   })
 

@@ -182,6 +182,15 @@ export function mapAuthErrorMessage(raw: string | null | undefined): string {
   }
 
   if (
+    lower.includes('network') ||
+    lower.includes('failed to fetch') ||
+    lower.includes('fetch failed') ||
+    lower.includes('networkerror')
+  ) {
+    return 'Netzwerkfehler. Bitte Verbindung prüfen und erneut versuchen.'
+  }
+
+  if (
     lower.includes('rate limit') ||
     lower.includes('too many requests') ||
     lower.includes('email rate limit') ||

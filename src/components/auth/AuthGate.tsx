@@ -4,10 +4,17 @@ import {
   AUTH_PASSWORD_RESET_SENT_MESSAGE,
   AUTH_PASSWORD_UPDATED_MESSAGE,
   AUTH_NEW_PASSWORD_MIN_LENGTH,
+  mapAuthErrorMessage,
   validateAuthCredentials,
   validateNewPassword,
   validateResetEmail,
 } from '../../auth/authMessages'
+
+function thrownUiMessage(err: unknown): string {
+  if (err instanceof Error) return mapAuthErrorMessage(err.message)
+  if (typeof err === 'string') return mapAuthErrorMessage(err)
+  return mapAuthErrorMessage(undefined)
+}
 import { useOrg } from '../../auth/OrgContext'
 import { FibuFlowLogo } from '../FibuFlowLogo'
 
@@ -95,15 +102,36 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         return
       }
       setBusy(true)
-      const result = await updatePassword(newPassword, confirmPassword)
-      setBusy(false)
-      if (!result.ok) {
-        setMessage(result.message)
-        return
+      try {
+        const result = await updatePassword(newPassword, confirmPassword)
+        if (!result.ok) {
+          setMessage(result.message)
+          return
+        }
+        setNewPassword('')
+        setConfirmPassword('')
+        setPasswordUpdateSuccess(true)
+      } catch (err) {
+        setMessage(thrownUiMessage(err))
+      } finally {
+        setBusy(false)
       }
-      setNewPassword('')
-      setConfirmPassword('')
-      setPasswordUpdateSuccess(true)
+    }
+
+    const onRecoveryCancel = async () => {
+      setMessage(undefined)
+      setInfoMessage(undefined)
+      setBusy(true)
+      try {
+        const result = await signOut()
+        if (!result.ok) {
+          setMessage(result.message)
+        }
+      } catch (err) {
+        setMessage(thrownUiMessage(err))
+      } finally {
+        setBusy(false)
+      }
     }
 
     return (
@@ -146,7 +174,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               type="button"
               className="btn btn-secondary"
               disabled={busy}
-              onClick={() => void signOut()}
+              onClick={() => void onRecoveryCancel()}
             >
               Abbrechen
             </button>
@@ -180,18 +208,23 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         return
       }
       setBusy(true)
-      const result =
-        kind === 'in'
-          ? await signInWithPassword(email.trim(), password)
-          : await signUpWithPassword(email.trim(), password)
-      setBusy(false)
-      if (!result.ok) setMessage(result.message)
-      else if (kind === 'up') {
-        setInfoMessage('Konto angelegt — bitte Bestätigungs-E-Mail prüfen, dann anmelden.')
+      try {
+        const result =
+          kind === 'in'
+            ? await signInWithPassword(email.trim(), password)
+            : await signUpWithPassword(email.trim(), password)
+        if (!result.ok) setMessage(result.message)
+        else if (kind === 'up') {
+          setInfoMessage('Konto angelegt — bitte Bestätigungs-E-Mail prüfen, dann anmelden.')
+        }
+      } catch (err) {
+        setMessage(thrownUiMessage(err))
+      } finally {
+        setBusy(false)
       }
     }
 
-    const onForgotSubmit = async (event: FormEvent) => {
+    const onResetRequestSubmit = async (event: FormEvent) => {
       event.preventDefault()
       setMessage(undefined)
       setInfoMessage(undefined)
@@ -201,13 +234,18 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         return
       }
       setBusy(true)
-      const result = await requestPasswordReset(email)
-      setBusy(false)
-      if (!result.ok) {
-        setMessage(result.message)
-        return
+      try {
+        const result = await requestPasswordReset(email)
+        if (!result.ok) {
+          setMessage(result.message)
+          return
+        }
+        setInfoMessage(AUTH_PASSWORD_RESET_SENT_MESSAGE)
+      } catch (err) {
+        setMessage(thrownUiMessage(err))
+      } finally {
+        setBusy(false)
       }
-      setInfoMessage(AUTH_PASSWORD_RESET_SENT_MESSAGE)
     }
 
     if (view === 'forgot') {
@@ -218,7 +256,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <p className="auth-lead">
             Gib deine E-Mail-Adresse ein. Wir schicken dir einen Link zum Zurücksetzen.
           </p>
-          <form className="auth-form" onSubmit={(event) => void onForgotSubmit(event)}>
+          <form className="auth-form" onSubmit={(event) => void onResetRequestSubmit(event)}>
             <label>
               E-Mail
               <input

@@ -333,11 +333,95 @@ describe('AuthGate Passwort-Reset', () => {
     signOut.mockImplementation(async () => {
       authState.isPasswordRecovery = false
       authState.user = null
+      return { ok: true }
     })
 
     const view = await mountAuthGate()
     await view.click('button.btn-secondary')
     expect(signOut).toHaveBeenCalledTimes(1)
+    view.unmount()
+  })
+
+  it('zeigt deutsche Fehlermeldung und reaktiviert Submit bei rejected Reset', async () => {
+    requestPasswordReset.mockRejectedValue(new Error('Network error'))
+    const view = await mountAuthGate()
+    await view.click('button.auth-text-link')
+    await view.setValue('input[type="email"]', 'lena@example.de')
+    await view.submit()
+
+    expect(view.host.textContent).toMatch(/Netzwerkfehler|fehlgeschlagen|Verbindung/i)
+    const submitBtn = view.host.querySelector('button[type="submit"]') as HTMLButtonElement
+    expect(submitBtn.disabled).toBe(false)
+    view.unmount()
+  })
+
+  it('zeigt deutsche Fehlermeldung und reaktiviert Submit bei rejected updatePassword', async () => {
+    authState = {
+      mode: 'supabase',
+      loading: false,
+      user: { id: 'u1' },
+      isPasswordRecovery: true,
+    }
+    updatePassword.mockRejectedValue(new Error('Network error'))
+
+    const view = await mountAuthGate()
+    const inputs = [...view.host.querySelectorAll('input[type="password"]')] as HTMLInputElement[]
+    await act(async () => {
+      setNativeValue(inputs[0]!, 'geheimnis1')
+      setNativeValue(inputs[1]!, 'geheimnis1')
+    })
+    await view.submit()
+
+    expect(view.host.textContent).toContain('Neues Passwort festlegen')
+    expect(view.host.textContent).toMatch(/Netzwerkfehler|fehlgeschlagen|Verbindung/i)
+    const submitBtn = view.host.querySelector('button[type="submit"]') as HTMLButtonElement
+    expect(submitBtn.disabled).toBe(false)
+    expect(authState.isPasswordRecovery).toBe(true)
+    view.unmount()
+  })
+
+  it('hält Recovery und zeigt Fehler wenn signOut { ok:false } liefert', async () => {
+    authState = {
+      mode: 'supabase',
+      loading: false,
+      user: { id: 'u1' },
+      isPasswordRecovery: true,
+    }
+    orgState = { loading: false, activeOrganizationId: 'org-1' }
+    signOut.mockResolvedValue({
+      ok: false,
+      message: 'Abmelden fehlgeschlagen. Bitte erneut versuchen.',
+    })
+
+    const view = await mountAuthGate(createElement('div', null, 'Dashboard'))
+    await view.click('button.btn-secondary')
+
+    expect(view.host.textContent).toContain('Neues Passwort festlegen')
+    expect(view.host.textContent).toMatch(/Abmelden fehlgeschlagen|erneut versuchen/i)
+    expect(view.host.textContent).not.toContain('Dashboard')
+    expect(authState.isPasswordRecovery).toBe(true)
+    const cancelBtn = view.host.querySelector('button.btn-secondary') as HTMLButtonElement
+    expect(cancelBtn.disabled).toBe(false)
+    view.unmount()
+  })
+
+  it('hält Recovery und zeigt Fehler wenn signOut rejected', async () => {
+    authState = {
+      mode: 'supabase',
+      loading: false,
+      user: { id: 'u1' },
+      isPasswordRecovery: true,
+    }
+    orgState = { loading: false, activeOrganizationId: 'org-1' }
+    signOut.mockRejectedValue(new Error('Network error'))
+
+    const view = await mountAuthGate(createElement('div', null, 'Dashboard'))
+    await view.click('button.btn-secondary')
+
+    expect(view.host.textContent).toContain('Neues Passwort festlegen')
+    expect(view.host.textContent).toMatch(/Netzwerkfehler|fehlgeschlagen|Verbindung/i)
+    expect(view.host.textContent).not.toContain('Dashboard')
+    expect(authState.isPasswordRecovery).toBe(true)
     view.unmount()
   })
 })

@@ -274,11 +274,99 @@ describe('AuthContext Passwort-Reset / PASSWORD_RECOVERY', () => {
     })
     expect(view.snapshot.current?.isPasswordRecovery).toBe(true)
 
+    let result: Awaited<ReturnType<NonNullable<typeof view.snapshot.current>['signOut']>> | undefined
     await act(async () => {
-      await view.snapshot.current!.signOut()
+      result = await view.snapshot.current!.signOut()
     })
     expect(signOutApi).toHaveBeenCalled()
+    expect(result).toEqual({ ok: true })
     expect(view.snapshot.current?.isPasswordRecovery).toBe(false)
+    view.unmount()
+  })
+
+  it('mappt rejected resetPasswordForEmail auf deutsche Fehlermeldung', async () => {
+    resetPasswordForEmail.mockRejectedValue(new Error('Network error'))
+    const view = await mountAuthProbe()
+    let result: Awaited<ReturnType<NonNullable<typeof view.snapshot.current>['requestPasswordReset']>>
+      | undefined
+    await act(async () => {
+      result = await view.snapshot.current!.requestPasswordReset('lena@example.de')
+    })
+    expect(result).toEqual({
+      ok: false,
+      message: 'Netzwerkfehler. Bitte Verbindung prüfen und erneut versuchen.',
+    })
+    view.unmount()
+  })
+
+  it('mappt rejected updateUser auf deutsche Fehlermeldung und hält Recovery', async () => {
+    updateUser.mockRejectedValue(new Error('Network error'))
+    const view = await mountAuthProbe()
+    await act(async () => {
+      authChangeHandler?.('PASSWORD_RECOVERY', { user: { id: 'u1' } })
+    })
+
+    let result: Awaited<ReturnType<NonNullable<typeof view.snapshot.current>['updatePassword']>>
+      | undefined
+    await act(async () => {
+      result = await view.snapshot.current!.updatePassword('geheimnis1', 'geheimnis1')
+    })
+    expect(result).toEqual({
+      ok: false,
+      message: 'Netzwerkfehler. Bitte Verbindung prüfen und erneut versuchen.',
+    })
+    expect(view.snapshot.current?.isPasswordRecovery).toBe(true)
+    view.unmount()
+  })
+
+  it('hält Recovery bei signOut-{ error } und liefert deutsche Fehlermeldung', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/#access_token=tok&type=recovery&refresh_token=r',
+    )
+    signOutApi.mockResolvedValue({ error: { message: 'Session missing' } })
+    const view = await mountAuthProbe()
+    await act(async () => {
+      authChangeHandler?.('PASSWORD_RECOVERY', { user: { id: 'u1' } })
+    })
+    expect(view.snapshot.current?.isPasswordRecovery).toBe(true)
+
+    let result: Awaited<ReturnType<NonNullable<typeof view.snapshot.current>['signOut']>> | undefined
+    await act(async () => {
+      result = await view.snapshot.current!.signOut()
+    })
+    expect(result?.ok).toBe(false)
+    if (result && !result.ok) {
+      expect(result.message).toMatch(/Sitzung|fehl|erneut/i)
+    }
+    expect(view.snapshot.current?.isPasswordRecovery).toBe(true)
+    expect(window.location.hash).toContain('type=recovery')
+    view.unmount()
+  })
+
+  it('hält Recovery bei rejected signOut und liefert deutsche Fehlermeldung', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/#access_token=tok&type=recovery&refresh_token=r',
+    )
+    signOutApi.mockRejectedValue(new Error('Network error'))
+    const view = await mountAuthProbe()
+    await act(async () => {
+      authChangeHandler?.('PASSWORD_RECOVERY', { user: { id: 'u1' } })
+    })
+
+    let result: Awaited<ReturnType<NonNullable<typeof view.snapshot.current>['signOut']>> | undefined
+    await act(async () => {
+      result = await view.snapshot.current!.signOut()
+    })
+    expect(result).toEqual({
+      ok: false,
+      message: 'Netzwerkfehler. Bitte Verbindung prüfen und erneut versuchen.',
+    })
+    expect(view.snapshot.current?.isPasswordRecovery).toBe(true)
+    expect(window.location.hash).toContain('type=recovery')
     view.unmount()
   })
 })
