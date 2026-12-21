@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { DemoBanner } from '../components/DemoBanner'
 import { PageHeader } from '../components/PageHeader'
-import { ChartOfAccountsPanel } from '../components/buchhaltung/ChartOfAccountsPanel'
+import { KontenAccountsPanel } from '../components/konten/KontenAccountsPanel'
 
 export function KontenPage() {
   return (
@@ -9,14 +9,14 @@ export function KontenPage() {
       <DemoBanner detail="Schulkontenrahmen Industrie." />
       <PageHeader
         title="Konten"
-        subtitle="Schulkontenrahmen mit Suche, Klassen und aktuellen Salden"
+        subtitle="Schulkontenrahmen als Tabelle — suchen, nach Kontenklasse filtern, T-Konto öffnen"
         actions={
           <Link to="/journal" className="btn btn-secondary">
             Zum Journal
           </Link>
         }
       />
-      <ChartOfAccountsPanel />
+      <KontenAccountsPanel />
     </div>
   )
 }
