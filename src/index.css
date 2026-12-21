@@ -4216,3 +4216,166 @@ button.text-link {
     width: 100%;
   }
 }
+
+/* --- Thema vorschlagen (Paket 5) --- */
+.topic-suggest-form,
+.topic-suggest-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.topic-suggest-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.topic-suggest-field span {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.topic-suggest-field input,
+.topic-suggest-field select,
+.topic-suggest-field textarea,
+.topic-suggest-admin-fields input,
+.topic-suggest-admin-fields select {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.7rem;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font: inherit;
+}
+
+.topic-suggest-field textarea {
+  resize: vertical;
+  min-height: 7rem;
+}
+
+.topic-suggest-field input:focus,
+.topic-suggest-field select:focus,
+.topic-suggest-field textarea:focus {
+  outline: 2px solid #b7d8cb;
+  border-color: var(--accent);
+}
+
+.topic-suggest-count {
+  align-self: flex-end;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.topic-suggest-hint {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--soll-soft);
+  border: 1px solid #c5d7ea;
+  color: var(--soll);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.topic-suggest-hint a {
+  font-weight: 650;
+  text-decoration: underline;
+}
+
+.topic-suggest-local-note {
+  margin: 0;
+}
+
+.topic-suggest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.topic-suggest-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.85rem;
+  align-items: flex-start;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.topic-suggest-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.topic-suggest-item-title {
+  margin: 0;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.topic-suggest-item-meta {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.topic-suggest-admin-item {
+  display: block;
+}
+
+.topic-suggest-admin-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin: 0.75rem 0;
+}
+
+.topic-status-new {
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+}
+
+.topic-status-triaged {
+  background: #eef4ff;
+  border-color: #c7d7fe;
+  color: #3538cd;
+}
+
+.topic-status-duplicate {
+  background: #fff4e5;
+  border-color: #f0d9a0;
+  color: #9a6700;
+}
+
+.topic-status-planned {
+  background: var(--soll-soft);
+  border-color: #c5d7ea;
+  color: var(--soll);
+}
+
+.topic-status-shipped {
+  background: var(--success-soft);
+  border-color: #abefc6;
+  color: var(--success);
+}
+
+.topic-status-declined {
+  background: var(--danger-soft);
+  border-color: #f3c1bc;
+  color: var(--danger);
+}
+
+@media (max-width: 720px) {
+  .topic-suggest-item {
+    flex-direction: column;
+  }
+
+  .topic-suggest-admin-fields {
+    grid-template-columns: 1fr;
+  }
+}

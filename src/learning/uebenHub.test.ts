@@ -32,7 +32,10 @@ describe('Üben-Kategorie-Hub', () => {
     expect(categoryByPath('/ueben/buchungssaetze')?.title).toBe('Buchungssätze')
     expect(categoryByPath('/ueben/abschluss')?.status).toBe('ready')
     expect(categoryByPath('/ueben/kennzahlen')?.status).toBe('ready')
-    expect(categoryByPath('/ueben/thema-vorschlagen')?.status).toBe('upcoming')
+    expect(categoryByPath('/ueben/thema-vorschlagen')?.status).toBe('ready')
+    expect(categoryByPath('/ueben/thema-vorschlagen')?.statusLabel).toBe(
+      'Vorschläge möglich',
+    )
   })
 
   it('rendert die Hub-Kacheln mit den Kategorie-URLs', () => {
