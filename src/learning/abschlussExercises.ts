@@ -4,10 +4,34 @@ import {
   type BookingLine,
   type BookingLineInput,
 } from '../accounting/booking'
+import { omitCompletelyEmptyBookingLines } from '../accounting/emptyBookingLines'
 import { chartOfAccounts, getAccountMap } from '../data/chart-of-accounts'
 import type { LearningDifficulty } from '../types/learning'
+import { EXERCISE_DIFFICULTY_LABELS } from './catalog/types'
 import { checkResult, type PracticeCheckResult } from './practiceCheck'
 import { formatEuroFromCents } from './practiceNumbers'
+
+/** Safe German difficulty label for Abschluss tasks. */
+export function abschlussDifficultyLabel(difficulty: LearningDifficulty): string {
+  return EXERCISE_DIFFICULTY_LABELS[difficulty] || 'Mittel'
+}
+
+/** Non-spoiling principle hint — no final booking like „801 an 280“. */
+export function abschlussHint(task: AbschlussExercise): string {
+  if (task.kind === 'close_accounts') {
+    return 'Bestandskonten schließen über 801 Schlussbilanz, Erfolgskonten über 802 G+V. Aktivkonten schließen im Haben, Passiv- und Erfolgskonten im Soll.'
+  }
+  if (task.kind === 'guv') {
+    return 'Erträge und Aufwendungen getrennt summieren. Bei Gewinn: 802 an 300; bei Verlust: 300 an 802.'
+  }
+  if (task.kind === 'classify') {
+    return 'Aktiva = Anlage- und Umlaufvermögen. Passiva = Eigenkapital und Fremdkapital. Beide Seiten müssen gleich groß sein.'
+  }
+  if (task.kind === 'equation') {
+    return 'Bilanzgleichung: Summe Aktiva = Summe Passiva. Das fehlende Eigenkapital ist die Differenz.'
+  }
+  return 'Ordne jeden Vorgang der passenden Bilanzveränderung zu (Aktivtausch, Passivtausch, Mehrung oder Minderung).'
+}
 
 export const ABSCHLUSS_HUB_PATH = '/ueben/abschluss'
 
@@ -556,6 +580,7 @@ export function evaluateAbschlussExercise(
     'Die Antwort passt nicht zum Aufgabentyp. Bitte die Aufgabe neu laden.',
     task.explanation,
     task.steps,
+    abschlussHint(task),
   )
 }
 
@@ -563,7 +588,9 @@ function evaluateCloseAccounts(
   task: CloseAccountsExercise,
   lines: BookingLineInput[],
 ): PracticeCheckResult {
-  const booking = validateBookingLines(lines, chartOfAccounts)
+  const hint = abschlussHint(task)
+  const compactLines = omitCompletelyEmptyBookingLines(lines)
+  const booking = validateBookingLines(compactLines, chartOfAccounts)
   if (!booking.ok) {
     return checkResult(
       false,
@@ -571,6 +598,7 @@ function evaluateCloseAccounts(
         'Die Buchungszeilen sind unvollständig. Jede Zeile braucht ein Schulkonto, eine Seite und einen Betrag.',
       task.explanation,
       task.steps,
+      hint,
     )
   }
   const match = sameBookingLineSet(booking.bookingLines, task.expectedLines)
@@ -580,6 +608,7 @@ function evaluateCloseAccounts(
       'Richtig. Soll und Haben sind ausgeglichen und die Abschlussbuchungen stimmen.',
       task.explanation,
       task.steps,
+      hint,
     )
   }
   return checkResult(
@@ -587,6 +616,7 @@ function evaluateCloseAccounts(
     'Noch nicht richtig. Prüfe Konten, Soll/Haben und Beträge. Bestandskonten schließen über 801, Erfolgskonten über 802.',
     task.explanation,
     task.steps,
+    hint,
   )
 }
 
@@ -594,6 +624,7 @@ function evaluateGuv(
   task: GuvExercise,
   answer: Extract<AbschlussAnswer, { kind: 'guv' }>,
 ): PracticeCheckResult {
+  const hint = abschlussHint(task)
   const wrongAssign = task.positions.filter(
     (position) => answer.assignments[position.accountNumber] !== position.group,
   )
@@ -606,40 +637,43 @@ function evaluateGuv(
       }.`,
       task.explanation,
       task.steps,
+      hint,
     )
   }
   if (answer.ertragCents !== task.expectedErtragCents) {
     return checkResult(
       false,
-      `Die Summe der Erträge ist ${formatEuroFromCents(task.expectedErtragCents)} €.`,
+      'Die Summe der Erträge stimmt noch nicht. Addiere alle Ertragskonten.',
       task.explanation,
       task.steps,
+      hint,
     )
   }
   if (answer.aufwandCents !== task.expectedAufwandCents) {
     return checkResult(
       false,
-      `Die Summe der Aufwendungen ist ${formatEuroFromCents(task.expectedAufwandCents)} €.`,
+      'Die Summe der Aufwendungen stimmt noch nicht. Addiere alle Aufwandskonten.',
       task.explanation,
       task.steps,
+      hint,
     )
   }
   if (answer.resultKind !== task.expectedResultKind) {
     return checkResult(
       false,
-      task.expectedResultKind === 'gewinn'
-        ? 'Die Erträge übersteigen die Aufwendungen: Es liegt ein Jahresüberschuss (Gewinn) vor.'
-        : 'Die Aufwendungen übersteigen die Erträge: Es liegt ein Jahresfehlbetrag (Verlust) vor.',
+      'Prüfe, ob Erträge oder Aufwendungen höher sind — daraus folgt Gewinn oder Verlust.',
       task.explanation,
       task.steps,
+      hint,
     )
   }
   if (answer.resultCents !== task.expectedResultCents) {
     return checkResult(
       false,
-      `Das Ergebnis beträgt ${formatEuroFromCents(task.expectedResultCents)} €.`,
+      'Der Ergebnisbetrag stimmt noch nicht. Ergebnis = |Erträge − Aufwendungen|.',
       task.explanation,
       task.steps,
+      hint,
     )
   }
   if (
@@ -648,11 +682,10 @@ function evaluateGuv(
   ) {
     return checkResult(
       false,
-      task.expectedResultKind === 'gewinn'
-        ? 'Gewinnabschluss: 802 G+V an 300 Eigenkapital.'
-        : 'Verlustabschluss: 300 Eigenkapital an 802 G+V.',
+      'Prüfe die Abschlussrichtung: Gewinn über 802 an 300, Verlust über 300 an 802.',
       task.explanation,
       task.steps,
+      hint,
     )
   }
   return checkResult(
@@ -660,6 +693,7 @@ function evaluateGuv(
     'Richtig. GuV, Ergebnis und Abschlussbuchung stimmen.',
     task.explanation,
     task.steps,
+    hint,
   )
 }
 
@@ -667,14 +701,16 @@ function evaluateClassify(
   task: ClassifyExercise,
   assignments: Record<string, BilanzBucket | ''>,
 ): PracticeCheckResult {
+  const hint = abschlussHint(task)
   const wrong = task.positions.filter((position) => assignments[position.id] !== position.bucket)
   if (wrong.length > 0) {
     const first = wrong[0]!
     return checkResult(
       false,
-      `${first.accountNumber} ${accountName(first.accountNumber)} gehört zu ${BILANZ_BUCKET_LABELS[first.bucket]}.`,
+      `${first.accountNumber} ${accountName(first.accountNumber)} ist noch falsch zugeordnet. Denk an Anlage-/Umlaufvermögen bzw. Eigen-/Fremdkapital.`,
       task.explanation,
       task.steps,
+      hint,
     )
   }
   return checkResult(
@@ -682,6 +718,7 @@ function evaluateClassify(
     `Richtig. Aktiva ${formatEuroFromCents(task.expectedAktivaCents)} € = Passiva ${formatEuroFromCents(task.expectedPassivaCents)} €.`,
     task.explanation,
     task.steps,
+    hint,
   )
 }
 
@@ -689,20 +726,23 @@ function evaluateEquation(
   task: EquationExercise,
   answer: Extract<AbschlussAnswer, { kind: 'equation' }>,
 ): PracticeCheckResult {
+  const hint = abschlussHint(task)
   if (answer.missingCents !== task.expectedMissingCents) {
     return checkResult(
       false,
-      `Das fehlende Eigenkapital 300 beträgt ${formatEuroFromCents(task.expectedMissingCents)} €.`,
+      'Das fehlende Eigenkapital ergibt sich aus Aktiva minus bekannte Passiva.',
       task.explanation,
       task.steps,
+      hint,
     )
   }
   if (answer.aktivaCents !== task.expectedSumCents || answer.passivaCents !== task.expectedSumCents) {
     return checkResult(
       false,
-      `Beide Bilanzseiten müssen ${formatEuroFromCents(task.expectedSumCents)} € ergeben.`,
+      'Beide Bilanzseiten müssen denselben Betrag zeigen (Aktiva = Passiva).',
       task.explanation,
       task.steps,
+      hint,
     )
   }
   return checkResult(
@@ -710,6 +750,7 @@ function evaluateEquation(
     'Richtig. Die Bilanzgleichung Aktiva = Passiva ist erfüllt.',
     task.explanation,
     task.steps,
+    hint,
   )
 }
 
@@ -717,14 +758,15 @@ function evaluateChange(
   task: ChangeExercise,
   answers: Record<string, BilanzChangeType | ''>,
 ): PracticeCheckResult {
+  const hint = abschlussHint(task)
   const wrong = task.cases.filter((item) => answers[item.id] !== item.expected)
   if (wrong.length > 0) {
-    const first = wrong[0]!
     return checkResult(
       false,
-      `${first.text} Das ist ${BILANZ_CHANGE_LABELS[first.expected]}. ${first.explanation}`,
+      'Mindestens eine Bilanzveränderung ist noch falsch. Prüfe, welche Kontenseiten steigen oder sinken.',
       task.explanation,
       task.steps,
+      hint,
     )
   }
   return checkResult(
@@ -732,6 +774,7 @@ function evaluateChange(
     'Richtig. Alle vier Bilanzveränderungen sind zutreffend zugeordnet.',
     task.explanation,
     task.steps,
+    hint,
   )
 }
 

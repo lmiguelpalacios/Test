@@ -10,10 +10,7 @@ import {
 import { getSupabaseClient } from '../supabase/client'
 import type { OrgMembership } from '../persistence/types'
 import { useAuth } from './AuthContext'
-import {
-  PERSONAL_WORKSPACE_NAME,
-  personalWorkspaceSlug,
-} from './personalWorkspace'
+import { ensurePersonalOrganization } from './ensurePersonalOrganization'
 
 const ACTIVE_ORG_KEY = 'nordlicht.activeOrganizationId'
 
@@ -109,10 +106,14 @@ export function OrgProvider({ children }: { children: ReactNode }) {
 
     // Keep organization_id plumbing for accounting tables, without exposing org UI.
     if (mapped.length === 0) {
-      const { error: createError } = await client.rpc('create_organization', {
-        p_name: PERSONAL_WORKSPACE_NAME,
-        p_slug: personalWorkspaceSlug(user.id),
-      })
+      try {
+        await ensurePersonalOrganization(client, user.id)
+      } catch {
+        setMemberships([])
+        setActiveOrganizationIdState(null)
+        setLoading(false)
+        return
+      }
       const retry = await client
         .from('organization_members')
         .select(
@@ -122,7 +123,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
       if (!retry.error) {
         mapped = mapRows(retry.data)
       }
-      if (mapped.length === 0 && createError) {
+      if (mapped.length === 0) {
         setMemberships([])
         setActiveOrganizationIdState(null)
         setLoading(false)

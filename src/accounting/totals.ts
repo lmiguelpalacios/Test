@@ -2,7 +2,7 @@ import type { AccountingTotals, JournalEntry } from '../types/accounting'
 import { addCents } from './money'
 import { sumLines } from './validateEntry'
 
-export const BOOKING_PERIOD_LABEL = 'Buchungszeitraum Oktober 2026 (Demo)'
+export const BOOKING_PERIOD_LABEL = 'Buchungszeitraum Oktober 2026'
 
 export function computeAccountingTotals(
   entries: JournalEntry[],

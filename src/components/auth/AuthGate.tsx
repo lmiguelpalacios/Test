@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthContext'
+import { validateAuthCredentials } from '../../auth/authMessages'
 import { useOrg } from '../../auth/OrgContext'
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
@@ -23,8 +24,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (!user) {
     const onSubmit = async (event: FormEvent, kind: 'in' | 'up') => {
       event.preventDefault()
-      setBusy(true)
       setMessage(undefined)
+      const validationError = validateAuthCredentials(email, password)
+      if (validationError) {
+        setMessage(validationError)
+        return
+      }
+      setBusy(true)
       const result =
         kind === 'in'
           ? await signInWithPassword(email.trim(), password)

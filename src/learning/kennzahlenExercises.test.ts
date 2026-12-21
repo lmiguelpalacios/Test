@@ -4,6 +4,8 @@ import {
   evaluateKennzahlenExercise,
   KENNZAHLEN_EXERCISES,
   KENNZAHL_FORMULAS,
+  kennzahlenDifficultyLabel,
+  kennzahlenHint,
   miniBalanceIsBalanced,
   miniBalanceSum,
   miniGuvMatches,
@@ -78,5 +80,36 @@ describe('Kennzahlen-Übungskatalog', () => {
       const empty = evaluateKennzahlenExercise(task, emptyKennzahlenAnswer())
       expect(empty.ok, task.id).toBe(false)
     }
+  })
+
+  it('hat für alle 12 kz-* Aufgaben ein nicht-leeres Schwierigkeitslabel', () => {
+    expect(KENNZAHLEN_EXERCISES).toHaveLength(12)
+    for (const task of KENNZAHLEN_EXERCISES) {
+      const label = kennzahlenDifficultyLabel(task.difficulty)
+      expect(label.trim().length, task.id).toBeGreaterThan(0)
+      expect(label).not.toBe(' · ')
+    }
+    expect(kennzahlenDifficultyLabel(KENNZAHLEN_EXERCISES.find((t) => t.id === 'kz-06')!.difficulty)).toMatch(
+      /Einfach|Mittel|Schwer/,
+    )
+    expect(kennzahlenDifficultyLabel(KENNZAHLEN_EXERCISES.find((t) => t.id === 'kz-12')!.difficulty)).toMatch(
+      /Einfach|Mittel|Schwer/,
+    )
+  })
+
+  it('verrät bei falscher Antwort nicht die fertige Prozentlösung', () => {
+    const task = KENNZAHLEN_EXERCISES.find((item) => item.id === 'kz-01')!
+    const wrong = evaluateKennzahlenExercise(task, {
+      formulaId: task.kennzahl,
+      valueInput: '12,0',
+      interpretationId: task.expectedInterpretationId,
+    })
+    expect(wrong.ok).toBe(false)
+    expect(wrong.feedback).not.toContain('55,0')
+    expect(wrong.feedback).not.toMatch(/55\.000/)
+    expect(wrong.hint).toBe(kennzahlenHint(task))
+    expect(wrong.hint).not.toMatch(/55\.000|55,0 %/)
+    // Full plugged-in solution stays in explanation for reveal-after-success.
+    expect(wrong.explanation).toContain('55,0')
   })
 })

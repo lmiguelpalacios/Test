@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
+import { mapAuthErrorMessage, validateAuthCredentials } from './authMessages'
 import { getSupabaseClient } from '../supabase/client'
 import { resolveDataBackendMode, type DataBackendMode } from '../supabase/env'
 
@@ -60,8 +61,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithPassword = useCallback(
     async (email: string, password: string) => {
       if (!client) return { ok: false as const, message: 'Anmeldung ist gerade nicht verfügbar.' }
-      const { error } = await client.auth.signInWithPassword({ email, password })
-      if (error) return { ok: false as const, message: error.message }
+      const validationError = validateAuthCredentials(email, password)
+      if (validationError) return { ok: false as const, message: validationError }
+      const { error } = await client.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      })
+      if (error) return { ok: false as const, message: mapAuthErrorMessage(error.message) }
       return { ok: true as const }
     },
     [client],
@@ -70,14 +76,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signUpWithPassword = useCallback(
     async (email: string, password: string) => {
       if (!client) return { ok: false as const, message: 'Anmeldung ist gerade nicht verfügbar.' }
+      const validationError = validateAuthCredentials(email, password)
+      if (validationError) return { ok: false as const, message: validationError }
       const { error } = await client.auth.signUp({
-        email,
+        email: email.trim(),
         password,
         options: {
           emailRedirectTo: `${window.location.origin}/`,
         },
       })
-      if (error) return { ok: false as const, message: error.message }
+      if (error) return { ok: false as const, message: mapAuthErrorMessage(error.message) }
       return { ok: true as const }
     },
     [client],

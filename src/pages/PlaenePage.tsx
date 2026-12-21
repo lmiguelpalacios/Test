@@ -85,7 +85,7 @@ export function PlaenePage() {
     if (!checkout) return
     if (checkout === 'success') {
       setStatusNote(
-        'Zahlung bei Stripe ok — Plan erscheint, sobald der Webhook `user_entitlements` schreiben kann (handels-Migrationen nötig). Kurz warten, dann Seite neu laden.',
+        'Zahlung bei Stripe erfolgreich. Dein Plan wird in Kürze freigeschaltet — bitte die Seite nach wenigen Sekunden neu laden.',
       )
       void refresh()
       // Second refresh after Stripe → Preview webhook latency.
@@ -104,12 +104,12 @@ export function PlaenePage() {
   async function startCheckout(planId: StripeCheckoutPlanId) {
     setActionError(null)
     if (!online || !session?.access_token) {
-      setActionError('Checkout braucht eine Online-Anmeldung (handels).')
+      setActionError('Checkout braucht eine Online-Anmeldung.')
       return
     }
     if (!checkoutAvailable) {
       setActionError(
-        'Stripe Checkout ist hier nicht konfiguriert (Preview/Demo ohne Secrets).',
+        'Stripe Checkout ist hier noch nicht verfügbar. Bitte später erneut versuchen.',
       )
       return
     }
@@ -166,9 +166,8 @@ export function PlaenePage() {
           FiBuFlow für Lernen und Üben
         </h2>
         <p className="plans-intro-lead">
-          Flow einmalig, Ultra monatlich — Checkout über Stripe Testmodus.
-          Online-Anmeldung (handels) nötig; die Stripe-Checkout-Preview-Branch
-          kann Online sein, andere Previews bleiben Demo.
+          Flow einmalig, Ultra monatlich — sicherer Checkout über Stripe.
+          Für den Kauf melde dich online an.
         </p>
       </section>
 
@@ -219,23 +218,16 @@ export function PlaenePage() {
               </header>
 
               <ul className="plan-card-points">
-                {FEATURE_MATRIX.filter(
-                  (row) => row.availability[id] !== 'no',
-                )
-                  .slice(0, 4)
-                  .map((row) => (
-                    <li key={row.id}>
-                      <Check size={15} aria-hidden className="plan-point-icon" />
-                      <span>
-                        {row.label}
-                        {row.availability[id] === 'limited'
-                          ? ' — eine Aufgabe pro Kategorie'
-                          : row.availability[id] === 'school'
-                            ? ' — mit Schul-Sitz'
-                            : null}
-                      </span>
-                    </li>
-                  ))}
+                {(plan.highlights ??
+                  FEATURE_MATRIX.filter((row) => row.availability[id] !== 'no')
+                    .slice(0, 4)
+                    .map((row) => row.label)
+                ).map((point) => (
+                  <li key={point}>
+                    <Check size={15} aria-hidden className="plan-point-icon" />
+                    <span>{point}</span>
+                  </li>
+                ))}
               </ul>
 
               <p className="plan-card-cta-note">
@@ -246,8 +238,8 @@ export function PlaenePage() {
                   : !online
                     ? 'Checkout nur im Online-Modus (angemeldet).'
                     : !checkoutAvailable
-                      ? 'Stripe-Secrets fehlen — Preview/Demo ohne Zahlung.'
-                      : 'Weiterleitung zu Stripe Checkout (Testmodus).'}
+                      ? 'Checkout derzeit nicht verfügbar.'
+                      : 'Weiterleitung zu Stripe Checkout.'}
               </p>
               <button
                 type="button"
@@ -337,10 +329,9 @@ export function PlaenePage() {
           </table>
         </div>
         <p className="panel-footnote">
-          Free begrenzt den Katalog auf eine geöffnete Aufgabe pro Themenkategorie
-          (clientseitig und per RPC, sobald die Migration auf handels angewendet
-          ist). Ultra-Funktionen (Generator, Diagnose, Hinweise, adaptiv) sind
-          nur in Ultra vorgesehen.
+          Free begrenzt den Katalog auf eine geöffnete Aufgabe pro Themenkategorie.
+          Ultra-Funktionen (Generator, Diagnose, Hinweise, adaptiv) sind nur in
+          Ultra vorgesehen.
         </p>
       </section>
 

@@ -150,6 +150,8 @@ describe('Übungs-UI Abschluss und Kennzahlen', () => {
     const view = await mount(createElement(KennzahlenExerciseForm, { task }))
     await view.click('button.btn-primary')
     expect(view.host.textContent).toContain('Formel')
+    expect(view.host.textContent).toContain('Musterlösung anzeigen')
+    expect(view.host.textContent).not.toContain('55.000,00 / 100.000,00')
 
     const formula = view.host.querySelector(
       `input[name="formula-${task.id}"][type="radio"]`,
@@ -178,6 +180,16 @@ describe('Übungs-UI Abschluss und Kennzahlen', () => {
     expect(view.host.textContent).toContain('Erklärung')
     expect(view.host.textContent).toContain('55,0')
     expect(formula).toBeTruthy()
+    view.unmount()
+  })
+
+  it('zeigt bei falschem Abschluss keine fertige Musterlösung sofort', async () => {
+    const task = getAbschlussExercise('ab-01')!
+    const view = await mount(createElement(AbschlussExerciseForm, { task }))
+    await view.click('button.btn-primary')
+    expect(view.host.textContent).toContain('Hinweis')
+    expect(view.host.textContent).toContain('Musterlösung anzeigen')
+    expect(view.host.textContent).not.toMatch(/801 an 280/)
     view.unmount()
   })
 

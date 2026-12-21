@@ -19,6 +19,12 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     label: 'Free',
     tagline: 'Einstieg in Lernen und Üben — eine Aufgabe pro Themenkategorie.',
     billing: { kind: 'free' },
+    highlights: [
+      'Lernen und Üben starten',
+      'Eine Aufgabe pro Themenkategorie',
+      'Schul-Kontaktformular',
+      'Privates Empfehlungsprogramm',
+    ],
   },
   flow: {
     id: 'flow',
@@ -26,6 +32,12 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     tagline: 'Voller Katalog und Schul-Sitz — einmalig.',
     billing: { kind: 'one_time', amountCents: 999, currency: 'eur' },
     highlighted: true,
+    highlights: [
+      'Voller Lern- und Übungskatalog',
+      'Schul-Sitz für Klassen',
+      'Einmaliger Kauf, dauerhaft nutzbar',
+      'Alle Free-Leistungen inklusive',
+    ],
     stripe: { ...STRIPE_TEST_FLOW },
   },
   ultra: {
@@ -38,6 +50,12 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
       currency: 'eur',
       interval: 'month',
     },
+    highlights: [
+      'Aufgaben-Generator',
+      'Fehlerdiagnose',
+      'Coaching-Hinweise',
+      'Unbegrenzte Aufgaben',
+    ],
     stripe: { ...STRIPE_TEST_ULTRA },
   },
 }

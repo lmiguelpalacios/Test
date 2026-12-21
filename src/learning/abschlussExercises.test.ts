@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { chartOfAccounts } from '../data/chart-of-accounts'
 import {
   ABSCHLUSS_EXERCISES,
+  abschlussHint,
   classifySums,
   closeAccountsAreBalanced,
   emptyAbschlussAnswer,
@@ -147,5 +148,22 @@ describe('Abschluss-Übungskatalog', () => {
     })
     expect(result.ok).toBe(false)
     expect(result.feedback).toContain('802')
+  })
+
+  it('verrät bei falscher Antwort nicht den finalen Buchungssatz', () => {
+    const task = getAbschlussExercise('ab-01') as CloseAccountsExercise
+    const wrong = evaluateAbschlussExercise(task, {
+      kind: 'close_accounts',
+      lines: [
+        { accountNumber: '280', amountCents: 1_840_000, side: 'soll' },
+        { accountNumber: '801', amountCents: 1_840_000, side: 'haben' },
+      ],
+    })
+    expect(wrong.ok).toBe(false)
+    expect(wrong.feedback).not.toMatch(/801 an 280/)
+    expect(wrong.hint).toBe(abschlussHint(task))
+    expect(wrong.hint).not.toMatch(/801 an 280/)
+    // Full solution remains available for explicit reveal / correct answer.
+    expect(wrong.explanation).toMatch(/801 an 280/)
   })
 })

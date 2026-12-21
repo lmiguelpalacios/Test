@@ -126,6 +126,31 @@ describe('Konten-Tabelle', () => {
       expect(view.host.textContent).toContain('Schlussbilanz')
       expect(view.host.textContent).toContain('Abschlusskonto')
 
+      const passivButton = [...view.host.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Passivkonten',
+      )
+      await act(async () => {
+        passivButton!.click()
+      })
+      await view.setSearch('')
+      const passivNumbers = [...view.host.querySelectorAll('.account-number-pill')].map(
+        (el) => el.textContent,
+      )
+      expect(passivNumbers).not.toContain('802')
+      expect(passivNumbers).not.toContain('801')
+      expect(passivNumbers).not.toContain('800')
+      expect(passivNumbers).not.toContain('80')
+      expect(view.host.textContent).not.toContain('G+V')
+
+      const alleButton = [...view.host.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Alle',
+      )
+      await act(async () => {
+        alleButton!.click()
+      })
+      await view.setSearch('280')
+      expect(view.host.textContent).toContain('1 Konto')
+
       await view.setSearch('xyz-kein-konto')
       expect(view.host.querySelector('table')).toBeNull()
       expect(view.host.textContent).toContain('Keine Konten für diese Suche.')

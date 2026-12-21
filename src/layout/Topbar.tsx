@@ -22,17 +22,19 @@ export function Topbar({ onMenuClick }: TopbarProps) {
         ? location.pathname === '/'
         : location.pathname.startsWith(item.path),
     ) ??
-    (location.pathname.startsWith('/schule/admin')
-      ? { label: 'Schulkontakte' }
-      : location.pathname.startsWith('/schule')
-        ? { label: 'Schule anfragen' }
-        : location.pathname.startsWith('/plaene')
-          ? { label: 'Pläne' }
-          : location.pathname.startsWith('/einstellungen')
-            ? { label: 'Einstellungen' }
-            : location.pathname.startsWith('/empfehlung')
-              ? { label: 'Empfehlungen' }
-              : navItems[0])
+    (location.pathname.startsWith('/berichte/kontenblatt')
+      ? { label: 'Kontenblatt' }
+      : location.pathname.startsWith('/schule/admin')
+        ? { label: 'Schulkontakte' }
+        : location.pathname.startsWith('/schule')
+          ? { label: 'Schule anfragen' }
+          : location.pathname.startsWith('/plaene')
+            ? { label: 'Pläne' }
+            : location.pathname.startsWith('/einstellungen')
+              ? { label: 'Einstellungen' }
+              : location.pathname.startsWith('/empfehlung')
+                ? { label: 'Empfehlungen' }
+                : navItems[0])
 
   const displayName = user?.email?.split('@')[0] ?? 'Lernende/r'
   const roleLabel = mode === 'local' ? 'Demo-Zugang' : 'Online'

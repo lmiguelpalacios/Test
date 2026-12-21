@@ -1,5 +1,6 @@
 import { sameBookingLineSet, validateBookingLines } from '../accounting/booking'
 import type { BookingLineInput } from '../accounting/booking'
+import { omitCompletelyEmptyBookingLines } from '../accounting/emptyBookingLines'
 import { chartOfAccounts } from '../data/chart-of-accounts'
 import { learningTasks } from '../data/learning-tasks'
 import type { Account } from '../types/accounting'
@@ -136,7 +137,8 @@ export function checkUnifiedBookingTask(
     }
   }
 
-  const booking = validateBookingLines(lines, accounts)
+  const compactLines = omitCompletelyEmptyBookingLines(lines)
+  const booking = validateBookingLines(compactLines, accounts)
   if (!booking.ok) {
     return {
       autoGradable: true,

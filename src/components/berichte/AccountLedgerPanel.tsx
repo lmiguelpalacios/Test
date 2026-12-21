@@ -27,7 +27,7 @@ export function AccountLedgerPanel() {
 
   return (
     <div className="page-stack">
-      <DemoBanner detail="Kontenblatt chronologisch aus dem Journal — Link über Belegnummer zur Buchhaltungsübersicht." />
+      <DemoBanner detail="Chronologische Bewegungen aus dem Unternehmensjournal." />
       <PageHeader
         title="Kontenblatt"
         subtitle={
@@ -36,8 +36,8 @@ export function AccountLedgerPanel() {
             : accountNumber
         }
         actions={
-          <Link to="/berichte" className="btn btn-secondary">
-            Zur Übersicht
+          <Link to="/konten" className="btn btn-secondary">
+            Zum Kontenplan
           </Link>
         }
       />

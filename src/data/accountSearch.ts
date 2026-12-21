@@ -132,10 +132,18 @@ export function filterKontenAccounts(
   const filtered = accounts.filter((account) => {
     if (accountClass === 'abschluss') {
       if (!isClosingAccount(account.number)) return false
-    } else if (accountClass !== 'alle' && account.type !== accountClass) {
-      return false
+    } else if (accountClass !== 'alle') {
+      // Abschlusskonten are typed passiv in the chart but belong only under
+      // „Abschlusskonten“ / „Alle“, not under Passivkonten.
+      if (isClosingAccount(account.number)) return false
+      if (account.type !== accountClass) return false
     }
     return accountMatchesQuery(account, query)
   })
   return sortAccountsByNumber(filtered)
+}
+
+/** German result counter for the Konten table. */
+export function kontenResultLabel(count: number): string {
+  return count === 1 ? '1 Konto' : `${count} Konten`
 }

@@ -4,9 +4,9 @@ import { useAccounting } from '../../accounting/AccountingContext'
 import {
   ABSCHLUSS_HUB_PATH,
   ABSCHLUSS_TOPIC_LABELS,
+  abschlussDifficultyLabel,
   getAbschlussExercise,
 } from '../../learning/abschlussExercises'
-import { EXERCISE_DIFFICULTY_LABELS } from '../../learning/catalog'
 import { DemoBanner } from '../DemoBanner'
 import { PageHeader } from '../PageHeader'
 import { AbschlussExerciseForm } from './AbschlussExerciseForm'
@@ -26,7 +26,7 @@ export function AbschlussExercisePage() {
       <DemoBanner detail={persistWarning} />
       <PageHeader
         title={task.title}
-        subtitle={`${EXERCISE_DIFFICULTY_LABELS[task.difficulty]} · ${ABSCHLUSS_TOPIC_LABELS[task.topic]}`}
+        subtitle={`${abschlussDifficultyLabel(task.difficulty)} · ${ABSCHLUSS_TOPIC_LABELS[task.topic]}`}
         actions={
           <Link to={ABSCHLUSS_HUB_PATH} className="btn btn-secondary">
             <ArrowLeft size={16} aria-hidden />

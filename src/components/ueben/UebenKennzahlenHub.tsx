@@ -2,10 +2,10 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useAccounting } from '../../accounting/AccountingContext'
-import { EXERCISE_DIFFICULTY_LABELS } from '../../learning/catalog'
 import {
   KENNZAHLEN_EXERCISES,
   KENNZAHL_FORMULAS,
+  kennzahlenDifficultyLabel,
   kennzahlenExercisePath,
 } from '../../learning/kennzahlenExercises'
 import { countCompletedIds, UEBEN_HUB_PATH } from '../../learning/uebenHub'
@@ -65,7 +65,7 @@ export function UebenKennzahlenHub() {
                     <p className="unit-row-title">{task.title}</p>
                     <p className="unit-row-meta">
                       {KENNZAHL_FORMULAS[task.kennzahl].title} ·{' '}
-                      {EXERCISE_DIFFICULTY_LABELS[task.difficulty]}
+                      {kennzahlenDifficultyLabel(task.difficulty)}
                       {progress?.completed
                         ? ' · abgeschlossen'
                         : progress
