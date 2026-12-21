@@ -14,10 +14,10 @@ import type {
 } from '../../abschluss/types'
 import {
   getLearningTaskById,
-  isVatSettingTask,
   learningTaskMaxPoints,
 } from '../../data/learning-tasks'
 import { expectedLinesFromBooking } from '../../learning/toUnified'
+import { vatEnabledForLearningTask } from '../../learning/practiceVat'
 import type { EvaluationResult } from '../../types/learning'
 import {
   LEARNING_DIFFICULTY_LABELS,
@@ -55,9 +55,9 @@ export function LearningTaskDetail() {
     completeLearningTask,
     postLearningPracticeEntry,
     capabilities,
-    vatEnabled,
   } = useAccounting()
   const task = taskId ? getLearningTaskById(taskId) : undefined
+  const vatEnabled = task ? vatEnabledForLearningTask(task) : true
   const progress = learning.progress.find((item) => item.taskId === taskId)
 
   const [bookingLines, setBookingLines] = useState<TrainingLine[]>(emptyBookingLines)
@@ -100,23 +100,6 @@ export function LearningTaskDetail() {
     )
   }
 
-  if (!vatEnabled && isVatSettingTask(task)) {
-    return (
-      <div className="page-stack">
-        <PageHeader
-          title={task.title}
-          subtitle="Ausgeblendet, weil Umsatzsteuer ausgeschaltet ist"
-        />
-        <p className="panel-note">
-          Aufgaben zu Umsatzsteuer und Vorsteuer (lt-08, lt-09) sind nur sichtbar, wenn
-          Umsatzsteuer in den Einstellungen an ist.
-        </p>
-        <Link to="/ueben" className="text-link">
-          Zur Übersicht
-        </Link>
-      </div>
-    )
-  }
 
   const handleCheckBooking = () => {
     setError(null)
@@ -228,7 +211,7 @@ export function LearningTaskDetail() {
             Bei USt, Skonto und Preisnachlässen gehören alle Zeilen in dieselbe Antwort
             {vatEnabled
               ? '.'
-              : '. Umsatzsteuer ist aus — keine Vorsteuer-/USt-Zeilen.'}
+              : '. Diese Aufgabe ist ohne Umsatzsteuer — keine Vorsteuer-/USt-Zeilen.'}
           </p>
         ) : (
           <p className="panel-note">

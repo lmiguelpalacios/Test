@@ -1,5 +1,6 @@
 import { BookOpen } from 'lucide-react'
 import type { JournalEntry } from '../../types/accounting'
+import { didacticJournalExplanation } from '../../accounting/explain'
 import { formatCents } from '../../accounting/money'
 import { formatDate } from '../../lib/format'
 import { AccountLabel } from './AccountLabel'
@@ -63,7 +64,7 @@ export function JournalEntryCard({ entry }: JournalEntryCardProps) {
       <div className="journal-explanation">
         <BookOpen size={16} aria-hidden />
         <p>
-          <strong>Warum so gebucht?</strong> {entry.explanation}
+          <strong>Warum so gebucht?</strong> {didacticJournalExplanation(entry)}
         </p>
       </div>
 

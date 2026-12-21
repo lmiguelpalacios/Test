@@ -45,6 +45,7 @@ import {
   evaluateLearningAnswer,
   solutionToPracticeDraft,
 } from '../learning/evaluateAnswer'
+import { vatEnabledForLearningTask } from '../learning/practiceVat'
 import type { EvaluationResult } from '../types/learning'
 import {
   formatGoodsReceiptNumber,
@@ -419,7 +420,9 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     ): Promise<ActionResult & { evaluation?: EvaluationResult }> => {
       const task = getLearningTaskById(taskId)
       if (!task) return { ok: false, message: 'Lernaufgabe nicht gefunden.' }
-      const evaluation = evaluateLearningAnswer(task, submission, { vatEnabled })
+      const evaluation = evaluateLearningAnswer(task, submission, {
+        vatEnabled: vatEnabledForLearningTask(task),
+      })
       const now = new Date().toISOString()
       let nextState: LearningState | undefined
       setLearning((prev) => {
@@ -452,7 +455,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       if (!persist.ok) return persist
       return { ok: true, evaluation }
     },
-    [persistLearningState, vatEnabled],
+    [persistLearningState],
   )
 
   const completeLearningTask = useCallback(
@@ -565,8 +568,9 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       }
       bookingLocks.current.add(lockKey)
       try {
-        const draft = solutionToPracticeDraft(task, { vatEnabled })
-        const result = validateJournalEntry(draft, chartOfAccounts, { vatEnabled })
+        const taskVatEnabled = vatEnabledForLearningTask(task)
+        const draft = solutionToPracticeDraft(task, { vatEnabled: taskVatEnabled })
+        const result = validateJournalEntry(draft, chartOfAccounts, { vatEnabled: taskVatEnabled })
         if (!result.ok) {
           return {
             ok: false,
@@ -593,7 +597,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         bookingLocks.current.delete(lockKey)
       }
     },
-    [learning.progress, capabilities.learningPracticeJournal, vatEnabled],
+    [learning.progress, capabilities.learningPracticeJournal],
   )
 
   const upsertCustomer = useCallback(

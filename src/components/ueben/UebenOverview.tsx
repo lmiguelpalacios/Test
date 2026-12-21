@@ -3,16 +3,37 @@ import { Link } from 'react-router-dom'
 import { GraduationCap, Sparkles } from 'lucide-react'
 import { useAccounting } from '../../accounting/AccountingContext'
 import { FeatureGate, UpgradeCallout } from '../../entitlements'
-import { buildThemeSummaries, EXERCISE_DIFFICULTY_LABELS } from '../../learning/catalog'
+import {
+  buildThemeSummaries,
+  EXERCISE_DIFFICULTY_LABELS,
+  filterPracticeTasks,
+} from '../../learning/catalog'
 import { DemoBanner } from '../DemoBanner'
 import { PageHeader } from '../PageHeader'
+import { UstFilter } from './UstFilter'
+import { ustSearch, useUstFilter } from './ustFilterState'
 
 export function UebenOverview() {
-  const { learning, persistWarning, vatEnabled } = useAccounting()
-  const themes = useMemo(
-    () => buildThemeSummaries(vatEnabled, learning),
-    [vatEnabled, learning],
-  )
+  const { learning, persistWarning } = useAccounting()
+  const [vatMode, setVatMode] = useUstFilter()
+  const themes = useMemo(() => {
+    const summaries = buildThemeSummaries(true, learning)
+    if (vatMode === 'alle') return summaries
+    return summaries
+      .map((summary) => {
+        const tasks = filterPracticeTasks(summary.tasks, { vatMode })
+        return {
+          ...summary,
+          tasks,
+          taskCount: tasks.length,
+          keyReadyCount: tasks.filter((task) => task.validationStatus === 'key-ready').length,
+          completedCount: tasks.filter((task) =>
+            learning.progress.some((item) => item.taskId === task.id && item.completed),
+          ).length,
+        }
+      })
+      .filter((summary) => summary.taskCount > 0)
+  }, [learning, vatMode])
 
   const totalTasks = themes.reduce((sum, item) => sum + item.taskCount, 0)
   const completedCount = themes.reduce((sum, item) => sum + item.completedCount, 0)
@@ -59,6 +80,8 @@ export function UebenOverview() {
         </section>
       </FeatureGate>
 
+      <UstFilter value={vatMode} onChange={setVatMode} />
+
       <section className="kpi-grid accounting-kpi-grid" aria-label="Übungsstand">
         <article className="kpi-card">
           <p className="kpi-label">Aufgaben</p>
@@ -93,7 +116,7 @@ export function UebenOverview() {
           return (
             <Link
               key={theme.id}
-              to={`/ueben/themen/${theme.id}`}
+              to={`/ueben/themen/${theme.id}${ustSearch(vatMode)}`}
               className="topic-tile"
               style={{ animationDelay: `${Math.min(index, 10) * 40}ms` }}
             >

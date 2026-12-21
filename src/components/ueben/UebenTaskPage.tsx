@@ -38,13 +38,12 @@ export function UebenTaskPage() {
   const {
     learning,
     persistWarning,
-    vatEnabled,
     recordCatalogAttempt,
     submitLearningAnswer,
   } = useAccounting()
   const { claimCatalogTask, canOpenCatalogTask, hasFullCatalog } = useEntitlement()
   const demoTask = taskId.startsWith('lt-') ? getLearningTaskById(taskId) : undefined
-  const task = useMemo(() => getPracticeTask(taskId, vatEnabled), [taskId, vatEnabled])
+  const task = useMemo(() => getPracticeTask(taskId), [taskId])
   const progress = learning.progress.find((item) => item.taskId === taskId)
 
   const [lines, setLines] = useState<TrainingLine[]>(emptyLines)
@@ -188,7 +187,9 @@ export function UebenTaskPage() {
             : 'Mit Umsatzsteuer: Vorsteuer/Umsatzsteuer als eigene Zeilen in derselben Buchung.'}{' '}
           Skonto und Preisnachlässe ebenfalls mehrzeilig.
         </p>
-        {task.sourceRef ? <p className="panel-note">Quelle: {task.sourceRef}</p> : null}
+        {task.sourceRef && !task.sourceRef.startsWith('src/') ? (
+          <p className="panel-note">Quelle: {task.sourceRef}</p>
+        ) : null}
         {progress ? (
           <p className="panel-note">
             Stand: {progress.completed ? 'abgeschlossen' : 'offen'} · {progress.attempts} Versuche
