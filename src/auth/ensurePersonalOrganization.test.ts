@@ -10,8 +10,12 @@ const SLUG_CONFLICT = {
   message: 'duplicate key value violates unique constraint "organizations_slug_key"',
 }
 
+type MembershipResult =
+  | { data: { organization_id: string }[] | null; error: null }
+  | { data: null; error: { message: string; code?: string } }
+
 function membershipClient(options: {
-  membershipSequences: Array<{ data: { organization_id: string }[] | null; error: null }>
+  membershipSequences: MembershipResult[]
   rpcResults: Array<{ data: unknown; error: unknown }>
 }) {
   let membersCalls = 0
@@ -127,6 +131,36 @@ describe('ensurePersonalOrganization', () => {
       ensurePersonalOrganization(client as never, 'user-unrelated'),
     ).rejects.toMatchObject(unrelated)
     expect(rpc).toHaveBeenCalledTimes(1)
+  })
+
+  it('propagates first membership query failures without calling create_organization', async () => {
+    const lookupError = { message: 'permission denied for table organization_members', code: '42501' }
+    const { client, rpc } = membershipClient({
+      membershipSequences: [{ data: null, error: lookupError }],
+      rpcResults: [],
+    })
+
+    await expect(
+      ensurePersonalOrganization(client as never, 'user-lookup-fail'),
+    ).rejects.toMatchObject(lookupError)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('propagates re-query failures after slug conflict without a second create', async () => {
+    const requeryError = { message: 'network timeout reading organization_members', code: 'PGRST301' }
+    const { client, rpc, getMembersCalls } = membershipClient({
+      membershipSequences: [
+        { data: [], error: null },
+        { data: null, error: requeryError },
+      ],
+      rpcResults: [{ data: null, error: SLUG_CONFLICT }],
+    })
+
+    await expect(
+      ensurePersonalOrganization(client as never, 'user-requery-fail'),
+    ).rejects.toMatchObject(requeryError)
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(getMembersCalls()).toBe(2)
   })
 
   it('dedupes concurrent calls for the same user', async () => {

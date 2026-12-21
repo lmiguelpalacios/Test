@@ -9,6 +9,17 @@ import {
 /** One in-flight ensure per user — prevents concurrent create_organization 409s. */
 const inflightByUser = new Map<string, Promise<void>>()
 
+function randomSlugSuffix(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID().replace(/-/g, '').slice(0, 8)
+    }
+  } catch {
+    /* fall through */
+  }
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+}
+
 async function fetchMembershipCount(
   client: SupabaseClient,
   userId: string,
@@ -18,7 +29,7 @@ async function fetchMembershipCount(
     .select('organization_id')
     .eq('user_id', userId)
     .limit(1)
-  if (error) return 0
+  if (error) throw error
   return data?.length ?? 0
 }
 
@@ -27,6 +38,7 @@ async function fetchMembershipCount(
  * Skips create when memberships already exist. On organizations_slug_key
  * conflict, re-checks memberships before treating as success; otherwise
  * retries once with a unique slug suffix and surfaces other errors.
+ * Membership lookup failures propagate — they are never treated as "no rows".
  */
 export async function ensurePersonalOrganization(
   client: SupabaseClient,
@@ -59,10 +71,7 @@ export async function ensurePersonalOrganization(
         return
       }
       // Slug taken but this user has no membership — try a unique alternative.
-      const retrySlug = personalWorkspaceSlugWithSuffix(
-        userId,
-        `${Date.now().toString(36)}`,
-      )
+      const retrySlug = personalWorkspaceSlugWithSuffix(userId, randomSlugSuffix())
       const second = await client.rpc('create_organization', {
         p_name: PERSONAL_WORKSPACE_NAME,
         p_slug: retrySlug,
