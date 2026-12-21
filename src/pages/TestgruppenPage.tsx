@@ -125,14 +125,17 @@ export function TestgruppenPage() {
     event.preventDefault()
     setBusy(true)
     setError(null)
-    const result = await searchPlatformUsers({ mode, query })
-    setBusy(false)
-    if (!result.ok) {
-      setError(result.message)
-      setUsers([])
-      return
+    try {
+      const result = await searchPlatformUsers({ mode, query })
+      if (!result.ok) {
+        setError(result.message)
+        setUsers([])
+        return
+      }
+      setUsers(result.data)
+    } finally {
+      setBusy(false)
     }
-    setUsers(result.data)
   }
 
   async function handleCreate(event: FormEvent) {
@@ -140,22 +143,25 @@ export function TestgruppenPage() {
     setBusy(true)
     setError(null)
     setMessage(null)
-    const result = await createTestGroup({
-      mode,
-      name,
-      notes,
-      createdBy: user?.id ?? 'demo-admin',
-    })
-    setBusy(false)
-    if (!result.ok) {
-      setError(result.message)
-      return
+    try {
+      const result = await createTestGroup({
+        mode,
+        name,
+        notes,
+        createdBy: user?.id ?? 'demo-admin',
+      })
+      if (!result.ok) {
+        setError(result.message)
+        return
+      }
+      setName('')
+      setNotes('')
+      setMessage(`Gruppe „${result.group.name}“ angelegt.`)
+      setSelectedId(result.group.id)
+      await reload()
+    } finally {
+      setBusy(false)
     }
-    setName('')
-    setNotes('')
-    setMessage(`Gruppe „${result.group.name}“ angelegt.`)
-    setSelectedId(result.group.id)
-    await reload()
   }
 
   async function handleAssignEmail(rawEmail = email) {
@@ -163,22 +169,25 @@ export function TestgruppenPage() {
     setBusy(true)
     setError(null)
     setMessage(null)
-    const result = await assignMemberByEmail({
-      mode,
-      testGroupId: selectedId,
-      email: rawEmail,
-      assignedBy: user?.id ?? 'demo-admin',
-    })
-    setBusy(false)
-    if (!result.ok) {
-      setError(result.message)
-      return
+    try {
+      const result = await assignMemberByEmail({
+        mode,
+        testGroupId: selectedId,
+        email: rawEmail,
+        assignedBy: user?.id ?? 'demo-admin',
+      })
+      if (!result.ok) {
+        setError(result.message)
+        return
+      }
+      setEmail('')
+      setMessage('Mitglied per E-Mail zugewiesen.')
+      const nextMembers = await listTestGroupMembers({ mode, testGroupId: selectedId })
+      if (nextMembers.ok) setMembers(nextMembers.data)
+      await refreshEntitlements()
+    } finally {
+      setBusy(false)
     }
-    setEmail('')
-    setMessage('Mitglied per E-Mail zugewiesen.')
-    const nextMembers = await listTestGroupMembers({ mode, testGroupId: selectedId })
-    if (nextMembers.ok) setMembers(nextMembers.data)
-    await refreshEntitlements()
   }
 
   async function handleAssignUser(userId: string) {
@@ -186,21 +195,24 @@ export function TestgruppenPage() {
     setBusy(true)
     setError(null)
     setMessage(null)
-    const result = await assignMember({
-      mode,
-      testGroupId: selectedId,
-      userId,
-      assignedBy: user?.id ?? 'demo-admin',
-    })
-    setBusy(false)
-    if (!result.ok) {
-      setError(result.message)
-      return
+    try {
+      const result = await assignMember({
+        mode,
+        testGroupId: selectedId,
+        userId,
+        assignedBy: user?.id ?? 'demo-admin',
+      })
+      if (!result.ok) {
+        setError(result.message)
+        return
+      }
+      setMessage('Mitglied zugewiesen.')
+      const nextMembers = await listTestGroupMembers({ mode, testGroupId: selectedId })
+      if (nextMembers.ok) setMembers(nextMembers.data)
+      await refreshEntitlements()
+    } finally {
+      setBusy(false)
     }
-    setMessage('Mitglied zugewiesen.')
-    const nextMembers = await listTestGroupMembers({ mode, testGroupId: selectedId })
-    if (nextMembers.ok) setMembers(nextMembers.data)
-    await refreshEntitlements()
   }
 
   async function handleUnassign(userId: string) {
@@ -208,20 +220,23 @@ export function TestgruppenPage() {
     setBusy(true)
     setError(null)
     setMessage(null)
-    const result = await unassignMember({
-      mode,
-      testGroupId: selectedId,
-      userId,
-    })
-    setBusy(false)
-    if (!result.ok) {
-      setError(result.message)
-      return
+    try {
+      const result = await unassignMember({
+        mode,
+        testGroupId: selectedId,
+        userId,
+      })
+      if (!result.ok) {
+        setError(result.message)
+        return
+      }
+      setMessage('Mitglied entfernt (nur Testgruppen-Ultra widerrufen).')
+      const nextMembers = await listTestGroupMembers({ mode, testGroupId: selectedId })
+      if (nextMembers.ok) setMembers(nextMembers.data)
+      await refreshEntitlements()
+    } finally {
+      setBusy(false)
     }
-    setMessage('Mitglied entfernt (nur Testgruppen-Ultra widerrufen).')
-    const nextMembers = await listTestGroupMembers({ mode, testGroupId: selectedId })
-    if (nextMembers.ok) setMembers(nextMembers.data)
-    await refreshEntitlements()
   }
 
   async function handleActivate() {
@@ -229,17 +244,20 @@ export function TestgruppenPage() {
     setBusy(true)
     setError(null)
     setMessage(null)
-    const result = await activateTestGroup({ mode, testGroupId: selectedId })
-    setBusy(false)
-    if (!result.ok) {
-      setError(result.message)
-      return
+    try {
+      const result = await activateTestGroup({ mode, testGroupId: selectedId })
+      if (!result.ok) {
+        setError(result.message)
+        return
+      }
+      setMessage(
+        `Ultra aktiviert für ${result.result.membersGranted} Mitglied(er) bis ${formatDeDate(result.result.ultraEndsAt)} (Europe/Berlin). Nicht über Stripe.`,
+      )
+      await reload()
+      await refreshEntitlements()
+    } finally {
+      setBusy(false)
     }
-    setMessage(
-      `Ultra aktiviert für ${result.result.membersGranted} Mitglied(er) bis ${formatDeDate(result.result.ultraEndsAt)} (Europe/Berlin). Nicht über Stripe.`,
-    )
-    await reload()
-    await refreshEntitlements()
   }
 
   return (

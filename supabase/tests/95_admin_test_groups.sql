@@ -1,7 +1,8 @@
 -- Isolated local tests for Paket 2 platform-admin test groups.
 -- Never against nordlicht-handels / TrueFuel / production.
--- Covers: anon/non-admin denial, platform_admin create/search/assign-by-email,
--- unknown email, unassign, 3-month Ultra grant, has_function_privilege, search_path.
+-- Covers: role-switched SELECT/RPC checks for anon, authenticated, org owner,
+-- and platform_admin; email assignment; personal Ultra with an active org id;
+-- has_function_privilege and search_path.
 
 drop table if exists public.admin_test_groups_test_results;
 create table public.admin_test_groups_test_results (
@@ -48,27 +49,22 @@ set role authenticated;
 select public.create_organization('Admin TG Org', 'admin-tg-org');
 reset role;
 
+-- Other user gets a separate org so we can prove org-scoped grants do not leak.
+select set_config('request.jwt.claim.sub', 'dddddddd-dddd-dddd-dddd-ddddddddddd1', false);
+set role authenticated;
+select public.create_organization('Other TG Org', 'other-tg-org');
+reset role;
+
 insert into public.platform_admins (user_id, note)
 values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', 'local test operator');
 
+-- Privilege + search_path matrix (catalog checks, no role switch needed)
 do $$
 declare
-  v_owner uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1';
-  v_admin uuid := 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1';
-  v_learner uuid := 'cccccccc-cccc-cccc-cccc-ccccccccccc1';
-  v_group uuid;
-  v_denied boolean;
-  v_count int;
-  v_email text;
-  v_ends timestamptz;
-  v_activated timestamptz;
-  v_org uuid;
-  v_plan text;
   v_fn text;
   v_role text;
   v_has boolean;
   v_config text[];
-  v_result jsonb;
   v_admin_fns text[] := array[
     'public.create_test_group(text, text)',
     'public.assign_test_group_member(uuid, uuid)',
@@ -98,7 +94,6 @@ declare
     'public.list_test_group_org_roster(uuid)'
   ];
 begin
-  -- Privilege matrix
   foreach v_fn in array v_admin_fns loop
     v_has := has_function_privilege('anon', v_fn, 'EXECUTE');
     perform public.admin_test_groups_expect(
@@ -135,9 +130,51 @@ begin
       format('%s proconfig = %s', v_fn, v_config)
     );
   end loop;
+end;
+$$;
 
-  -- anon cannot list / search / create / assign / activate
-  set local role anon;
+-- ---------------------------------------------------------------------------
+-- Role: anon
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_denied boolean;
+  v_count int;
+begin
+  perform set_config('request.jwt.claim.sub', '', true);
+  set role anon;
+  perform public.admin_test_groups_expect(
+    'anon_current_user',
+    current_user = 'anon',
+    format('current_user=%s', current_user)
+  );
+
+  v_denied := false;
+  begin
+    select count(*) into v_count from public.test_groups;
+  exception
+    when insufficient_privilege then v_denied := true;
+    when others then v_denied := sqlstate = '42501';
+  end;
+  perform public.admin_test_groups_expect(
+    'anon_cannot_select_test_groups',
+    v_denied,
+    format('denied=%s count=%s', v_denied, v_count)
+  );
+
+  v_denied := false;
+  begin
+    select count(*) into v_count from public.test_group_members;
+  exception
+    when insufficient_privilege then v_denied := true;
+    when others then v_denied := sqlstate = '42501';
+  end;
+  perform public.admin_test_groups_expect(
+    'anon_cannot_select_test_group_members',
+    v_denied,
+    format('denied=%s count=%s', v_denied, v_count)
+  );
+
   v_denied := false;
   begin
     perform public.search_platform_users('', 10);
@@ -155,11 +192,125 @@ begin
     when others then v_denied := sqlstate = '42501';
   end;
   perform public.admin_test_groups_expect('anon_cannot_create_group', v_denied, format('denied=%s', v_denied));
-  reset role;
 
-  -- Non-admin org owner is denied even though EXECUTE is granted
-  perform set_config('request.jwt.claim.sub', v_owner::text, true);
-  set local role authenticated;
+  v_denied := false;
+  begin
+    perform public.assign_test_group_member_by_email(
+      '00000000-0000-0000-0000-000000000001',
+      'learner@example.test'
+    );
+  exception
+    when insufficient_privilege then v_denied := true;
+    when others then v_denied := sqlstate = '42501';
+  end;
+  perform public.admin_test_groups_expect('anon_cannot_assign_by_email', v_denied, format('denied=%s', v_denied));
+
+  v_denied := false;
+  begin
+    perform public.unassign_test_group_member(
+      '00000000-0000-0000-0000-000000000001',
+      'cccccccc-cccc-cccc-cccc-ccccccccccc1'
+    );
+  exception
+    when insufficient_privilege then v_denied := true;
+    when others then v_denied := sqlstate = '42501';
+  end;
+  perform public.admin_test_groups_expect('anon_cannot_unassign', v_denied, format('denied=%s', v_denied));
+
+  v_denied := false;
+  begin
+    perform public.activate_test_group('00000000-0000-0000-0000-000000000001');
+  exception
+    when insufficient_privilege then v_denied := true;
+    when others then v_denied := sqlstate = '42501';
+  end;
+  perform public.admin_test_groups_expect('anon_cannot_activate', v_denied, format('denied=%s', v_denied));
+
+  reset role;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Role: normal authenticated (no org, not platform_admin)
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_denied boolean;
+  v_count int;
+begin
+  perform set_config('request.jwt.claim.sub', 'dddddddd-dddd-dddd-dddd-ddddddddddd1', true);
+  set role authenticated;
+  perform public.admin_test_groups_expect(
+    'authenticated_current_user',
+    current_user = 'authenticated',
+    format('current_user=%s', current_user)
+  );
+
+  select count(*) into v_count from public.test_groups;
+  perform public.admin_test_groups_expect(
+    'authenticated_cannot_select_test_groups',
+    v_count = 0,
+    format('visible groups=%s', v_count)
+  );
+
+  select count(*) into v_count from public.test_group_members;
+  perform public.admin_test_groups_expect(
+    'authenticated_cannot_select_foreign_members',
+    v_count = 0,
+    format('visible members=%s', v_count)
+  );
+
+  v_denied := false;
+  begin
+    perform public.search_platform_users('learner', 10);
+  exception
+    when others then
+      v_denied := sqlerrm ilike '%forbidden%' or sqlstate = '42501';
+  end;
+  perform public.admin_test_groups_expect('authenticated_cannot_search_users', v_denied, format('denied=%s', v_denied));
+
+  v_denied := false;
+  begin
+    perform public.create_test_group('Auth Gruppe', null);
+  exception
+    when others then
+      v_denied := sqlerrm ilike '%forbidden%' or sqlstate = '42501';
+  end;
+  perform public.admin_test_groups_expect('authenticated_cannot_create_group', v_denied, format('denied=%s', v_denied));
+
+  reset role;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Role: org owner (non-platform-admin)
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_denied boolean;
+  v_count int;
+begin
+  perform set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1', true);
+  set role authenticated;
+  perform public.admin_test_groups_expect(
+    'owner_current_user',
+    current_user = 'authenticated',
+    format('current_user=%s', current_user)
+  );
+
+  select count(*) into v_count from public.test_groups;
+  perform public.admin_test_groups_expect(
+    'owner_cannot_select_test_groups',
+    v_count = 0,
+    format('visible groups=%s', v_count)
+  );
+
+  select count(*) into v_count from public.test_group_members;
+  perform public.admin_test_groups_expect(
+    'owner_cannot_select_test_group_members',
+    v_count = 0,
+    format('visible members=%s', v_count)
+  );
 
   v_denied := false;
   begin
@@ -179,19 +330,60 @@ begin
   end;
   perform public.admin_test_groups_expect('owner_cannot_create_group', v_denied, format('denied=%s', v_denied));
 
-  select count(*) into v_count from public.test_groups;
-  perform public.admin_test_groups_expect(
-    'owner_cannot_select_test_groups',
-    v_count = 0,
-    format('visible groups=%s', v_count)
-  );
-  reset role;
+  v_denied := false;
+  begin
+    perform public.assign_test_group_member_by_email(
+      '00000000-0000-0000-0000-000000000001',
+      'learner@example.test'
+    );
+  exception
+    when others then
+      v_denied := sqlerrm ilike '%forbidden%' or sqlstate = '42501';
+  end;
+  perform public.admin_test_groups_expect('owner_cannot_assign_by_email', v_denied, format('denied=%s', v_denied));
 
-  -- platform_admin happy path
+  v_denied := false;
+  begin
+    perform public.activate_test_group('00000000-0000-0000-0000-000000000001');
+  exception
+    when others then
+      v_denied := sqlerrm ilike '%forbidden%' or sqlstate = '42501';
+  end;
+  perform public.admin_test_groups_expect('owner_cannot_activate', v_denied, format('denied=%s', v_denied));
+
+  reset role;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Role: platform_admin happy path
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_admin uuid := 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1';
+  v_learner uuid := 'cccccccc-cccc-cccc-cccc-ccccccccccc1';
+  v_group uuid;
+  v_denied boolean;
+  v_count int;
+  v_email text;
+  v_org uuid;
+  v_result jsonb;
+begin
   perform set_config('request.jwt.claim.sub', v_admin::text, true);
-  set local role authenticated;
+  set role authenticated;
+  perform public.admin_test_groups_expect(
+    'admin_current_user',
+    current_user = 'authenticated',
+    format('current_user=%s', current_user)
+  );
+  perform public.admin_test_groups_expect(
+    'admin_is_platform_admin',
+    public.is_platform_admin() is true,
+    format('is_platform_admin=%s', public.is_platform_admin())
+  );
 
   v_group := public.create_test_group('Pilot Kohorte', 'admin test');
+  perform set_config('fibuflow.test_group_id', v_group::text, false);
   perform public.admin_test_groups_expect(
     'admin_creates_global_group',
     v_group is not null,
@@ -203,6 +395,13 @@ begin
     'created_group_has_null_org',
     v_org is null,
     format('organization_id=%s', v_org)
+  );
+
+  select count(*) into v_count from public.test_groups;
+  perform public.admin_test_groups_expect(
+    'admin_can_select_test_groups',
+    v_count >= 1,
+    format('visible groups=%s', v_count)
   );
 
   select count(*) into v_count
@@ -242,6 +441,13 @@ begin
     format('result=%s', v_result)
   );
 
+  select count(*) into v_count from public.test_group_members;
+  perform public.admin_test_groups_expect(
+    'admin_can_select_test_group_members',
+    v_count = 1,
+    format('visible members=%s', v_count)
+  );
+
   select count(*) into v_count
   from public.list_admin_test_group_members(v_group);
   perform public.admin_test_groups_expect(
@@ -260,7 +466,6 @@ begin
     format('members=%s', v_count)
   );
 
-  -- Re-assign and activate 3-month Ultra for a user with no org membership
   perform public.assign_test_group_member_by_email(v_group, 'learner@example.test');
   v_result := public.activate_test_group(v_group);
   perform public.admin_test_groups_expect(
@@ -270,7 +475,42 @@ begin
   );
 
   reset role;
+end;
+$$;
 
+-- Learner gets a personal workspace org AFTER the Ultra grant exists.
+select set_config('request.jwt.claim.sub', 'cccccccc-cccc-cccc-cccc-ccccccccccc1', false);
+set role authenticated;
+select public.create_organization('Learner Workspace', 'learner-workspace');
+reset role;
+
+-- Org-scoped Ultra for another user must not leak to the learner or owner.
+insert into public.user_entitlements (
+  user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+)
+select
+  'dddddddd-dddd-dddd-dddd-ddddddddddd1',
+  o.id,
+  'ultra',
+  'manual',
+  'other-org-seat',
+  now(),
+  now() + interval '10 days'
+from public.organizations o
+where o.slug = 'other-tg-org';
+
+do $$
+declare
+  v_group uuid := current_setting('fibuflow.test_group_id')::uuid;
+  v_learner uuid := 'cccccccc-cccc-cccc-cccc-ccccccccccc1';
+  v_activated timestamptz;
+  v_ends timestamptz;
+  v_count int;
+  v_plan text;
+  v_learner_org uuid;
+  v_owner_org uuid;
+  v_denied boolean;
+begin
   select g.activated_at, g.ultra_ends_at
   into v_activated, v_ends
   from public.test_groups g
@@ -298,13 +538,43 @@ begin
     format('grants=%s', v_count)
   );
 
+  select id into v_learner_org from public.organizations where slug = 'learner-workspace';
+  select id into v_owner_org from public.organizations where slug = 'admin-tg-org';
+
   perform set_config('request.jwt.claim.sub', v_learner::text, true);
-  set local role authenticated;
+  set role authenticated;
+  perform public.admin_test_groups_expect(
+    'learner_current_user',
+    current_user = 'authenticated',
+    format('current_user=%s', current_user)
+  );
+
   v_plan := public.get_effective_plan(null);
   perform public.admin_test_groups_expect(
-    'learner_effective_plan_ultra',
+    'learner_effective_plan_ultra_null_org',
     v_plan = 'ultra',
     format('plan=%s', v_plan)
+  );
+
+  v_plan := public.get_effective_plan(v_learner_org);
+  perform public.admin_test_groups_expect(
+    'learner_effective_plan_ultra_with_active_org',
+    v_plan = 'ultra',
+    format('plan=%s org=%s', v_plan, v_learner_org)
+  );
+
+  select count(*) into v_count from public.test_groups;
+  perform public.admin_test_groups_expect(
+    'learner_cannot_select_test_groups',
+    v_count = 0,
+    format('visible groups=%s', v_count)
+  );
+
+  select count(*) into v_count from public.test_group_members;
+  perform public.admin_test_groups_expect(
+    'learner_can_select_own_membership',
+    v_count = 1,
+    format('visible members=%s', v_count)
   );
 
   v_denied := false;
@@ -314,11 +584,7 @@ begin
     when others then
       v_denied := sqlerrm ilike '%forbidden%' or sqlstate = '42501';
   end;
-  perform public.admin_test_groups_expect(
-    'learner_cannot_activate',
-    v_denied,
-    format('denied=%s', v_denied)
-  );
+  perform public.admin_test_groups_expect('learner_cannot_activate', v_denied, format('denied=%s', v_denied));
 
   v_denied := false;
   begin
@@ -327,11 +593,7 @@ begin
     when others then
       v_denied := sqlerrm ilike '%forbidden%' or sqlstate = '42501';
   end;
-  perform public.admin_test_groups_expect(
-    'learner_cannot_assign',
-    v_denied,
-    format('denied=%s', v_denied)
-  );
+  perform public.admin_test_groups_expect('learner_cannot_assign', v_denied, format('denied=%s', v_denied));
 
   v_denied := false;
   begin
@@ -340,25 +602,26 @@ begin
     when others then
       v_denied := sqlerrm ilike '%forbidden%' or sqlstate = '42501';
   end;
-  perform public.admin_test_groups_expect(
-    'learner_cannot_unassign',
-    v_denied,
-    format('denied=%s', v_denied)
-  );
+  perform public.admin_test_groups_expect('learner_cannot_unassign', v_denied, format('denied=%s', v_denied));
   reset role;
-end;
-$$;
 
--- The last owner search check used invalid PERFORM FROM; run it cleanly here.
-select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1', false);
-set role authenticated;
-do $$
-declare
-  v_denied boolean := false;
-  v_count int;
-begin
+  perform set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1', true);
+  set role authenticated;
+  perform public.admin_test_groups_expect(
+    'owner_current_user_after_setup',
+    current_user = 'authenticated',
+    format('current_user=%s', current_user)
+  );
+  v_plan := public.get_effective_plan(v_owner_org);
+  perform public.admin_test_groups_expect(
+    'owner_does_not_inherit_other_org_ultra',
+    v_plan = 'free',
+    format('plan=%s', v_plan)
+  );
+
+  v_denied := false;
   begin
-    select count(*) into v_count from public.search_platform_users('', 10);
+    perform public.search_platform_users('', 10);
   exception
     when others then
       v_denied := sqlerrm ilike '%forbidden%' or sqlstate = '42501';
@@ -366,7 +629,7 @@ begin
   perform public.admin_test_groups_expect(
     'owner_cannot_search_users_after_setup',
     v_denied,
-    format('denied=%s count=%s', v_denied, v_count)
+    format('denied=%s', v_denied)
   );
 
   select count(*) into v_count from public.test_groups;
@@ -375,9 +638,16 @@ begin
     v_count = 0,
     format('visible groups=%s', v_count)
   );
+
+  select count(*) into v_count from public.test_group_members;
+  perform public.admin_test_groups_expect(
+    'owner_still_cannot_select_members',
+    v_count = 0,
+    format('visible members=%s', v_count)
+  );
+  reset role;
 end;
 $$;
-reset role;
 
 do $$
 declare

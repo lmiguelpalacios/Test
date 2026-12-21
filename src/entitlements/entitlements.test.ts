@@ -88,6 +88,42 @@ describe('entitlement resolve', () => {
     expect(resolveEffectivePlan(grants, null)).toBe('free')
   })
 
+  it('keeps personal test-group Ultra when an active workspace org is set', () => {
+    const grants = [
+      grant({
+        id: 'personal-tg',
+        planId: 'ultra',
+        source: 'test_group',
+        sourceRef: 'group-1',
+        organizationId: null,
+        endsAt: '2026-06-01T00:00:00.000Z',
+      }),
+      grant({
+        id: 'other-org-seat',
+        planId: 'ultra',
+        source: 'manual',
+        organizationId: 'org-other',
+      }),
+    ]
+    const now = new Date('2026-03-01T00:00:00.000Z')
+    expect(resolveEffectivePlan(grants, 'personal-workspace', now)).toBe('ultra')
+    expect(resolveEffectivePlan(grants, null, now)).toBe('ultra')
+    expect(
+      resolveEffectivePlan(
+        [
+          grant({
+            id: 'other-org-seat',
+            planId: 'ultra',
+            source: 'manual',
+            organizationId: 'org-other',
+          }),
+        ],
+        'personal-workspace',
+        now,
+      ),
+    ).toBe('free')
+  })
+
   it('supports all entitlement sources in the model', () => {
     for (const source of ['stripe', 'referral', 'test_group', 'manual'] as const) {
       expect(

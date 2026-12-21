@@ -28,7 +28,11 @@ export function isEntitlementActive(
   return ends > now.getTime()
 }
 
-/** Highest active personal or org-scoped grant; otherwise Free. */
+/**
+ * Highest active personal or org-scoped grant; otherwise Free.
+ * Personal grants (`organizationId == null`) still apply when the app has an
+ * active workspace organization_id.
+ */
 export function resolveEffectivePlan(
   grants: EntitlementGrant[],
   organizationId: string | null,

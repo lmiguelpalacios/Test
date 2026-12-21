@@ -122,6 +122,26 @@ describe('Flow persists after test Ultra; Stripe cancel independent', () => {
     ).toBe('flow')
   })
 
+  it('applies personal test-group Ultra even with an active workspace org', () => {
+    const grants: EntitlementGrant[] = [
+      buildTestGroupUltraGrant({
+        id: 'tg-personal',
+        userId: 'u1',
+        organizationId: null,
+        testGroupId: 'group-1',
+        activatedAt: '2026-01-01T00:00:00.000Z',
+        ultraEndsAt: '2026-04-01T00:00:00.000Z',
+      }),
+    ]
+    expect(
+      resolveEffectivePlan(
+        grants,
+        'personal-workspace',
+        new Date('2026-02-01T00:00:00.000Z'),
+      ),
+    ).toBe('ultra')
+  })
+
   it('Stripe Ultra revoke leaves test_group Ultra intact', () => {
     const grants: EntitlementGrant[] = [
       {
