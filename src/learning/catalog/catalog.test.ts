@@ -45,10 +45,46 @@ describe('Übungskatalog', () => {
     expect(ohne.length).toBeGreaterThan(0)
     expect(ohne.every((task) => task.vatMode === 'ohne')).toBe(true)
 
+    const mit = filterPracticeTasks(catalog, { vatMode: 'mit' })
+    expect(mit.length).toBeGreaterThan(0)
+    expect(mit.every((task) => task.vatMode === 'mit')).toBe(true)
+
     const booking = filterPracticeTasks(catalog, { exerciseType: 'booking', difficulty: 'leicht' })
     expect(booking.every((task) => task.exerciseType === 'booking' && task.difficulty === 'leicht')).toBe(
       true,
     )
+  })
+
+  it('bewertet Mit-USt-Aufgaben mit 260/480 und Ohne-USt-Aufgaben ohne Steuerkonten', () => {
+    const catalogEvenIfGlobalVatOff = buildPracticeCatalog(false)
+    const mit = catalogEvenIfGlobalVatOff.find((task) => task.id === 'lt-02')
+    const ohne = catalogEvenIfGlobalVatOff.find((task) => task.id === 'ex-u-08')
+    const catalogMit = catalogEvenIfGlobalVatOff.find((task) => task.id === 'ex-w-01')
+
+    expect(mit?.vatMode).toBe('mit')
+    expect(mit?.expectedLines.some((line) => line.accountNumber === '260')).toBe(true)
+    const mitOk = checkUnifiedBookingTask(mit!, mit!.expectedLines, chartOfAccounts)
+    expect(mitOk.fullyCorrect).toBe(true)
+    const mitWithoutTax = checkUnifiedBookingTask(
+      mit!,
+      [
+        { accountNumber: '670', amountCents: 120000, side: 'soll' },
+        { accountNumber: '280', amountCents: 120000, side: 'haben' },
+      ],
+      chartOfAccounts,
+    )
+    expect(mitWithoutTax.fullyCorrect).toBe(false)
+
+    expect(ohne?.vatMode).toBe('ohne')
+    expect(ohne?.expectedLines.some((line) => line.accountNumber === '260' || line.accountNumber === '480')).toBe(
+      false,
+    )
+    const ohneOk = checkUnifiedBookingTask(ohne!, ohne!.expectedLines, chartOfAccounts)
+    expect(ohneOk.fullyCorrect).toBe(true)
+
+    expect(catalogMit?.vatMode).toBe('mit')
+    expect(catalogMit?.expectedLines.some((line) => line.accountNumber === '260')).toBe(true)
+    expect(catalogEvenIfGlobalVatOff.some((task) => task.id === 'lt-08')).toBe(true)
   })
 
   it('bewertet schlüsselreife Mehrzeiler gegen expectedLines', () => {

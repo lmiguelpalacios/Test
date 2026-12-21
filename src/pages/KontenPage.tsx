@@ -9,7 +9,7 @@ export function KontenPage() {
       <DemoBanner detail="Schulkontenrahmen Industrie." />
       <PageHeader
         title="Konten"
-        subtitle="Kontenplan für Nordlicht Handels GmbH"
+        subtitle="Schulkontenrahmen mit Suche, Klassen und aktuellen Salden"
         actions={
           <Link to="/journal" className="btn btn-secondary">
             Zum Journal

@@ -1,9 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { formatCents } from '../../../accounting/money'
-import { chartOfAccounts, getAccountMap } from '../../../data/chart-of-accounts'
+import { getAccountMap } from '../../../data/chart-of-accounts'
 import type { JournalLine } from '../../../types/accounting'
 import { CentsInput } from '../CentsInput'
 import type { PhaseHints, TrainingLine } from '../../../abschluss/training/types'
+import { AccountPicker } from './AccountPicker'
 
 const accounts = getAccountMap()
 
@@ -16,31 +17,17 @@ export function AccountField({
   onChange: (value: string) => void
   label: string
 }) {
-  const name = accounts.get(value.trim())?.name
   return (
-    <label className="form-field">
+    <div className="form-field">
       <span>{label}</span>
-      <input
-        list="training-accounts"
-        value={value}
-        aria-label={label}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {name ? <span className="training-account-name">{name}</span> : null}
-    </label>
+      <AccountPicker value={value} onChange={onChange} label={label} />
+    </div>
   )
 }
 
+/** Früher eine native Datalist — der Combobox-Picker braucht keine globale Liste mehr. */
 export function AccountList() {
-  return (
-    <datalist id="training-accounts">
-      {chartOfAccounts.map((account) => (
-        <option key={account.number} value={account.number}>
-          {account.name}
-        </option>
-      ))}
-    </datalist>
-  )
+  return null
 }
 
 function lineTotals(lines: TrainingLine[]) {
@@ -90,7 +77,6 @@ export function LineEditor({
           </thead>
           <tbody>
             {lines.map((line, index) => {
-              const name = accounts.get(line.accountNumber.trim())?.name
               const side =
                 line.debitCents > 0 ? 'soll' : line.creditCents > 0 ? 'haben' : null
               return (
@@ -110,20 +96,12 @@ export function LineEditor({
                     </span>
                   </td>
                   <td className="booking-lines-col-account">
-                    <div className="booking-account-cell">
-                      <input
-                        list="training-accounts"
-                        className="booking-account-input"
+                    <div className="booking-account-cell is-picker">
+                      <AccountPicker
                         value={line.accountNumber}
-                        aria-label={`Konto Zeile ${index + 1}`}
-                        placeholder="Nr."
-                        onChange={(event) =>
-                          update(index, { accountNumber: event.target.value })
-                        }
+                        onChange={(accountNumber) => update(index, { accountNumber })}
+                        label={`Konto Zeile ${index + 1}`}
                       />
-                      <span className="booking-account-name" title={name}>
-                        {name ?? 'Konto wählen'}
-                      </span>
                     </div>
                   </td>
                   <td className="booking-lines-col-amount booking-lines-soll">

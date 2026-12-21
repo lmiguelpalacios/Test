@@ -1,3 +1,4 @@
+import { didacticJournalExplanation } from '../accounting/explain'
 import type { JournalEntry, JournalLine, VatRate } from '../types/accounting'
 import type { LearningState, TaskProgress } from '../types/learning'
 import type {
@@ -80,7 +81,21 @@ export function mapJournalEntry(
     taxAmountCents: Number(row.tax_amount_cents),
     grossAmountCents: Number(row.gross_amount_cents),
     lines,
-    explanation: String(row.explanation ?? ''),
+    explanation: didacticJournalExplanation({
+      id: String(row.id),
+      date: String(row.entry_date),
+      documentNumber: String(row.document_number),
+      description: String(row.description),
+      debitAccount: String(row.debit_account),
+      creditAccount: String(row.credit_account),
+      netAmountCents: Number(row.net_amount_cents),
+      vatRate: asVat(Number(row.vat_rate)),
+      taxAmountCents: Number(row.tax_amount_cents),
+      grossAmountCents: Number(row.gross_amount_cents),
+      lines,
+      explanation: String(row.explanation ?? ''),
+      createdAt: String(row.created_at),
+    }),
     createdAt: String(row.created_at),
   }
 }

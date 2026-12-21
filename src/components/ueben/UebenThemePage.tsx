@@ -14,8 +14,9 @@ import {
   filterPracticeTasks,
   VAT_MODE_LABELS,
   type ExerciseType,
-  type VatMode,
 } from '../../learning/catalog'
+import { UstFilter } from './UstFilter'
+import { ustSearch, useUstFilter } from './ustFilterState'
 import { statusLabel } from '../../learning/catalogStatus'
 import type { LearningDifficulty } from '../../types/learning'
 import { DemoBanner } from '../DemoBanner'
@@ -23,16 +24,16 @@ import { PageHeader } from '../PageHeader'
 
 export function UebenThemePage() {
   const { themeId = '' } = useParams()
-  const { learning, persistWarning, vatEnabled } = useAccounting()
+  const { learning, persistWarning } = useAccounting()
   const { hasFullCatalog, canOpenCatalogTask, freeOpens } = useEntitlement()
   const [difficulty, setDifficulty] = useState<'alle' | LearningDifficulty>('alle')
   const [exerciseType, setExerciseType] = useState<'alle' | ExerciseType>('alle')
-  const [vatMode, setVatMode] = useState<'alle' | VatMode>('alle')
+  const [vatMode, setVatMode] = useUstFilter()
   const [hideCompleted, setHideCompleted] = useState(false)
 
   const summary = useMemo(
-    () => buildThemeSummaries(vatEnabled, learning).find((item) => item.theme.id === themeId),
-    [themeId, vatEnabled, learning],
+    () => buildThemeSummaries(true, learning).find((item) => item.theme.id === themeId),
+    [themeId, learning],
   )
 
   const progressById = useMemo(
@@ -66,7 +67,7 @@ export function UebenThemePage() {
         title={summary.theme.title}
         subtitle={`${summary.taskCount} Aufgaben · ${summary.completedCount} abgeschlossen · ${summary.keyReadyCount} schlüsselreif`}
         actions={
-          <Link to="/ueben" className="btn btn-secondary">
+          <Link to={`/ueben${ustSearch(vatMode)}`} className="btn btn-secondary">
             <ArrowLeft size={16} aria-hidden />
             Alle Themen
           </Link>
@@ -74,6 +75,8 @@ export function UebenThemePage() {
       />
 
       <p className="panel-note">{summary.theme.description}</p>
+
+      <UstFilter value={vatMode} onChange={setVatMode} />
 
       {!hasFullCatalog ? (
         <UpgradeCallout
@@ -120,17 +123,6 @@ export function UebenThemePage() {
                   {EXERCISE_TYPE_LABELS[id]}
                 </option>
               ))}
-            </select>
-          </label>
-          <label className="form-field">
-            <span>Umsatzsteuer</span>
-            <select
-              value={vatMode}
-              onChange={(event) => setVatMode(event.target.value as 'alle' | VatMode)}
-            >
-              <option value="alle">{VAT_MODE_LABELS.alle}</option>
-              <option value="ohne">{VAT_MODE_LABELS.ohne}</option>
-              <option value="mit">{VAT_MODE_LABELS.mit}</option>
             </select>
           </label>
           <label className="form-field checkbox-field">

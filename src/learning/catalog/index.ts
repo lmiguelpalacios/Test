@@ -85,20 +85,28 @@ function ltToPractice(task: ReturnType<typeof toUnifiedLearningTask>, number?: n
   }
 }
 
+/** Ob eine Demo-Aufgabe mit Vorsteuer/Umsatzsteuer bewertet wird. */
+export function practiceVatEnabledForTask(task: {
+  id: string
+  vatMode?: VatMode
+  topic?: string
+}): boolean {
+  if (task.vatMode) return task.vatMode === 'mit'
+  const mapped = LT_THEME_MAP[task.id]
+  if (mapped) return mapped.vatMode === 'mit'
+  return task.topic === 'ust_vst' || task.id === 'lt-08' || task.id === 'lt-09'
+}
+
 /** Vollständiger Übungskatalog: lt-01…lt-15 plus kursgestützte Aufgaben. */
-export function buildPracticeCatalog(vatEnabled: boolean): PracticeTask[] {
-  const demo = learningTasks
-    .filter((task) => {
-      if (vatEnabled) return true
-      return task.topic !== 'ust_vst' && task.id !== 'lt-08' && task.id !== 'lt-09'
-    })
-    .map((task) =>
-      ltToPractice(
-        toUnifiedLearningTask(task, { vatEnabled }),
-        task.number,
-        learningTaskMaxPoints(task, vatEnabled),
-      ),
+export function buildPracticeCatalog(_vatEnabled = true): PracticeTask[] {
+  const demo = learningTasks.map((task) => {
+    const vatEnabled = practiceVatEnabledForTask(task)
+    return ltToPractice(
+      toUnifiedLearningTask(task, { vatEnabled }),
+      task.number,
+      learningTaskMaxPoints(task, vatEnabled),
     )
+  })
 
   const course = CATALOG_EXERCISES.map(catalogToPractice)
   return [...demo, ...course]
@@ -106,9 +114,9 @@ export function buildPracticeCatalog(vatEnabled: boolean): PracticeTask[] {
 
 export function getPracticeTask(
   id: string,
-  vatEnabled: boolean,
+  _vatEnabled = true,
 ): PracticeTask | undefined {
-  return buildPracticeCatalog(vatEnabled).find((task) => task.id === id)
+  return buildPracticeCatalog().find((task) => task.id === id)
 }
 
 export interface ThemeSummary {
@@ -125,10 +133,10 @@ export interface ThemeSummary {
 }
 
 export function buildThemeSummaries(
-  vatEnabled: boolean,
+  _vatEnabled: boolean,
   learning: LearningState,
 ): ThemeSummary[] {
-  const catalog = buildPracticeCatalog(vatEnabled)
+  const catalog = buildPracticeCatalog()
   const progressById = new Map(learning.progress.map((item) => [item.taskId, item]))
 
   return EXERCISE_THEMES.map((theme) => {

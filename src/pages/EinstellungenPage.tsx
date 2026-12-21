@@ -8,7 +8,6 @@ import { PlanBadge } from '../components/PlanBadge'
 import { WorkspaceImportWizard } from '../components/import/WorkspaceImportWizard'
 import { PageHeader } from '../components/PageHeader'
 import { useAccounting } from '../accounting/AccountingContext'
-import { VAT_DISABLED_NOTE } from '../accounting/vat'
 import { UpgradeCallout, useEntitlement } from '../entitlements'
 import { getPlan } from '../plans'
 
@@ -20,14 +19,10 @@ export function EinstellungenPage() {
     activeMembership,
     setActiveOrganizationId,
   } = useOrg()
-  const { capabilities, backendBusy, reloadFromBackend, vatEnabled, setVatEnabled } =
-    useAccounting()
+  const { capabilities, backendBusy, reloadFromBackend } = useAccounting()
   const { planId, hasFullCatalog, canAccess } = useEntitlement()
   const testGroupsUnlocked = canAccess('test_groups') || mode === 'local'
   const [reloadMessage, setReloadMessage] = useState<string | undefined>()
-  const [vatMessage, setVatMessage] = useState<string | undefined>()
-  const [vatBusy, setVatBusy] = useState(false)
-  const canEditVat = mode === 'local' || activeMembership?.role === 'owner'
   const plan = getPlan(planId)
 
   return (
@@ -36,7 +31,7 @@ export function EinstellungenPage() {
 
       <PageHeader
         title="Einstellungen"
-        subtitle="Konto, Klasse und Umsatzsteuer"
+        subtitle="Konto und Klasse"
         actions={
           <>
             <PlanBadge />
@@ -185,42 +180,6 @@ export function EinstellungenPage() {
           {reloadMessage ? <p className="auth-info">{reloadMessage}</p> : null}
         </section>
       ) : null}
-
-      <section className="panel">
-        <h2 className="panel-title">Umsatzsteuer</h2>
-        <label className="vat-toggle">
-          <input
-            type="checkbox"
-            checked={vatEnabled}
-            disabled={!canEditVat || vatBusy}
-            onChange={(event) => {
-              const next = event.target.checked
-              setVatMessage(undefined)
-              setVatBusy(true)
-              void setVatEnabled(next).then((result) => {
-                setVatBusy(false)
-                setVatMessage(
-                  result.ok
-                    ? next
-                      ? 'Umsatzsteuer ist an. Neue Buchungen verwenden 0 %, 7 % oder 19 %.'
-                      : 'Umsatzsteuer ist aus.'
-                    : result.message,
-                )
-              })
-            }}
-          />
-          <span>Umsatzsteuer</span>
-        </label>
-        <p className="panel-meta">
-          {vatEnabled
-            ? 'Neue Buchungen erfassen 0 %, 7 % oder 19 %.'
-            : VAT_DISABLED_NOTE}
-        </p>
-        {!canEditVat ? (
-          <p className="panel-meta">Nur Inhaber können die Umsatzsteuer umschalten.</p>
-        ) : null}
-        {vatMessage ? <p className="auth-info">{vatMessage}</p> : null}
-      </section>
 
       {!capabilities.learningPracticeJournal || !capabilities.manualJournal ? (
         <section className="panel">
