@@ -111,7 +111,11 @@ export function ChartOfAccountsPanel() {
                           <dd>{formatCents(activity.creditCents)}</dd>
                         </div>
                         <div className="konten-card-saldo">
-                          <dt>Bestand</dt>
+                          <dt>
+                            {account.type === 'aufwand' || account.type === 'ertrag'
+                              ? 'Saldo'
+                              : 'Bestand'}
+                          </dt>
                           <dd>{formatSaldo(activity.balanceCents)}</dd>
                         </div>
                       </dl>

@@ -110,6 +110,25 @@ function sideOf(line: JournalLine): 'soll' | 'haben' {
   return line.debitCents > 0 ? 'soll' : 'haben'
 }
 
+function taxLineNote(line: JournalLine): string {
+  const side = sideOf(line)
+  if (line.accountNumber === '260') {
+    return side === 'soll'
+      ? ' Die Vorsteuer 260 steht als eigene Sollzeile: Die Vorsteuer-Forderung gegenüber dem Finanzamt entsteht oder erhöht sich.'
+      : ' Die Vorsteuer 260 steht als eigene Habenzeile: Die Vorsteuer wird korrigiert, gemindert oder verrechnet.'
+  }
+  if (line.accountNumber === '480') {
+    return side === 'haben'
+      ? ' Die Umsatzsteuer 480 steht als eigene Habenzeile: Die Umsatzsteuer-Verbindlichkeit gegenüber dem Finanzamt entsteht oder erhöht sich.'
+      : ' Die Umsatzsteuer 480 steht als eigene Sollzeile: Die Umsatzsteuer wird korrigiert, gemindert oder verrechnet.'
+  }
+  return ''
+}
+
+function hasTaxLine(lines: readonly JournalLine[]): boolean {
+  return lines.some((line) => line.accountNumber === '260' || line.accountNumber === '480')
+}
+
 function effectSentence(account: Account | undefined, line: JournalLine): string {
   const label = accountLabel(account, line.accountNumber)
   const amount = formatCents(lineAmount(line))
@@ -175,7 +194,12 @@ export function explainJournalEntry(
 
   const debit = map.get(entry.debitAccount)
   const credit = map.get(entry.creditAccount)
-  if (debit && credit && entry.lines.length <= 3) {
+  if (
+    debit &&
+    credit &&
+    entry.lines.length <= 3 &&
+    !hasTaxLine(entry.lines)
+  ) {
     const generated = explainBooking(
       {
         date: '2026-01-01',
@@ -194,15 +218,13 @@ export function explainJournalEntry(
   }
 
   const lineSentences = entry.lines.map((line) => effectSentence(map.get(line.accountNumber), line))
-  const hasVorsteuer = entry.lines.some((line) => line.accountNumber === '260')
-  const hasUmsatzsteuer = entry.lines.some((line) => line.accountNumber === '480')
-  const taxNote = hasVorsteuer
-    ? ' Die Vorsteuer 260 gehört als eigene Sollzeile dazu, weil sie den Vorsteueranspruch erhöht.'
-    : hasUmsatzsteuer
-      ? ' Die Umsatzsteuer 480 gehört als eigene Habenzeile dazu, weil sie die Steuerschuld erhöht.'
-      : entry.vatRate === 0
-        ? ' Es wird keine Umsatzsteuer ausgewiesen.'
-        : ''
+  const taxNotes = entry.lines
+    .filter((line) => line.accountNumber === '260' || line.accountNumber === '480')
+    .map(taxLineNote)
+    .join('')
+  const taxNote =
+    taxNotes ||
+    (entry.vatRate === 0 ? ' Es wird keine Umsatzsteuer ausgewiesen.' : '')
 
   return `${event} ${lineSentences.join(' ')}${taxNote} Soll und Haben sind ausgeglichen.`
 }
