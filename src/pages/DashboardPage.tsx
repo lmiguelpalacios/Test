@@ -76,8 +76,8 @@ export function DashboardPage() {
       : null,
     {
       id: 'lernen',
-      title: 'Themenbereiche öffnen',
-      detail: `${curriculum.length} Bereiche im Kurskatalog`,
+      title: 'Lernzettel öffnen',
+      detail: 'Merksätze und Buchungsschemata zu den Grundlagen',
       to: '/lernen',
     },
     {
