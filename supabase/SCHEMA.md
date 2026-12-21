@@ -20,6 +20,8 @@
 | `migrations/20261218150000_private_referral.sql` | Private referral: `referral_codes`, `referral_attributions`, `referral_audit_log`; 1 month Ultra (`source=referral`) on first Flow purchase or Ultra subscribe; no self-ref; no renew reward; refund revokes+blocks — **repo only; no handels apply without Miguel OK** |
 | `sql/local_review/50_test_groups_grant_reassign.sql` | Local-only: assign → activate → remove → re-assign leaves exactly one active `test_group` Ultra grant; Stripe rows untouched |
 | `tests/60_private_referral.sql` | Local-only: attribution, no self-referral, duplicate attribution idempotency, `source=referral` reward isolation, refund revoke + re-reward block, RLS/permission checks — **never handels** |
+| `migrations/20261221020000_topic_suggestions.sql` | Paket 5: `topic_suggestions` + `submit_topic_suggestion` / admin list+triage RPCs; RLS own-read; **repo only; no handels apply without Miguel OK** |
+| `tests/96_topic_suggestions.sql` | Local-only: anon/authenticated/admin privilege matrix, rate limits, RLS isolation — **never handels** |
 | `sql/rpc_booking_stubs.sql` | Rest-Stubs (goods/learning/import); Kern-RPCs in Migration |
 | `sql/security_checks.sql` | Prüfabfragen für isolierte Review-DB |
 | Store-Spiegel | `/cursor/stores/self/docs/supabase-schema-v1.md` |

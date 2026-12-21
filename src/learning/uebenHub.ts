@@ -72,10 +72,10 @@ export const UEBEN_HUB_CATEGORIES: UebenHubCategory[] = [
     id: 'thema-vorschlagen',
     title: 'Thema vorschlagen',
     description:
-      'Fehlt ein Übungsthema? Der Vorschlagsweg wird im nächsten Schritt freigeschaltet.',
+      'Fehlt ein Übungsthema? Schlage es vor — wir prüfen den Wunsch und bauen passende Übungen.',
     path: UEBEN_THEMA_VORSCHLAGEN_PATH,
-    status: 'upcoming',
-    statusLabel: 'Bereit für den nächsten Schritt',
+    status: 'ready',
+    statusLabel: 'Vorschläge möglich',
   },
 ]
 
