@@ -55,6 +55,10 @@ import {
 import {
   UebenLayout,
   UebenOverviewPage,
+  UebenBuchungssaetzePage,
+  UebenAbschlussPage,
+  UebenKennzahlenPage,
+  UebenThemaVorschlagenPage,
   UebenThemeOverviewPage,
   UebenCatalogTaskPage,
   UebenTaskPage,
@@ -95,6 +99,13 @@ export default function App() {
                     />
                     <Route path="ueben" element={<UebenLayout />}>
                       <Route index element={<UebenOverviewPage />} />
+                      <Route path="buchungssaetze" element={<UebenBuchungssaetzePage />} />
+                      <Route path="abschluss" element={<UebenAbschlussPage />} />
+                      <Route path="kennzahlen" element={<UebenKennzahlenPage />} />
+                      <Route
+                        path="thema-vorschlagen"
+                        element={<UebenThemaVorschlagenPage />}
+                      />
                       <Route path="generator" element={<UltraGeneratorPage />} />
                       <Route path="themen/:themeId" element={<UebenThemeOverviewPage />} />
                       <Route

@@ -3841,3 +3841,260 @@ button.text-link {
     grid-template-columns: 1fr;
   }
 }
+
+/* —— Paket 3: Lernzettel und Übungs-Hub —— */
+
+.lernzettel-grid,
+.ueben-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.lernzettel-tile .topic-tile-meta:first-of-type {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.lernzettel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.lernzettel-head {
+  padding: 0.15rem 0.1rem 0.2rem;
+}
+
+.lernzettel-kicker {
+  margin: 0 0 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--soll);
+}
+
+.lernzettel-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.lernzettel-upcoming {
+  margin: 0.45rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.lernzettel-block {
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.05rem 1.15rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.lernzettel-block h3 {
+  margin: 0 0 0.65rem;
+  font-size: 0.92rem;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.lernzettel-merksatz {
+  background: var(--accent-soft);
+  border-color: #c5e4d8;
+}
+
+.lernzettel-merksatz p,
+.lernzettel-example-prompt,
+.lernzettel-note {
+  margin: 0;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.lernzettel-note {
+  margin-top: 0.45rem;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+.lernzettel-rules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.lernzettel-rule-title {
+  margin: 0 0 0.4rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.lernzettel-schema {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+
+.lernzettel-schema p {
+  margin: 0;
+  display: flex;
+  gap: 0.45rem;
+  align-items: flex-start;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.soll-haben-tag {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 750;
+  border-radius: 999px;
+  padding: 0.12rem 0.45rem;
+}
+
+.soll-haben-tag.soll {
+  background: var(--soll-soft);
+  color: var(--soll);
+}
+
+.soll-haben-tag.haben {
+  background: var(--haben-soft);
+  color: var(--haben);
+}
+
+.formula-tag {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 750;
+  border-radius: 999px;
+  padding: 0.12rem 0.45rem;
+}
+
+.formula-tag.numerator {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.formula-tag.denominator {
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+}
+
+.lernzettel-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 0.75rem;
+}
+
+.lernzettel-entry-title {
+  margin: 0 0 0.4rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.lernzettel-booking {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.lernzettel-booking-col {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.lernzettel-booking-side {
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.lernzettel-booking-side.soll {
+  background: var(--soll-soft);
+  color: var(--soll);
+}
+
+.lernzettel-booking-side.haben {
+  background: var(--haben-soft);
+  color: var(--haben);
+}
+
+.lernzettel-booking-col p:not(.lernzettel-booking-side) {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  padding: 0.5rem 0.7rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lernzettel-booking-col p:not(.lernzettel-booking-side) span:last-child {
+  white-space: nowrap;
+}
+
+.lernzettel-pitfalls {
+  background: #fff8e8;
+  border-color: #f0d9a0;
+}
+
+.lernzettel-pitfalls ul,
+.lernzettel-pitfalls-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  line-height: 1.5;
+}
+
+.lernzettel-cta {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.ueben-slot .btn {
+  margin-top: 0.9rem;
+}
+
+.surface-block .btn {
+  margin-top: 0.85rem;
+}
+
+@media (max-width: 960px) {
+  .lernzettel-grid,
+  .ueben-hub-grid,
+  .lernzettel-schema,
+  .lernzettel-booking {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .page-header {
+    flex-wrap: wrap;
+  }
+
+  .page-header > div:first-child {
+    min-width: 0;
+    flex: 1 1 12rem;
+  }
+
+  .page-actions {
+    width: 100%;
+  }
+}

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { GraduationCap, Sparkles } from 'lucide-react'
+import { ArrowLeft, GraduationCap, Sparkles } from 'lucide-react'
 import { useAccounting } from '../../accounting/AccountingContext'
 import { FeatureGate, UpgradeCallout } from '../../entitlements'
 import {
@@ -8,6 +8,7 @@ import {
   EXERCISE_DIFFICULTY_LABELS,
   filterPracticeTasks,
 } from '../../learning/catalog'
+import { UEBEN_HUB_PATH } from '../../learning/uebenHub'
 import { DemoBanner } from '../DemoBanner'
 import { PageHeader } from '../PageHeader'
 import { UstFilter } from './UstFilter'
@@ -43,13 +44,19 @@ export function UebenOverview() {
     <div className="page-stack">
       <DemoBanner detail={persistWarning} />
       <PageHeader
-        title="Üben"
-        subtitle="Themenbibliothek mit bewerteten Aufgaben"
+        title="Buchungssätze"
+        subtitle="Themenbibliothek mit bewerteten Buchungsaufgaben"
         actions={
-          <span className="panel-badge">
-            <GraduationCap size={14} aria-hidden /> {completedCount}/{totalTasks} ·{' '}
-            {keyReady} schlüsselreif · {learning.totalPoints} Punkte
-          </span>
+          <>
+            <span className="panel-badge">
+              <GraduationCap size={14} aria-hidden /> {completedCount}/{totalTasks} ·{' '}
+              {keyReady} schlüsselreif · {learning.totalPoints} Punkte
+            </span>
+            <Link to={UEBEN_HUB_PATH} className="btn btn-secondary">
+              <ArrowLeft size={16} aria-hidden />
+              Alle Übungsbereiche
+            </Link>
+          </>
         }
       />
 

@@ -67,9 +67,9 @@ export function UebenThemePage() {
         title={summary.theme.title}
         subtitle={`${summary.taskCount} Aufgaben · ${summary.completedCount} abgeschlossen · ${summary.keyReadyCount} schlüsselreif`}
         actions={
-          <Link to={`/ueben${ustSearch(vatMode)}`} className="btn btn-secondary">
+          <Link to={`/ueben/buchungssaetze${ustSearch(vatMode)}`} className="btn btn-secondary">
             <ArrowLeft size={16} aria-hidden />
-            Alle Themen
+            Alle Buchungsthemen
           </Link>
         }
       />

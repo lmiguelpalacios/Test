@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react'
 import { DemoBanner } from '../components/DemoBanner'
 import { PageHeader } from '../components/PageHeader'
+import { LernzettelOverview } from '../components/lernen/LernzettelOverview'
+import { LernzettelSheet } from '../components/lernen/LernzettelSheet'
 import { useAccounting } from '../accounting/AccountingContext'
 import {
   CatalogLockBadge,
@@ -12,66 +14,24 @@ import {
   type ClaimResult,
 } from '../entitlements'
 import {
-  buildCurriculum,
   getCurriculumUnit,
   getTopicArea,
   statusLabel,
 } from '../learning/curriculum'
+import { getLernzettel } from '../learning/lernzettel'
 import { LEARNING_DIFFICULTY_LABELS } from '../types/learning'
 
 export function LernenOverviewPage() {
-  const { learning, persistWarning, vatEnabled } = useAccounting()
-  const areas = useMemo(
-    () => buildCurriculum(vatEnabled, learning),
-    [vatEnabled, learning],
-  )
+  const { persistWarning } = useAccounting()
 
   return (
     <div className="page-stack">
       <DemoBanner detail={persistWarning} />
       <PageHeader
-        title="Lernen"
-        subtitle="Themenbereiche mit Theorie und Übungspfad"
+        title="Lernzettel-Sammlung"
+        subtitle="Merksätze, Buchungsschemata und Beispiele zu den Grundlagen der Buchhaltung"
       />
-
-      <section className="topic-grid" aria-label="Themenbereiche">
-        {areas.map((area, index) => (
-          <Link
-            key={area.id}
-            to={`/lernen/${area.id}`}
-            className="topic-tile"
-            style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
-          >
-            <div className="topic-tile-top">
-              <span className="topic-index" aria-hidden>
-                {String(index + 1).padStart(2, '0')}
-              </span>
-              <span className="topic-count">
-                {area.completedCount}/{area.units.length}
-              </span>
-            </div>
-            <h2 className="topic-tile-title">{area.title}</h2>
-            <p className="topic-tile-meta">
-              {area.keyReadyCount} schlüsselreif
-              {area.units.length - area.keyReadyCount > 0
-                ? ` · ${area.units.length - area.keyReadyCount} ohne Bewertung`
-                : ''}
-            </p>
-            <span className="progress-track" aria-hidden>
-              <span
-                className="progress-fill"
-                style={{
-                  width: `${
-                    area.units.length
-                      ? (area.completedCount / area.units.length) * 100
-                      : 0
-                  }%`,
-                }}
-              />
-            </span>
-          </Link>
-        ))}
-      </section>
+      <LernzettelOverview />
     </div>
   )
 }
@@ -80,6 +40,7 @@ export function LernenTopicPage() {
   const { topicId = '' } = useParams()
   const { learning, persistWarning, vatEnabled } = useAccounting()
   const { hasFullCatalog, canOpenCatalogTask, freeOpens } = useEntitlement()
+  const sheet = getLernzettel(topicId)
   const area = useMemo(
     () => getTopicArea(topicId, vatEnabled, learning),
     [topicId, vatEnabled, learning],
@@ -88,6 +49,25 @@ export function LernenTopicPage() {
     () => new Map(learning.progress.map((item) => [item.taskId, item])),
     [learning.progress],
   )
+
+  if (sheet) {
+    return (
+      <div className="page-stack">
+        <DemoBanner detail={persistWarning} />
+        <PageHeader
+          title={sheet.title}
+          subtitle="Lernzettel · Schulkontenrahmen"
+          actions={
+            <Link to="/lernen" className="btn btn-secondary">
+              <ArrowLeft size={16} aria-hidden />
+              Alle Lernzettel
+            </Link>
+          }
+        />
+        <LernzettelSheet sheet={sheet} showTitle={false} />
+      </div>
+    )
+  }
 
   if (!area) {
     return <Navigate to="/lernen" replace />
