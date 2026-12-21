@@ -2,7 +2,7 @@ export type TestGroupStatus = 'draft' | 'active' | 'expired'
 
 export interface TestGroup {
   id: string
-  organizationId: string
+  organizationId: string | null
   name: string
   notes: string | null
   createdBy: string
@@ -22,6 +22,12 @@ export interface TestGroupMember {
   role?: string | null
 }
 
+export interface PlatformUser {
+  userId: string
+  email: string
+  createdAt: string
+}
+
 export interface OrgRosterEntry {
   userId: string
   role: string
@@ -36,3 +42,7 @@ export interface ActivateResult {
   ultraEndsAt: string
   membersGranted: number
 }
+
+export type TestGroupApiResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; message: string }

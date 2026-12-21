@@ -38,7 +38,7 @@ export function UpgradeCallout({
   const body =
     detail ??
     (requiredPlan === 'flow'
-      ? 'Mit Flow nutzt du den vollen Katalog und Testgruppen.'
+      ? 'Mit Flow nutzt du den vollen Katalog.'
       : 'Ultra schaltet Generator, Diagnose, Hinweise und adaptives Lernen frei.')
 
   return (

@@ -1,10 +1,8 @@
 import { useAuth } from '../auth/AuthContext'
-import { useOrg } from '../auth/OrgContext'
 import { useDataBackend } from '../persistence/DataBackendContext'
 
 export function ModeBadge({ compact = false }: { compact?: boolean }) {
   const { mode, user } = useAuth()
-  const { activeMembership } = useOrg()
   const { awaitingRemoteSession } = useDataBackend()
 
   if (mode === 'local') {
@@ -24,17 +22,8 @@ export function ModeBadge({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <span
-      className="mode-chip mode-chip-online"
-      title={
-        activeMembership
-          ? `${activeMembership.organizationName} (${activeMembership.role})`
-          : 'Online'
-      }
-    >
-      {compact
-        ? 'Online'
-        : `Online · ${activeMembership?.organizationName ?? 'Organisation'}`}
+    <span className="mode-chip mode-chip-online" title="Online">
+      Online
     </span>
   )
 }

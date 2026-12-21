@@ -2,29 +2,36 @@ import { getSupabaseClient } from '../supabase/client'
 import {
   activateDemoTestGroup,
   assignDemoMember,
+  assignDemoMemberByEmail,
   createDemoTestGroup,
   readDemoOrgRoster,
   readDemoTestGroupMembers,
   readDemoTestGroups,
+  searchDemoPlatformUsers,
   unassignDemoMember,
 } from './localStore'
 import type {
   ActivateResult,
-  OrgRosterEntry,
+  PlatformUser,
   TestGroup,
+  TestGroupApiResult,
   TestGroupMember,
 } from './types'
 
+function fail(message: string): { ok: false; message: string } {
+  return { ok: false, message }
+}
+
 function mapGroupRow(row: Record<string, unknown>): TestGroup | null {
   if (typeof row.id !== 'string') return null
-  if (typeof row.organization_id !== 'string') return null
   if (typeof row.name !== 'string') return null
   if (typeof row.created_by !== 'string') return null
   if (typeof row.created_at !== 'string') return null
   if (typeof row.updated_at !== 'string') return null
   return {
     id: row.id,
-    organizationId: row.organization_id,
+    organizationId:
+      typeof row.organization_id === 'string' ? row.organization_id : null,
     name: row.name,
     notes: typeof row.notes === 'string' ? row.notes : null,
     createdBy: row.created_by,
@@ -37,122 +44,149 @@ function mapGroupRow(row: Record<string, unknown>): TestGroup | null {
 }
 
 function mapMemberRow(row: Record<string, unknown>): TestGroupMember | null {
-  if (typeof row.test_group_id !== 'string') return null
   if (typeof row.user_id !== 'string') return null
-  if (typeof row.assigned_by !== 'string') return null
-  if (typeof row.assigned_at !== 'string') return null
   return {
-    testGroupId: row.test_group_id,
+    testGroupId:
+      typeof row.test_group_id === 'string' ? row.test_group_id : '',
     userId: row.user_id,
-    assignedBy: row.assigned_by,
-    assignedAt: row.assigned_at,
+    assignedBy: typeof row.assigned_by === 'string' ? row.assigned_by : '',
+    assignedAt: typeof row.assigned_at === 'string' ? row.assigned_at : '',
+    email: typeof row.email === 'string' ? row.email : null,
+    displayName:
+      typeof row.email === 'string' ? row.email.split('@')[0] ?? null : null,
   }
+}
+
+function mapUserRow(row: Record<string, unknown>): PlatformUser | null {
+  if (typeof row.user_id !== 'string') return null
+  if (typeof row.email !== 'string') return null
+  return {
+    userId: row.user_id,
+    email: row.email,
+    createdAt: typeof row.created_at === 'string' ? row.created_at : '',
+  }
+}
+
+function mapRpcError(message: string | undefined, fallback: string): string {
+  const raw = message || ''
+  if (/forbidden/i.test(raw) || /platform_admin required/i.test(raw)) {
+    return 'Nur für Plattform-Admins.'
+  }
+  if (/user_not_found/i.test(raw)) {
+    return 'Kein registrierter Nutzer mit dieser E-Mail.'
+  }
+  if (/invalid_args/i.test(raw)) {
+    return 'Eingabe ungültig.'
+  }
+  if (/already_activated/i.test(raw)) {
+    return 'Gruppe ist bereits aktiviert.'
+  }
+  if (/no_members/i.test(raw)) {
+    return 'Zuerst Mitglieder zuweisen.'
+  }
+  if (/not_found/i.test(raw)) {
+    return 'Testgruppe nicht gefunden.'
+  }
+  return raw || fallback
 }
 
 export async function listTestGroups(options: {
   mode: 'local' | 'supabase'
-  organizationId: string | null
-}): Promise<TestGroup[]> {
+}): Promise<TestGroupApiResult<TestGroup[]>> {
   if (options.mode === 'local') {
-    return readDemoTestGroups().filter(
-      (item) =>
-        !options.organizationId ||
-        item.organizationId === options.organizationId ||
-        item.organizationId === 'demo-org',
-    )
+    return { ok: true, data: readDemoTestGroups() }
   }
 
-  if (!options.organizationId) return []
-
   const client = getSupabaseClient()
-  if (!client) return []
+  if (!client) return fail('Supabase nicht verfügbar.')
 
   const { data, error } = await client
     .from('test_groups')
     .select('*')
-    .eq('organization_id', options.organizationId)
     .order('created_at', { ascending: false })
 
-  if (error || !Array.isArray(data)) return []
+  if (error || !Array.isArray(data)) {
+    return fail(error?.message || 'Testgruppen konnten nicht geladen werden.')
+  }
   const out: TestGroup[] = []
   for (const row of data) {
     const mapped = mapGroupRow(row as Record<string, unknown>)
     if (mapped) out.push(mapped)
   }
-  return out
+  return { ok: true, data: out }
 }
 
 export async function listTestGroupMembers(options: {
   mode: 'local' | 'supabase'
   testGroupId: string
-}): Promise<TestGroupMember[]> {
+}): Promise<TestGroupApiResult<TestGroupMember[]>> {
   if (options.mode === 'local') {
     const roster = readDemoOrgRoster()
-    return readDemoTestGroupMembers()
-      .filter((item) => item.testGroupId === options.testGroupId)
-      .map((item) => {
-        const person = roster.find((r) => r.userId === item.userId)
-        return {
-          ...item,
-          displayName: person?.displayName ?? item.displayName ?? null,
-          email: person?.email ?? item.email ?? null,
-          role: person?.role ?? item.role ?? null,
-        }
-      })
+    return {
+      ok: true,
+      data: readDemoTestGroupMembers()
+        .filter((item) => item.testGroupId === options.testGroupId)
+        .map((item) => {
+          const person = roster.find((r) => r.userId === item.userId)
+          return {
+            ...item,
+            displayName: person?.displayName ?? item.displayName ?? null,
+            email: person?.email ?? item.email ?? null,
+            role: person?.role ?? item.role ?? null,
+          }
+        }),
+    }
   }
 
   const client = getSupabaseClient()
-  if (!client) return []
+  if (!client) return fail('Supabase nicht verfügbar.')
 
-  const { data, error } = await client
-    .from('test_group_members')
-    .select('*')
-    .eq('test_group_id', options.testGroupId)
-
-  if (error || !Array.isArray(data)) return []
-  const out: TestGroupMember[] = []
-  for (const row of data) {
-    const mapped = mapMemberRow(row as Record<string, unknown>)
-    if (mapped) out.push(mapped)
-  }
-  return out
-}
-
-export async function listOrgRoster(options: {
-  mode: 'local' | 'supabase'
-  organizationId: string | null
-}): Promise<OrgRosterEntry[]> {
-  if (options.mode === 'local') {
-    return readDemoOrgRoster()
-  }
-
-  if (!options.organizationId) return []
-
-  const client = getSupabaseClient()
-  if (!client) return []
-
-  const { data, error } = await client.rpc('list_test_group_org_roster', {
-    p_organization_id: options.organizationId,
+  const { data, error } = await client.rpc('list_admin_test_group_members', {
+    p_test_group_id: options.testGroupId,
   })
 
-  if (error || !Array.isArray(data)) return []
-  const out: OrgRosterEntry[] = []
-  for (const row of data as Record<string, unknown>[]) {
-    if (typeof row.user_id !== 'string') continue
-    out.push({
-      userId: row.user_id,
-      role: typeof row.role === 'string' ? row.role : 'student',
-      displayName:
-        typeof row.display_name === 'string' ? row.display_name : 'Mitglied',
-      email: typeof row.email === 'string' ? row.email : '',
-    })
+  if (error || !Array.isArray(data)) {
+    return fail(mapRpcError(error?.message, 'Mitglieder konnten nicht geladen werden.'))
   }
-  return out
+  const out: TestGroupMember[] = []
+  for (const row of data as Record<string, unknown>[]) {
+    const mapped = mapMemberRow({
+      ...row,
+      test_group_id: options.testGroupId,
+    })
+    if (mapped) out.push(mapped)
+  }
+  return { ok: true, data: out }
+}
+
+export async function searchPlatformUsers(options: {
+  mode: 'local' | 'supabase'
+  query: string
+}): Promise<TestGroupApiResult<PlatformUser[]>> {
+  if (options.mode === 'local') {
+    return { ok: true, data: searchDemoPlatformUsers(options.query) }
+  }
+
+  const client = getSupabaseClient()
+  if (!client) return fail('Supabase nicht verfügbar.')
+
+  const { data, error } = await client.rpc('search_platform_users', {
+    p_query: options.query,
+    p_limit: 50,
+  })
+  if (error || !Array.isArray(data)) {
+    return fail(mapRpcError(error?.message, 'Nutzersuche fehlgeschlagen.'))
+  }
+  const out: PlatformUser[] = []
+  for (const row of data as Record<string, unknown>[]) {
+    const mapped = mapUserRow(row)
+    if (mapped) out.push(mapped)
+  }
+  return { ok: true, data: out }
 }
 
 export async function createTestGroup(options: {
   mode: 'local' | 'supabase'
-  organizationId: string | null
   name: string
   notes?: string | null
   createdBy: string
@@ -162,7 +196,7 @@ export async function createTestGroup(options: {
 
   if (options.mode === 'local') {
     const group = createDemoTestGroup({
-      organizationId: options.organizationId ?? 'demo-org',
+      organizationId: null,
       name,
       notes: options.notes,
       createdBy: options.createdBy,
@@ -170,28 +204,21 @@ export async function createTestGroup(options: {
     return { ok: true, group }
   }
 
-  if (!options.organizationId) {
-    return { ok: false, message: 'Keine aktive Klasse.' }
-  }
-
   const client = getSupabaseClient()
   if (!client) return { ok: false, message: 'Supabase nicht verfügbar.' }
 
   const { data, error } = await client.rpc('create_test_group', {
-    p_organization_id: options.organizationId,
     p_name: name,
     p_notes: options.notes ?? null,
   })
 
   if (error) {
-    return { ok: false, message: error.message || 'Anlegen fehlgeschlagen.' }
+    return { ok: false, message: mapRpcError(error.message, 'Anlegen fehlgeschlagen.') }
   }
 
-  const groups = await listTestGroups({
-    mode: 'supabase',
-    organizationId: options.organizationId,
-  })
-  const group = groups.find((item) => item.id === data)
+  const groups = await listTestGroups({ mode: 'supabase' })
+  if (!groups.ok) return groups
+  const group = groups.data.find((item) => item.id === data)
   if (!group) {
     return {
       ok: false,
@@ -199,6 +226,45 @@ export async function createTestGroup(options: {
     }
   }
   return { ok: true, group }
+}
+
+export async function assignMemberByEmail(options: {
+  mode: 'local' | 'supabase'
+  testGroupId: string
+  email: string
+  assignedBy: string
+}): Promise<{ ok: true } | { ok: false; message: string }> {
+  const email = options.email.trim()
+  if (!email) return { ok: false, message: 'E-Mail fehlt.' }
+
+  if (options.mode === 'local') {
+    try {
+      assignDemoMemberByEmail({
+        testGroupId: options.testGroupId,
+        email,
+        assignedBy: options.assignedBy,
+      })
+      return { ok: true }
+    } catch (error) {
+      const code = error instanceof Error ? error.message : 'error'
+      if (code === 'user_not_found') {
+        return { ok: false, message: 'Kein registrierter Nutzer mit dieser E-Mail.' }
+      }
+      return { ok: false, message: 'Zuweisen fehlgeschlagen.' }
+    }
+  }
+
+  const client = getSupabaseClient()
+  if (!client) return { ok: false, message: 'Supabase nicht verfügbar.' }
+
+  const { error } = await client.rpc('assign_test_group_member_by_email', {
+    p_test_group_id: options.testGroupId,
+    p_email: email,
+  })
+  if (error) {
+    return { ok: false, message: mapRpcError(error.message, 'Zuweisen fehlgeschlagen.') }
+  }
+  return { ok: true }
 }
 
 export async function assignMember(options: {
@@ -224,7 +290,7 @@ export async function assignMember(options: {
     p_user_id: options.userId,
   })
   if (error) {
-    return { ok: false, message: error.message || 'Zuweisen fehlgeschlagen.' }
+    return { ok: false, message: mapRpcError(error.message, 'Zuweisen fehlgeschlagen.') }
   }
   return { ok: true }
 }
@@ -247,7 +313,7 @@ export async function unassignMember(options: {
     p_user_id: options.userId,
   })
   if (error) {
-    return { ok: false, message: error.message || 'Entfernen fehlgeschlagen.' }
+    return { ok: false, message: mapRpcError(error.message, 'Entfernen fehlgeschlagen.') }
   }
   return { ok: true }
 }
@@ -280,14 +346,7 @@ export async function activateTestGroup(options: {
   })
 
   if (error) {
-    const msg = error.message || ''
-    if (msg.includes('already_activated')) {
-      return { ok: false, message: 'Gruppe ist bereits aktiviert.' }
-    }
-    if (msg.includes('no_members')) {
-      return { ok: false, message: 'Zuerst Mitglieder zuweisen.' }
-    }
-    return { ok: false, message: msg || 'Aktivierung fehlgeschlagen.' }
+    return { ok: false, message: mapRpcError(error.message, 'Aktivierung fehlgeschlagen.') }
   }
 
   const payload = data as Record<string, unknown> | null

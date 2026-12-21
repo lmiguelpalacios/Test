@@ -1,10 +1,12 @@
+export { canManageAdminTestGroups } from './adminAccess'
 export {
   activateTestGroup,
   assignMember,
+  assignMemberByEmail,
   createTestGroup,
-  listOrgRoster,
   listTestGroupMembers,
   listTestGroups,
+  searchPlatformUsers,
   unassignMember,
 } from './api'
 export {
@@ -19,6 +21,7 @@ export { readDemoEntitlementGrants } from './localStore'
 export type {
   ActivateResult,
   OrgRosterEntry,
+  PlatformUser,
   TestGroup,
   TestGroupMember,
   TestGroupStatus,

@@ -10,8 +10,10 @@ import {
 import {
   activateDemoTestGroup,
   assignDemoMember,
+  assignDemoMemberByEmail,
   createDemoTestGroup,
   readDemoEntitlementGrants,
+  searchDemoPlatformUsers,
   setDemoTestGroupStorage,
   unassignDemoMember,
   writeDemoEntitlementGrants,
@@ -118,6 +120,26 @@ describe('Flow persists after test Ultra; Stripe cancel independent', () => {
     expect(
       resolveEffectivePlan(grants, 'org-a', new Date('2026-05-01T00:00:00.000Z')),
     ).toBe('flow')
+  })
+
+  it('applies personal test-group Ultra even with an active workspace org', () => {
+    const grants: EntitlementGrant[] = [
+      buildTestGroupUltraGrant({
+        id: 'tg-personal',
+        userId: 'u1',
+        organizationId: null,
+        testGroupId: 'group-1',
+        activatedAt: '2026-01-01T00:00:00.000Z',
+        ultraEndsAt: '2026-04-01T00:00:00.000Z',
+      }),
+    ]
+    expect(
+      resolveEffectivePlan(
+        grants,
+        'personal-workspace',
+        new Date('2026-02-01T00:00:00.000Z'),
+      ),
+    ).toBe('ultra')
   })
 
   it('Stripe Ultra revoke leaves test_group Ultra intact', () => {
@@ -264,5 +286,29 @@ describe('demo local activation', () => {
     const kept = afterRemove.find((item) => item.userId === 'demo-student-2')
     expect(revoked?.revokedAt).toBeTruthy()
     expect(kept?.revokedAt).toBeNull()
+  })
+
+  it('assigns demo members by trimmed case-insensitive email', () => {
+    const group = createDemoTestGroup({
+      organizationId: null,
+      name: 'Mail Kohorte',
+      createdBy: 'demo-admin',
+    })
+    const member = assignDemoMemberByEmail({
+      testGroupId: group.id,
+      email: '  ALEX@demo.fibuflow ',
+      assignedBy: 'demo-admin',
+    })
+    expect(member.userId).toBe('demo-student-1')
+    expect(searchDemoPlatformUsers('sam@demo').map((item) => item.email)).toEqual([
+      'sam@demo.fibuflow',
+    ])
+    expect(() =>
+      assignDemoMemberByEmail({
+        testGroupId: group.id,
+        email: 'missing@demo.fibuflow',
+        assignedBy: 'demo-admin',
+      }),
+    ).toThrow('user_not_found')
   })
 })

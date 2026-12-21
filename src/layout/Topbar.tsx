@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, Menu, Settings, LogOut, Layers } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { useOrg } from '../auth/OrgContext'
 import { ModeBadge } from '../components/ModeBadge'
 import { companyInfo } from '../data/demo-data'
 import { navItems } from './nav'
@@ -14,7 +13,6 @@ interface TopbarProps {
 export function Topbar({ onMenuClick }: TopbarProps) {
   const location = useLocation()
   const { user, mode, signOut } = useAuth()
-  const { activeMembership } = useOrg()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -37,12 +35,7 @@ export function Topbar({ onMenuClick }: TopbarProps) {
               : navItems[0])
 
   const displayName = user?.email?.split('@')[0] ?? 'Lernende/r'
-  const roleLabel =
-    mode === 'local'
-      ? 'Demo-Zugang'
-      : activeMembership?.role
-        ? `${activeMembership.role} · Online`
-        : 'Online'
+  const roleLabel = mode === 'local' ? 'Demo-Zugang' : 'Online'
   const avatarLabel = (displayName.slice(0, 2) || 'FF').toUpperCase()
 
   useEffect(() => {

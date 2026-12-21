@@ -10,6 +10,10 @@ import {
 import { getSupabaseClient } from '../supabase/client'
 import type { OrgMembership } from '../persistence/types'
 import { useAuth } from './AuthContext'
+import {
+  PERSONAL_WORKSPACE_NAME,
+  personalWorkspaceSlug,
+} from './personalWorkspace'
 
 const ACTIVE_ORG_KEY = 'nordlicht.activeOrganizationId'
 
@@ -74,28 +78,57 @@ export function OrgProvider({ children }: { children: ReactNode }) {
 
     if (error) {
       setMemberships([])
+      setActiveOrganizationIdState(null)
       setLoading(false)
       return
     }
 
-    const mapped: OrgMembership[] = (data ?? []).flatMap((row) => {
-      const org = row.organizations as
-        | { id: string; name: string; slug: string; vat_enabled?: boolean | null }
-        | { id: string; name: string; slug: string; vat_enabled?: boolean | null }[]
-        | null
-      const orgRow = Array.isArray(org) ? org[0] : org
-      if (!orgRow) return []
-      const role = row.role as OrgMembership['role']
-      return [
-        {
-          organizationId: String(row.organization_id),
-          organizationName: orgRow.name,
-          organizationSlug: orgRow.slug,
-          role,
-          vatEnabled: orgRow.vat_enabled !== false,
-        },
-      ]
-    })
+    const mapRows = (
+      rows: typeof data,
+    ): OrgMembership[] =>
+      (rows ?? []).flatMap((row) => {
+        const org = row.organizations as
+          | { id: string; name: string; slug: string; vat_enabled?: boolean | null }
+          | { id: string; name: string; slug: string; vat_enabled?: boolean | null }[]
+          | null
+        const orgRow = Array.isArray(org) ? org[0] : org
+        if (!orgRow) return []
+        const role = row.role as OrgMembership['role']
+        return [
+          {
+            organizationId: String(row.organization_id),
+            organizationName: orgRow.name,
+            organizationSlug: orgRow.slug,
+            role,
+            vatEnabled: orgRow.vat_enabled !== false,
+          },
+        ]
+      })
+
+    let mapped = mapRows(data)
+
+    // Keep organization_id plumbing for accounting tables, without exposing org UI.
+    if (mapped.length === 0) {
+      const { error: createError } = await client.rpc('create_organization', {
+        p_name: PERSONAL_WORKSPACE_NAME,
+        p_slug: personalWorkspaceSlug(user.id),
+      })
+      const retry = await client
+        .from('organization_members')
+        .select(
+          'organization_id, role, organizations ( id, name, slug, vat_enabled )',
+        )
+        .eq('user_id', user.id)
+      if (!retry.error) {
+        mapped = mapRows(retry.data)
+      }
+      if (mapped.length === 0 && createError) {
+        setMemberships([])
+        setActiveOrganizationIdState(null)
+        setLoading(false)
+        return
+      }
+    }
 
     setMemberships(mapped)
     const stored = readStoredOrgId()

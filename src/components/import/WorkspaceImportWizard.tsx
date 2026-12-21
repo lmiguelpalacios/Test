@@ -55,8 +55,7 @@ export function WorkspaceImportWizard() {
       <div className="panel">
         <h2 className="panel-title">Übungsstand übernehmen</h2>
         <p className="panel-meta">
-          Online und als Inhaber kannst du einen lokalen Übungsstand in deine Klasse
-          übernehmen.
+          Online kannst du einen lokalen Übungsstand in dein Konto übernehmen.
         </p>
       </div>
     )
@@ -144,7 +143,7 @@ export function WorkspaceImportWizard() {
               checked={confirmed}
               onChange={(event) => setConfirmed(event.target.checked)}
             />
-            Ich bestätige den Import in die aktive Klasse (Inhaber).
+            Ich bestätige den Import in mein Online-Konto.
           </label>
           <div className="auth-actions">
             <button
