@@ -56,7 +56,11 @@ export function LernenTopicPage() {
         <DemoBanner detail={persistWarning} />
         <PageHeader
           title={sheet.title}
-          subtitle="Lernzettel · Schulkontenrahmen"
+          subtitle={
+            sheet.id.startsWith('klr-')
+              ? `Lernzettel · ${sheet.kicker}`
+              : 'Lernzettel · Schulkontenrahmen'
+          }
           actions={
             <Link to="/lernen" className="btn btn-secondary">
               <ArrowLeft size={16} aria-hidden />

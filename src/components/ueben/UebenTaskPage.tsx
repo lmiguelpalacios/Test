@@ -16,6 +16,7 @@ import {
   EXERCISE_DIFFICULTY_LABELS,
   EXERCISE_TYPE_LABELS,
   getPracticeTask,
+  isKlrThemeId,
   keyReadySolutionKind,
   VAT_MODE_LABELS,
 } from '../../learning/catalog'
@@ -233,7 +234,11 @@ export function UebenTaskPage() {
       {autoBooking ? <AccountList /> : null}
       <PageHeader
         title={task.title}
-        subtitle={`${EXERCISE_DIFFICULTY_LABELS[task.difficulty]} · ${EXERCISE_TYPE_LABELS[task.exerciseType]} · ${VAT_MODE_LABELS[task.vatMode]} · ${statusLabel(task.validationStatus)}`}
+        subtitle={
+          isKlrThemeId(task.themeId)
+            ? `${EXERCISE_DIFFICULTY_LABELS[task.difficulty]} · ${EXERCISE_TYPE_LABELS[task.exerciseType]} · ${statusLabel(task.validationStatus)}`
+            : `${EXERCISE_DIFFICULTY_LABELS[task.difficulty]} · ${EXERCISE_TYPE_LABELS[task.exerciseType]} · ${VAT_MODE_LABELS[task.vatMode]} · ${statusLabel(task.validationStatus)}`
+        }
         actions={
           <Link to={`/ueben/themen/${themeId}`} className="btn btn-secondary">
             <ArrowLeft size={16} aria-hidden />
@@ -258,7 +263,8 @@ export function UebenTaskPage() {
         ) : null}
         {progress ? (
           <p className="panel-note">
-            Stand: {progress.completed ? 'abgeschlossen' : 'offen'} · {progress.attempts} Versuche
+            Stand: {progress.completed ? 'abgeschlossen' : 'offen'} ·{' '}
+            {progress.attempts} {progress.attempts === 1 ? 'Versuch' : 'Versuche'}
             {progress.bestScore ? ` · beste Punkte ${progress.bestScore}` : ''}
           </p>
         ) : null}
