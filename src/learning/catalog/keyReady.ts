@@ -2,19 +2,29 @@ import type { BookingLine } from '../../accounting/booking'
 import type { TaskValidationStatus } from '../../types/unified-task'
 import type { ExpectedChoice, ExpectedNumeric } from './types'
 
-/** Gültige Buchungszeilen: mindestens zwei Zeilen mit positiven Beträgen. */
+const MAX_NUMERIC_DECIMALS = 4
+
+/** Gültige Buchungszeilen: ≥2 Zeilen, positive Beträge, Soll = Haben. */
 export function hasValidExpectedLines(lines: readonly BookingLine[] | undefined): boolean {
   if (!lines || lines.length < 2) return false
-  return lines.every(
-    (line) =>
-      Boolean(line.accountNumber?.trim()) &&
-      (line.side === 'soll' || line.side === 'haben') &&
-      Number.isFinite(line.amountCents) &&
-      line.amountCents > 0,
-  )
+  let soll = 0
+  let haben = 0
+  for (const line of lines) {
+    if (
+      !line.accountNumber?.trim() ||
+      (line.side !== 'soll' && line.side !== 'haben') ||
+      !Number.isFinite(line.amountCents) ||
+      line.amountCents <= 0
+    ) {
+      return false
+    }
+    if (line.side === 'soll') soll += line.amountCents
+    else haben += line.amountCents
+  }
+  return soll === haben && soll > 0
 }
 
-/** Gültige Rechenaufgabe: endliche Zahl und nicht-leere Einheit. */
+/** Gültige Rechenaufgabe: endliche Zahl, Einheit, optionale Toleranz, decimals 0–4. */
 export function hasValidExpectedNumeric(
   expected: ExpectedNumeric | undefined | null,
 ): expected is ExpectedNumeric {
@@ -26,7 +36,9 @@ export function hasValidExpectedNumeric(
     (expected.tolerance === undefined ||
       (Number.isFinite(expected.tolerance) && expected.tolerance >= 0)) &&
     (expected.decimals === undefined ||
-      (Number.isInteger(expected.decimals) && expected.decimals >= 0))
+      (Number.isInteger(expected.decimals) &&
+        expected.decimals >= 0 &&
+        expected.decimals <= MAX_NUMERIC_DECIMALS))
   )
 }
 

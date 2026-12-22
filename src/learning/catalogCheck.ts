@@ -19,10 +19,10 @@ export function evaluateExpectedNumeric(
 ): PracticeCheckResult {
   const decimals = defaultNumericDecimals(expected)
   const tolerance = defaultNumericTolerance(expected)
-  const hint = `Gib die Zahl mit Einheit ${expected.unit} ein. Komma oder Punkt sind erlaubt.`
-  const steps = [
-    `Erwarteter Wert: ${formatDecimalDe(expected.value, decimals)} ${expected.unit}.`,
-    `Toleranz: ±${formatDecimalDe(tolerance, Math.max(decimals, 2))} ${expected.unit}.`,
+  const hint = `Gib die Zahl mit Einheit ${expected.unit} ein. Komma oder Punkt sind erlaubt. Prüfe Rechnung und Rundung.`
+  const safeSteps = [
+    `Einheit: ${expected.unit}.`,
+    `Runde kaufmännisch und beachte die zulässige Toleranz.`,
   ]
 
   const parsed = parseDecimalInput(rawInput)
@@ -30,8 +30,8 @@ export function evaluateExpectedNumeric(
     return checkResult(
       false,
       'Bitte eine gültige Zahl eingeben (Komma oder Punkt).',
-      explanation ?? '',
-      steps,
+      '',
+      safeSteps,
       hint,
     )
   }
@@ -40,13 +40,24 @@ export function evaluateExpectedNumeric(
   const roundedExpected = roundHalfUp(expected.value, decimals)
   const ok = withinTolerance(roundedActual, roundedExpected, tolerance)
 
+  if (!ok) {
+    return checkResult(
+      false,
+      'Noch nicht richtig. Prüfe Rechnung und Rundung erneut.',
+      '',
+      safeSteps,
+      hint,
+    )
+  }
+
   return checkResult(
-    ok,
-    ok
-      ? `Richtig. ${formatDecimalDe(roundedExpected, decimals)} ${expected.unit}.`
-      : `Noch nicht richtig. Prüfe Rechnung und Rundung (Toleranz ±${formatDecimalDe(tolerance, Math.max(decimals, 2))} ${expected.unit}).`,
+    true,
+    `Richtig. ${formatDecimalDe(roundedExpected, decimals)} ${expected.unit}.`,
     explanation ?? '',
-    steps,
+    [
+      `Erwarteter Wert: ${formatDecimalDe(roundedExpected, decimals)} ${expected.unit}.`,
+      `Toleranz: ±${formatDecimalDe(tolerance, Math.max(decimals, 2))} ${expected.unit}.`,
+    ],
     hint,
   )
 }
@@ -57,21 +68,29 @@ export function evaluateExpectedChoice(
   explanation?: string,
 ): PracticeCheckResult {
   const correct = expected.options.find((option) => option.id === expected.correctOptionId)
-  const hint = 'Wähle die passende Aussage und prüfe danach die Erklärung.'
-  const steps = correct
-    ? [`Richtige Antwort: ${correct.label}`]
-    : ['Die hinterlegte Lösung ist unvollständig.']
+  const hint = 'Wähle die passende Aussage. Die ausführliche Erklärung erscheint nach der richtigen Antwort.'
+  const safeSteps = ['Vergleiche die Optionen mit der Regel aus dem Lernstoff.']
 
   if (!selectedOptionId.trim()) {
-    return checkResult(false, 'Bitte eine Antwortoption wählen.', explanation ?? '', steps, hint)
+    return checkResult(false, 'Bitte eine Antwortoption wählen.', '', safeSteps, hint)
   }
 
   const ok = selectedOptionId === expected.correctOptionId
+  if (!ok) {
+    return checkResult(
+      false,
+      'Die gewählte Antwort ist nicht korrekt.',
+      '',
+      safeSteps,
+      hint,
+    )
+  }
+
   return checkResult(
-    ok,
-    ok ? 'Richtig.' : 'Die gewählte Antwort ist nicht korrekt.',
+    true,
+    'Richtig.',
     explanation ?? '',
-    steps,
+    correct ? [`Richtige Antwort: ${correct.label}`] : safeSteps,
     hint,
   )
 }

@@ -31,6 +31,9 @@ describe('key-ready Hilfsfunktionen', () => {
     ).toBe(true)
     expect(hasValidExpectedNumeric({ value: Number.NaN, unit: '€' })).toBe(false)
     expect(hasValidExpectedNumeric({ value: 1, unit: '  ' })).toBe(false)
+    expect(hasValidExpectedNumeric({ value: 1, unit: '€', decimals: 5 })).toBe(false)
+    expect(hasValidExpectedNumeric({ value: 1, unit: '€', decimals: -1 })).toBe(false)
+    expect(hasValidExpectedNumeric({ value: 0, unit: '€', decimals: 2 })).toBe(true)
 
     expect(
       hasValidExpectedChoice({
@@ -58,6 +61,12 @@ describe('key-ready Hilfsfunktionen', () => {
       ]),
     ).toBe(true)
     expect(hasValidExpectedLines([])).toBe(false)
+    expect(
+      hasValidExpectedLines([
+        { accountNumber: '650', side: 'soll', amountCents: 100 },
+        { accountNumber: '071', side: 'haben', amountCents: 50 },
+      ]),
+    ).toBe(false)
   })
 
   it('verbindet validationStatus key-ready mit gültigem Schlüssel', () => {
@@ -96,11 +105,28 @@ describe('expectedNumeric / expectedChoice Bewertung', () => {
     expect(evaluateExpectedNumeric(expected, '').ok).toBe(false)
   })
 
+  it('verrät bei falscher Zahl weder Wert noch Erklärung', () => {
+    const expected = { value: 1_980, unit: '€', tolerance: 0.01, decimals: 2 }
+    const explanation = 'Endbestand = 150 × 13,20 = 1.980,00 €.'
+    const wrong = evaluateExpectedNumeric(expected, '1500', explanation)
+    expect(wrong.ok).toBe(false)
+    const leaked = `${wrong.feedback}\n${wrong.hint ?? ''}\n${wrong.steps.join('\n')}\n${wrong.explanation}`
+    expect(leaked).not.toContain('1.980')
+    expect(leaked).not.toContain('1980')
+    expect(leaked).not.toContain(explanation)
+    expect(wrong.explanation).toBe('')
+
+    const right = evaluateExpectedNumeric(expected, '1980', explanation)
+    expect(right.ok).toBe(true)
+    expect(right.explanation).toBe(explanation)
+    expect(right.steps.join(' ')).toContain('1.980')
+  })
+
   it('wertet Multiple-Choice positiv und negativ aus', () => {
     const expected = {
       correctOptionId: 'richtig',
       options: [
-        { id: 'richtig', label: 'Korrekt' },
+        { id: 'richtig', label: 'Korrekt laut Schlüssel' },
         { id: 'falsch', label: 'Falsch' },
       ],
     }
@@ -109,6 +135,28 @@ describe('expectedNumeric / expectedChoice Bewertung', () => {
     expect(evaluateExpectedChoice(expected, '').ok).toBe(false)
     const ok = evaluateExpectedChoice(expected, 'richtig', 'Weil …')
     expect(ok.explanation).toContain('Weil')
+  })
+
+  it('verrät bei falscher Choice weder Option noch Erklärung', () => {
+    const expected = {
+      correctOptionId: 'richtig',
+      options: [
+        { id: 'richtig', label: 'Korrekt laut Schlüssel' },
+        { id: 'falsch', label: 'Falsch' },
+      ],
+    }
+    const explanation = 'Die richtige Option lautet: Korrekt laut Schlüssel.'
+    const wrong = evaluateExpectedChoice(expected, 'falsch', explanation)
+    expect(wrong.ok).toBe(false)
+    const leaked = `${wrong.feedback}\n${wrong.hint ?? ''}\n${wrong.steps.join('\n')}\n${wrong.explanation}`
+    expect(leaked).not.toContain('Korrekt laut Schlüssel')
+    expect(leaked).not.toContain(explanation)
+    expect(wrong.explanation).toBe('')
+
+    const right = evaluateExpectedChoice(expected, 'richtig', explanation)
+    expect(right.ok).toBe(true)
+    expect(right.explanation).toBe(explanation)
+    expect(right.steps.join(' ')).toContain('Korrekt laut Schlüssel')
   })
 })
 
@@ -200,5 +248,52 @@ describe('Welle-1 Katalogthemen', () => {
     expect(blocked.result.reason).toBe('category_limit')
     const other = claimCatalogTaskLocal('free', first.nextOpens, 'ag-gewinnverwendung', 'ex-ag-01')
     expect(other.result.allowed).toBe(true)
+  })
+
+  it('bildet § 150 Abs. 2 AktG mit Kapitalrücklage und Verlustvortrag ab', () => {
+    const base = CATALOG_EXERCISES.find((task) => task.id === 'ex-ag-01')!
+    expect(base.prompt).toMatch(/Kapitalrücklage nach § 272 Abs\. 2 Nr\. 1–3 HGB = 0/)
+    expect(base.prompt).toMatch(/Verlustvortrag = 0/)
+    expect(base.explanation).toMatch(/§ 150 Abs\. 2 AktG/)
+    expect(base.explanation).toMatch(/272 Abs\. 2 Nr\. 1–3/)
+    expect(base.expectedNumeric?.value).toBe(4_000)
+
+    const withKr = CATALOG_EXERCISES.find((task) => task.id === 'ex-ag-08')!
+    expect(withKr.expectedNumeric?.value).toBe(1_000)
+    expect(withKr.prompt).toMatch(/Kapitalrücklage nach § 272 Abs\. 2 Nr\. 1–3 HGB 14\.000/)
+    expect(evaluateExpectedNumeric(withKr.expectedNumeric!, '1000').ok).toBe(true)
+
+    const withVerlust = CATALOG_EXERCISES.find((task) => task.id === 'ex-ag-09')!
+    expect(withVerlust.expectedNumeric?.value).toBe(2_000)
+    expect(withVerlust.prompt).toMatch(/Verlustvortrag 10\.000/)
+    expect(evaluateExpectedNumeric(withVerlust.expectedNumeric!, '2000').ok).toBe(true)
+
+    const full = CATALOG_EXERCISES.find((task) => task.id === 'ex-ag-10')!
+    expect(full.expectedNumeric?.value).toBe(0)
+    expect(evaluateExpectedNumeric(full.expectedNumeric!, '0').ok).toBe(true)
+    expect(evaluateExpectedNumeric(full.expectedNumeric!, '1250').ok).toBe(false)
+  })
+
+  it('unterscheidet kurz- und langfristige Fremdwährungsverbindlichkeiten nach § 256a HGB', () => {
+    const kurz = CATALOG_EXERCISES.find((task) => task.id === 'ex-f-07')!
+    expect(kurz.prompt).toMatch(/31\.12\.2026/)
+    expect(kurz.prompt).toMatch(/Restlaufzeit/)
+    expect(kurz.prompt).toMatch(/≤ 1 Jahr|höchstens einem Jahr|2 Monate/)
+    expect(kurz.explanation).toMatch(/§ 256a HGB/)
+    expect(kurz.expectedNumeric?.value).toBe(9_700)
+
+    const lang = CATALOG_EXERCISES.find((task) => task.id === 'ex-f-12')!
+    expect(lang.prompt).toMatch(/31\.12\.2026/)
+    expect(lang.prompt).toMatch(/> 1 Jahr|3 Jahre/)
+    expect(lang.explanation).toMatch(/§ 256a HGB/)
+    expect(lang.explanation).toMatch(/Anschaffungskosten|unrealisierten Kursgewinn/)
+    expect(lang.expectedNumeric?.value).toBe(19_000)
+    expect(evaluateExpectedNumeric(lang.expectedNumeric!, '19000').ok).toBe(true)
+    expect(evaluateExpectedNumeric(lang.expectedNumeric!, '18000').ok).toBe(false)
+
+    for (const id of ['ex-f-08', 'ex-f-09', 'ex-f-11'] as const) {
+      const task = CATALOG_EXERCISES.find((item) => item.id === id)!
+      expect(task.prompt, id).toMatch(/Restlaufzeit|31\.12\.|Abschluss/)
+    }
   })
 })

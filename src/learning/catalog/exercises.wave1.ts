@@ -412,17 +412,17 @@ export const WAVE1_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-f-07',
     themeId: 'fremdwaehrung',
-    title: 'Bilanzansatz Höchstwertprinzip',
+    title: 'Bilanzansatz kurzfristig § 256a HGB',
     difficulty: 'mittel',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
     prompt:
-      'Dieselbe Verbindlichkeit 10.000 USD: Buchwert 9.200,00 €. Stichtagskurs 1 USD = 0,97 €. Welcher Euro-Betrag steht nach Höchstwertprinzip in der Bilanz?',
+      'Dieselbe Verbindlichkeit 10.000 USD: Buchwert 9.200,00 €. Bilanzstichtag 31.12.2026, Restlaufzeit am Stichtag 2 Monate (≤ 1 Jahr). Devisenkassamittelkurs am Stichtag: 1 USD = 0,97 €. Welcher Euro-Betrag steht nach § 256a HGB in der Bilanz?',
     explanation:
-      'Stichtagswert 10.000 × 0,97 = 9.700,00 € > 9.200,00 € → Ansatz 9.700,00 € (Höchstwert bei Verbindlichkeiten).',
-    sourceRef: 'FibuFlow originär · WG BW Kap. G · Höchstwert',
+      'Restlaufzeit ≤ 1 Jahr: § 256a HGB verlangt den Devisenkassamittelkurs am Bilanzstichtag. 10.000 × 0,97 = 9.700,00 €. Der höhere Erfüllungsbetrag entspricht zugleich dem Höchstwertprinzip bei Verbindlichkeiten.',
+    sourceRef: 'FibuFlow originär · WG BW Kap. G · § 256a HGB kurzfristig',
     relevantAccounts: ['44'],
     expectedNumeric: { value: 9_700, unit: '€', tolerance: 0.01, decimals: 2 },
   }),
@@ -436,9 +436,10 @@ export const WAVE1_CATALOG_EXERCISES: CatalogExercise[] = [
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
     prompt:
-      'Verbindlichkeit 10.000 USD von 9.200,00 € auf den Stichtagswert 9.700,00 € anpassen. Buche den Kursverlust. (Kein eigenes Devisenkonto im Schulkontenrahmen — 699 periodenfremde Aufwendungen.)',
-    explanation: 'Kursverlust 500,00 €: 699 an 44.',
-    sourceRef: 'FibuFlow originär · WG BW Kap. G · Kursverlust',
+      'Verbindlichkeit 10.000 USD, Bilanzstichtag 31.12.2026, Restlaufzeit 2 Monate (≤ 1 Jahr). Buchwert 9.200,00 € auf den Stichtagskurswert 9.700,00 € anpassen. Buche den Kursverlust. (Kein Devisenkonto — 699.)',
+    explanation:
+      'Kurzfristig nach § 256a HGB: Stichtagskurs ist maßgebend. Kursverlust 500,00 €: 699 an 44.',
+    sourceRef: 'FibuFlow originär · WG BW Kap. G · § 256a HGB Kursverlust',
     relevantAccounts: ['699', '44'],
     expectedLines: [line('699', 'soll', 50_000), line('44', 'haben', 50_000)],
   }),
@@ -452,10 +453,10 @@ export const WAVE1_CATALOG_EXERCISES: CatalogExercise[] = [
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
     prompt:
-      'Die angepasste Verbindlichkeit steht mit 9.700,00 € (10.000 USD). Zahlung per Bank zum Kurs 1 USD = 0,94 €. Buche Zahlung und Kursgewinn in einem Satz. (Kursgewinn auf 543.)',
+      'Nach dem Abschluss 31.12.2026 steht die kurzfristige Verbindlichkeit mit 9.700,00 € (10.000 USD). Zahlung am 15.02.2027 per Bank zum Kurs 1 USD = 0,94 €. Buche Zahlung und realisierten Kursgewinn (543) in einem Satz.',
     explanation:
-      'Zahlungsbetrag 9.400,00 €, Buchwert 9.700,00 € → Kursgewinn 300,00 €: 44 an 280 und 543.',
-    sourceRef: 'FibuFlow originär · WG BW Kap. G · Kursgewinn',
+      'Zahlungsbetrag 9.400,00 €, Buchwert 9.700,00 € → realisierter Kursgewinn 300,00 €: 44 an 280 und 543.',
+    sourceRef: 'FibuFlow originär · WG BW Kap. G · Kursgewinn bei Zahlung',
     relevantAccounts: ['44', '280', '543'],
     expectedLines: [
       line('44', 'soll', 970_000),
@@ -473,10 +474,10 @@ export const WAVE1_CATALOG_EXERCISES: CatalogExercise[] = [
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
     prompt:
-      'Eine USD-Verbindlichkeit ist am Bilanzstichtag in Euro teurer als bei Zugang. Was folgt aus dem Höchstwertprinzip?',
+      'Eine USD-Verbindlichkeit mit Restlaufzeit ≤ 1 Jahr ist am Bilanzstichtag in Euro teurer als bei Zugang. Was folgt aus § 256a HGB und dem Höchstwertprinzip?',
     explanation:
-      'Verbindlichkeiten werden zum höheren Erfüllungsbetrag angesetzt; der Kursverlust ist erfolgswirksam zu buchen. Ein unrealisierter Kursgewinn würde bei Forderungen dem Realisationsprinzip widersprechen.',
-    sourceRef: 'FibuFlow originär · WG BW Kap. G · Höchstwert',
+      'Bei Restlaufzeit ≤ 1 Jahr ist der Devisenkassamittelkurs am Stichtag maßgebend; der höhere Euro-Erfüllungsbetrag führt zum Kursverlust. Unrealisierte Kursgewinne bei langfristigen Posten (> 1 Jahr) werden durch das Anschaffungskostenprinzip begrenzt.',
+    sourceRef: 'FibuFlow originär · WG BW Kap. G · § 256a HGB Höchstwert',
     relevantAccounts: ['44', '699'],
     expectedChoice: {
       correctOptionId: 'hoch',
@@ -503,18 +504,73 @@ export const WAVE1_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-f-11',
     themeId: 'fremdwaehrung',
-    title: 'Kursdifferenz berechnen',
+    title: 'Kursdifferenz kurzfristig berechnen',
     difficulty: 'leicht',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
     prompt:
-      '8.000 USD Verbindlichkeit, Zugangskurs 0,85 €, Stichtagskurs 0,90 €. Um wie viel Euro steigt die Verbindlichkeit am Stichtag?',
-    explanation: '8.000 × (0,90 − 0,85) = 400,00 € Kursverlust / Aufstockung.',
-    sourceRef: 'FibuFlow originär · WG BW Kap. G · Kursdifferenz',
+      '8.000 USD Verbindlichkeit, Zugangskurs 0,85 €. Bilanzstichtag 31.12.2026, Restlaufzeit 6 Monate (≤ 1 Jahr), Stichtagskurs 0,90 €. Um wie viel Euro steigt die Verbindlichkeit am Stichtag?',
+    explanation:
+      'Kurzfristig nach § 256a HGB: 8.000 × (0,90 − 0,85) = 400,00 € Aufstockung / Kursverlust.',
+    sourceRef: 'FibuFlow originär · WG BW Kap. G · § 256a HGB Kursdifferenz',
     relevantAccounts: ['44', '699'],
     expectedNumeric: { value: 400, unit: '€', tolerance: 0.01, decimals: 2 },
+  }),
+  numeric({
+    id: 'ex-f-12',
+    themeId: 'fremdwaehrung',
+    title: 'Langfristige Verbindlichkeit § 256a HGB',
+    difficulty: 'schwer',
+    exerciseType: 'numeric',
+    vatMode: 'ohne',
+    amountKind: 'ohne USt',
+    validationStatus: 'key-ready',
+    prompt:
+      'Darlehensverbindlichkeit 20.000 USD, Zugangskurs 0,95 € → Buchwert 19.000,00 €. Bilanzstichtag 31.12.2026, Restlaufzeit 3 Jahre (> 1 Jahr). Stichtagskurs 0,90 € (Verbindlichkeit wäre nur noch 18.000,00 € wert). Welcher Euro-Betrag bleibt in der Bilanz?',
+    explanation:
+      'Restlaufzeit > 1 Jahr: § 256a HGB i. V. m. Anschaffungskosten-/Höchstwertprinzip. Ein unrealisierter Kursgewinn (günstigerer Kurs) wird nicht angesetzt — Buchwert 19.000,00 € bleibt.',
+    sourceRef: 'FibuFlow originär · WG BW Kap. G · § 256a HGB langfristig',
+    relevantAccounts: ['42'],
+    expectedNumeric: { value: 19_000, unit: '€', tolerance: 0.01, decimals: 2 },
+  }),
+  choice({
+    id: 'ex-f-13',
+    themeId: 'fremdwaehrung',
+    title: '§ 256a HGB Restlaufzeit-Regel',
+    difficulty: 'mittel',
+    exerciseType: 'choice',
+    vatMode: 'ohne',
+    amountKind: 'ohne USt',
+    validationStatus: 'key-ready',
+    prompt:
+      'Wann muss eine Fremdwährungsverbindlichkeit am Bilanzstichtag zwingend zum Devisenkassamittelkurs umgerechnet werden?',
+    explanation:
+      '§ 256a HGB: Bei Restlaufzeit von einem Jahr oder weniger ist der Stichtagskurs maßgebend. Bei längerer Restlaufzeit begrenzt das Anschaffungskostenprinzip unrealisierte Gewinne (bei Verbindlichkeiten: keine Abstockung bei günstigerem Kurs).',
+    sourceRef: 'FibuFlow originär · WG BW Kap. G · § 256a HGB Regel',
+    relevantAccounts: ['44', '42'],
+    expectedChoice: {
+      correctOptionId: 'kurz',
+      options: [
+        {
+          id: 'kurz',
+          label: 'Bei Restlaufzeit von höchstens einem Jahr',
+        },
+        {
+          id: 'lang',
+          label: 'Nur bei Restlaufzeit von mehr als fünf Jahren',
+        },
+        {
+          id: 'nie',
+          label: 'Nie, der Zugangskurs gilt immer unverändert',
+        },
+        {
+          id: 'wahl',
+          label: 'Nur wenn die Satzung es ausdrücklich verlangt',
+        },
+      ],
+    },
   }),
 
   // ——— bewertung-gob ———
@@ -750,11 +806,11 @@ export const WAVE1_CATALOG_EXERCISES: CatalogExercise[] = [
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
     prompt:
-      'Donau AG: gezeichnetes Kapital 500.000,00 €, gesetzliche Rücklage bisher 32.000,00 €, Jahresüberschuss 80.000,00 €. Wie viel Euro sind mindestens in die gesetzliche Rücklage einzustellen (5 % des JU, bis 10 % des gezeichneten Kapitals erreicht sind)?',
+      'Donau AG: gezeichnetes Kapital 500.000,00 €, gesetzliche Rücklage bisher 32.000,00 €, Kapitalrücklage nach § 272 Abs. 2 Nr. 1–3 HGB = 0,00 €, Verlustvortrag = 0,00 €, Jahresüberschuss 80.000,00 €. Wie viel Euro sind nach § 150 Abs. 2 AktG mindestens in die gesetzliche Rücklage einzustellen?',
     explanation:
-      'Zielbestand 10 % von 500.000 = 50.000. Fehlbetrag 18.000. 5 % von 80.000 = 4.000 → Einstellung 4.000,00 € (begrenzt durch Fehlbetrag).',
-    sourceRef: 'FibuFlow originär · WG BW Kap. G · § 150 AktG',
-    relevantAccounts: ['321', '34'],
+      'Nach § 150 Abs. 2 AktG: 5 % des um einen Verlustvortrag geminderten Jahresüberschusses, bis gesetzliche Rücklage und Kapitalrücklagen nach § 272 Abs. 2 Nr. 1–3 HGB zusammen 10 % des gezeichneten Kapitals erreichen. Ziel 10 % × 500.000 = 50.000. Bestand 32.000 + 0 = 32.000 → Fehlbetrag 18.000. Bemessung 5 % × (80.000 − 0) = 4.000 → Einstellung 4.000,00 €.',
+    sourceRef: 'FibuFlow originär · WG BW Kap. G · § 150 Abs. 2 AktG',
+    relevantAccounts: ['321', '34', '31'],
     expectedNumeric: { value: 4_000, unit: '€', tolerance: 0.01, decimals: 2 },
   }),
   booking({
@@ -872,5 +928,56 @@ export const WAVE1_CATALOG_EXERCISES: CatalogExercise[] = [
         },
       ],
     },
+  }),
+  numeric({
+    id: 'ex-ag-08',
+    themeId: 'ag-gewinnverwendung',
+    title: '§ 150 AktG mit Kapitalrücklage',
+    difficulty: 'schwer',
+    exerciseType: 'numeric',
+    vatMode: 'ohne',
+    amountKind: 'ohne USt',
+    validationStatus: 'key-ready',
+    prompt:
+      'Main AG: gezeichnetes Kapital 200.000,00 €, gesetzliche Rücklage 5.000,00 €, Kapitalrücklage nach § 272 Abs. 2 Nr. 1–3 HGB 14.000,00 €, Verlustvortrag 0,00 €, Jahresüberschuss 40.000,00 €. Wie viel Euro sind nach § 150 Abs. 2 AktG mindestens in die gesetzliche Rücklage einzustellen?',
+    explanation:
+      'Ziel 10 % × 200.000 = 20.000. Bestand gesetzliche Rücklage + Kapitalrücklage = 5.000 + 14.000 = 19.000 → Fehlbetrag 1.000. 5 % × 40.000 = 2.000, begrenzt auf Fehlbetrag → Einstellung 1.000,00 €.',
+    sourceRef: 'FibuFlow originär · WG BW Kap. G · § 150 Abs. 2 AktG Kapitalrücklage',
+    relevantAccounts: ['321', '31', '34'],
+    expectedNumeric: { value: 1_000, unit: '€', tolerance: 0.01, decimals: 2 },
+  }),
+  numeric({
+    id: 'ex-ag-09',
+    themeId: 'ag-gewinnverwendung',
+    title: '§ 150 AktG mit Verlustvortrag',
+    difficulty: 'schwer',
+    exerciseType: 'numeric',
+    vatMode: 'ohne',
+    amountKind: 'ohne USt',
+    validationStatus: 'key-ready',
+    prompt:
+      'Isar AG: gezeichnetes Kapital 400.000,00 €, gesetzliche Rücklage 10.000,00 €, Kapitalrücklage nach § 272 Abs. 2 Nr. 1–3 HGB 0,00 €, Jahresüberschuss 50.000,00 €, Verlustvortrag 10.000,00 €. Wie viel Euro sind nach § 150 Abs. 2 AktG mindestens einzustellen?',
+    explanation:
+      'Ziel 10 % × 400.000 = 40.000. Bestand 10.000 + 0 → Fehlbetrag 30.000. Bemessungsgrundlage = 50.000 − 10.000 Verlustvortrag = 40.000; 5 % × 40.000 = 2.000 → Einstellung 2.000,00 €.',
+    sourceRef: 'FibuFlow originär · WG BW Kap. G · § 150 Abs. 2 AktG Verlustvortrag',
+    relevantAccounts: ['321', '34', '332'],
+    expectedNumeric: { value: 2_000, unit: '€', tolerance: 0.01, decimals: 2 },
+  }),
+  numeric({
+    id: 'ex-ag-10',
+    themeId: 'ag-gewinnverwendung',
+    title: '§ 150 AktG Grenze bereits erreicht',
+    difficulty: 'mittel',
+    exerciseType: 'numeric',
+    vatMode: 'ohne',
+    amountKind: 'ohne USt',
+    validationStatus: 'key-ready',
+    prompt:
+      'Lech AG: gezeichnetes Kapital 100.000,00 €, gesetzliche Rücklage 4.000,00 €, Kapitalrücklage nach § 272 Abs. 2 Nr. 1–3 HGB 6.000,00 €, Verlustvortrag 0,00 €, Jahresüberschuss 25.000,00 €. Wie viel Euro sind nach § 150 Abs. 2 AktG noch einzustellen?',
+    explanation:
+      'Ziel 10 % × 100.000 = 10.000. Bestand 4.000 + 6.000 = 10.000 → Fehlbetrag 0. Einstellung 0,00 €, obwohl 5 % von 25.000 = 1.250 wären.',
+    sourceRef: 'FibuFlow originär · WG BW Kap. G · § 150 Abs. 2 AktG Grenze erreicht',
+    relevantAccounts: ['321', '31', '34'],
+    expectedNumeric: { value: 0, unit: '€', tolerance: 0.01, decimals: 2 },
   }),
 ]

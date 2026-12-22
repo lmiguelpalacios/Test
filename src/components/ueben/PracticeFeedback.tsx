@@ -19,15 +19,21 @@ export function PracticeFeedback({ result }: { result: PracticeCheckResult }) {
           </>
         ) : null}
         {reveal ? (
-          <>
-            <p className="learn-explain-label">Erklärung</p>
-            <p className="learn-prose">{result.explanation}</p>
-            <ol className="practice-steps">
-              {result.steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
-          </>
+          result.explanation || result.ok ? (
+            <>
+              <p className="learn-explain-label">Erklärung</p>
+              {result.explanation ? <p className="learn-prose">{result.explanation}</p> : null}
+              <ol className="practice-steps">
+                {result.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </>
+          ) : (
+            <p className="panel-note">
+              Die vollständige Musterlösung erscheint nach der richtigen Antwort.
+            </p>
+          )
         ) : (
           <>
             <p className="panel-note">

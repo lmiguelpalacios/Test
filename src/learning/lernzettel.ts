@@ -727,7 +727,7 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Fremdwährungsverbindlichkeiten',
     kicker: 'Jahresabschluss',
     merksatz:
-      'Zugang zum Devisenkurs des Geschäftstags. Am Bilanzstichtag gilt für Verbindlichkeiten das Höchstwertprinzip: steigt der Euro-Erfüllungsbetrag, wird aufgestockt und ein Kursverlust gebucht. Der Schulkontenrahmen kennt kein Devisenkonto — Kursverlust über 699, Kursgewinn über 543.',
+      'Zugang zum Devisenkurs des Geschäftstags. Nach § 256a HGB ist bei Restlaufzeit ≤ 1 Jahr der Devisenkassamittelkurs am Bilanzstichtag maßgebend; bei > 1 Jahr begrenzt das Anschaffungskosten-/Höchstwertprinzip unrealisierte Gewinne. Der Schulkontenrahmen kennt kein Devisenkonto — Kursverlust über 699, Kursgewinn über 543.',
     rules: [
       {
         kind: 'booking',
@@ -738,17 +738,17 @@ export const LERNZETTEL: Lernzettel[] = [
       },
       {
         kind: 'booking',
-        title: 'Kursverlust Stichtag',
+        title: 'Kursverlust Stichtag (Restlaufzeit ≤ 1 Jahr)',
         soll: '699 Periodenfremde Aufwendungen',
         haben: '44 Verbindlichkeiten a. LL.',
-        note: 'Differenz zum höheren Stichtagskurs.',
+        note: '§ 256a HGB: Stichtagskurs; höherer Erfüllungsbetrag = Kursverlust.',
       },
       {
         kind: 'booking',
         title: 'Zahlung mit Kursgewinn',
         soll: '44 Verbindlichkeiten a. LL.',
         haben: '280 Bank + 543 sonstige betriebliche Erträge',
-        note: 'Zahlungsbetrag niedriger als Buchwert.',
+        note: 'Zahlungsbetrag niedriger als Buchwert (realisierter Gewinn).',
       },
     ],
     example: {
@@ -831,10 +831,12 @@ export const LERNZETTEL: Lernzettel[] = [
     rules: [
       {
         kind: 'formula',
-        title: 'Einstellung gesetzliche Rücklage',
-        numerator: 'min(5 % vom Jahresüberschuss; Fehlbetrag bis 10 % des gezeichneten Kapitals)',
+        title: 'Einstellung gesetzliche Rücklage (§ 150 Abs. 2 AktG)',
+        numerator:
+          'min(5 % × (Jahresüberschuss − Verlustvortrag); Fehlbetrag bis 10 % des gezeichneten Kapitals)',
         denominator: '1',
-        note: 'Konto 321 gesetzliche Rücklage.',
+        note:
+          'Zur 10-%-Grenze zählen gesetzliche Rücklage und Kapitalrücklagen nach § 272 Abs. 2 Nr. 1–3 HGB. Konto 321.',
       },
       {
         kind: 'booking',
