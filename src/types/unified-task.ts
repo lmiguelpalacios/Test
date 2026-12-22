@@ -1,4 +1,5 @@
 import type { BookingLine } from '../accounting/booking'
+import type { ExpectedChoice, ExpectedNumeric } from '../learning/catalog/types'
 import type { LearningDifficulty, LearningTaskKind, LearningTopic } from './learning'
 
 /**
@@ -17,6 +18,10 @@ export interface UnifiedLearningTask {
   relevantAccounts: string[]
   /** Leer, wenn kein Schlüssel vorliegt oder die Aufgabe keine Buchungszeilen hat. */
   expectedLines: BookingLine[]
+  /** Rechenaufgabe mit Einheit und Toleranz. */
+  expectedNumeric?: ExpectedNumeric
+  /** Multiple-Choice mit eindeutiger Lösung. */
+  expectedChoice?: ExpectedChoice
   /** Nur bei schlüsselreifen Aufgaben mit hinterlegter Lösung. */
   solution?: string
   /** Nur wenn die Quelle die Erklärung trägt (Code-Schlüssel oder Kurs-PDF). */
@@ -25,7 +30,7 @@ export interface UnifiedLearningTask {
   /** Herkunft: bestehende lt-*, Kursnotiz oder PDF-Katalog. */
   source: 'lt' | 'course-note' | 'course-pdf'
   kind?: LearningTaskKind
-  /** Themenbereich der Übungsbibliothek (11 Bereiche). */
+  /** Themenbereich der Übungsbibliothek (dynamisch aus EXERCISE_THEMES). */
   themeId?: string
 }
 

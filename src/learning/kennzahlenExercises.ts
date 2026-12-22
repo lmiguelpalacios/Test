@@ -44,6 +44,14 @@ export function kennzahlenHint(task: KennzahlenExercise): string {
       'Diese Rentabilitätskennzahl bezieht den Erfolg auf das gesamte Kapital und berücksichtigt Zinsen. Nutze GuV und Bilanz und runde auf eine Nachkommastelle.',
     umsatzrentabilitaet:
       'Diese Rentabilitätskennzahl setzt den Periodenerfolg zum Umsatz. Lies GuV-Werte und runde auf eine Nachkommastelle.',
+    cashflow:
+      'Der indirekte Mittelzufluss startet beim Periodenerfolg und korrigiert um Posten ohne Zahlungswirkung. Addiere die Abnutzung des Anlagevermögens und beachte Veränderungen langfristiger Rückstellungen.',
+    anlagenintensitaet:
+      'Diese Strukturkennzahl zeigt, wie stark das Vermögen langfristig gebunden ist. Vergleiche den langfristigen Vermögensblock mit der Bilanzsumme und runde auf eine Nachkommastelle.',
+    umlaufintensitaet:
+      'Diese Strukturkennzahl zeigt den Anteil kurzfristig gebundenen Vermögens. Vergleiche den kurzfristigen Vermögensblock mit der Bilanzsumme und runde auf eine Nachkommastelle.',
+    leverage:
+      'Beim Leverage vergleichst du die Verzinsung des gesamten Kapitals mit dem Kreditzins. Liegt die Gesamtrentabilität über dem Zinssatz, verstärkt Fremdkapital die Rendite der Eigentümer.',
   }
   return conceptual[task.kennzahl]
 }
@@ -62,6 +70,12 @@ export type KennzahlId =
   | 'eigenkapitalrentabilitaet'
   | 'gesamtkapitalrentabilitaet'
   | 'umsatzrentabilitaet'
+  | 'cashflow'
+  | 'anlagenintensitaet'
+  | 'umlaufintensitaet'
+  | 'leverage'
+
+export type KennzahlUnit = 'prozent' | 'euro'
 
 export interface MiniLine {
   accountNumber: string
@@ -87,6 +101,10 @@ export interface MiniIncomeStatement {
   umsatzCents: number
   zinsaufwandCents: number
   jahresueberschussCents: number
+  /** Optional für indirekten Cashflow. */
+  abschreibungenCents?: number
+  /** Positive Zahl = Erhöhung der langfristigen Rückstellungen. */
+  deltaLangfristigeRueckstellungenCents?: number
 }
 
 export interface KennzahlFormula {
@@ -94,7 +112,9 @@ export interface KennzahlFormula {
   title: string
   numerator: string
   denominator: string
-  unit: 'prozent'
+  unit: KennzahlUnit
+  /** Freitext für Nicht-Quoten (z. B. indirekter Cashflow). */
+  expression?: string
 }
 
 export const KENNZAHL_FORMULAS: Record<KennzahlId, KennzahlFormula> = {
@@ -174,6 +194,38 @@ export const KENNZAHL_FORMULAS: Record<KennzahlId, KennzahlFormula> = {
     numerator: 'Jahresüberschuss',
     denominator: 'Umsatzerlöse',
     unit: 'prozent',
+  },
+  cashflow: {
+    id: 'cashflow',
+    title: 'Cashflow (indirekt)',
+    numerator: 'Jahresüberschuss + Abschreibungen ± Δ langfristige Rückstellungen',
+    denominator: 'kein Quotient',
+    unit: 'euro',
+    expression:
+      'Cashflow = Jahresüberschuss + Abschreibungen ± Veränderung langfristiger Rückstellungen',
+  },
+  anlagenintensitaet: {
+    id: 'anlagenintensitaet',
+    title: 'Anlagenintensität',
+    numerator: 'Anlagevermögen',
+    denominator: 'Gesamtkapital (Bilanzsumme)',
+    unit: 'prozent',
+  },
+  umlaufintensitaet: {
+    id: 'umlaufintensitaet',
+    title: 'Umlaufintensität',
+    numerator: 'Umlaufvermögen',
+    denominator: 'Gesamtkapital (Bilanzsumme)',
+    unit: 'prozent',
+  },
+  leverage: {
+    id: 'leverage',
+    title: 'Leverage-Effekt (Eigenkapitalrentabilität)',
+    numerator: 'Jahresüberschuss',
+    denominator: 'Eigenkapital',
+    unit: 'prozent',
+    expression:
+      'Positiver Leverage, wenn Gesamtkapitalrentabilität > Fremdkapitalzinssatz; dann steigt die Eigenkapitalrentabilität mit dem Verschuldungsgrad',
   },
 }
 
@@ -284,6 +336,14 @@ function guvB(): MiniIncomeStatement {
   }
 }
 
+function formulaLabel(id: KennzahlId): string {
+  const formula = KENNZAHL_FORMULAS[id]
+  if (formula.unit === 'euro') {
+    return `${formula.title}: ${formula.expression ?? formula.numerator}`
+  }
+  return `${formula.title}: ${formula.numerator} / ${formula.denominator} × 100`
+}
+
 function formulaChoicesFor(id: KennzahlId): { id: KennzahlId; label: string }[] {
   const distractors: Record<KennzahlId, KennzahlId[]> = {
     eigenkapitalquote: ['fremdkapitalquote', 'verschuldungsgrad'],
@@ -297,11 +357,15 @@ function formulaChoicesFor(id: KennzahlId): { id: KennzahlId; label: string }[] 
     eigenkapitalrentabilitaet: ['gesamtkapitalrentabilitaet', 'umsatzrentabilitaet'],
     gesamtkapitalrentabilitaet: ['eigenkapitalrentabilitaet', 'umsatzrentabilitaet'],
     umsatzrentabilitaet: ['eigenkapitalrentabilitaet', 'gesamtkapitalrentabilitaet'],
+    cashflow: ['eigenkapitalrentabilitaet', 'liquiditaet_1'],
+    anlagenintensitaet: ['umlaufintensitaet', 'eigenkapitalquote'],
+    umlaufintensitaet: ['anlagenintensitaet', 'liquiditaet_3'],
+    leverage: ['gesamtkapitalrentabilitaet', 'eigenkapitalrentabilitaet'],
   }
   const ordered = [distractors[id][0]!, id, distractors[id][1]!]
   return ordered.map((choice) => ({
     id: choice,
-    label: `${KENNZAHL_FORMULAS[choice].title}: ${KENNZAHL_FORMULAS[choice].numerator} / ${KENNZAHL_FORMULAS[choice].denominator} × 100`,
+    label: formulaLabel(choice),
   }))
 }
 
@@ -309,15 +373,27 @@ function buildExercise(
   partial: Omit<
     KennzahlenExercise,
     'expectedPercent' | 'roundedPercent' | 'tolerance' | 'maxPoints' | 'formulaChoices'
-  > & { formulaChoices?: KennzahlenExercise['formulaChoices'] },
+  > & {
+    formulaChoices?: KennzahlenExercise['formulaChoices']
+    /** Bei Euro-Kennzahlen: absoluter Euro-Betrag statt Quote. */
+    expectedEuro?: number
+    toleranceOverride?: number
+    roundDigits?: number
+  },
 ): KennzahlenExercise {
-  const expectedPercent = ratioPercent(partial.numeratorCents, partial.denominatorCents)
+  const formula = KENNZAHL_FORMULAS[partial.kennzahl]
+  const digits = partial.roundDigits ?? (formula.unit === 'euro' ? 2 : ROUND_DIGITS)
+  const expectedPercent =
+    formula.unit === 'euro'
+      ? (partial.expectedEuro ?? partial.numeratorCents / 100)
+      : ratioPercent(partial.numeratorCents, partial.denominatorCents)
+  const { expectedEuro: _euro, toleranceOverride, roundDigits: _digits, ...rest } = partial
   return {
-    ...partial,
+    ...rest,
     formulaChoices: partial.formulaChoices ?? formulaChoicesFor(partial.kennzahl),
     expectedPercent,
-    roundedPercent: roundHalfUp(expectedPercent, ROUND_DIGITS),
-    tolerance: TOLERANCE,
+    roundedPercent: roundHalfUp(expectedPercent, digits),
+    tolerance: toleranceOverride ?? (formula.unit === 'euro' ? 0.01 : TOLERANCE),
     maxPoints: 4,
   }
 }
@@ -687,6 +763,168 @@ export const KENNZAHLEN_EXERCISES: KennzahlenExercise[] = [
     numeratorCents: 1_000_000,
     denominatorCents: 3_000_000,
   }),
+  buildExercise({
+    id: 'kz-13',
+    title: 'Indirekter Cashflow',
+    difficulty: 'mittel',
+    kennzahl: 'cashflow',
+    prompt:
+      'Neckar AG: Jahresüberschuss 42.000,00 €, Abschreibungen 18.500,00 €, langfristige Rückstellungen steigen um 3.200,00 €. Ermittle den indirekten Cashflow in Euro (zwei Nachkommastellen, Toleranz ±0,01).',
+    explanation:
+      'Cashflow = 42.000,00 + 18.500,00 + 3.200,00 = 63.700,00 €. Die Erhöhung langfristiger Rückstellungen ist nicht zahlungswirksam und wird addiert.',
+    interpretation:
+      '63.700,00 € innenfinanzierter Mittelzufluss: Der Erfolg reicht aus, um Abschreibungen und Rückstellungsbildung zu „verdienen“.',
+    interpretationChoices: [
+      {
+        id: 'innen',
+        label: 'Positiver Innenfinanzierungsbeitrag aus dem laufenden Ergebnis.',
+      },
+      {
+        id: 'verlust',
+        label: 'Der Cashflow ist negativ, weil Rückstellungen steigen.',
+      },
+      {
+        id: 'bilanz',
+        label: 'Der Cashflow entspricht immer der Bilanzsumme.',
+      },
+    ],
+    expectedInterpretationId: 'innen',
+    bilanz: sheetA(),
+    guv: {
+      ertraege: [line('501', 12_000_000)],
+      aufwendungen: [
+        line('608', 5_000_000),
+        line('650', 1_850_000),
+        line('63', 950_000),
+      ],
+      umsatzCents: 12_000_000,
+      zinsaufwandCents: 0,
+      jahresueberschussCents: 4_200_000,
+      abschreibungenCents: 1_850_000,
+      deltaLangfristigeRueckstellungenCents: 320_000,
+    },
+    numeratorCents: 6_370_000,
+    denominatorCents: 100,
+    expectedEuro: 63_700,
+  }),
+  buildExercise({
+    id: 'kz-14',
+    title: 'Anlagenintensität',
+    difficulty: 'leicht',
+    kennzahl: 'anlagenintensitaet',
+    prompt:
+      'Unternehmen A: Anlagevermögen 40.000,00 €, Bilanzsumme 100.000,00 €. Berechne die Anlagenintensität in Prozent (eine Nachkommastelle).',
+    explanation: 'Anlagenintensität = 40.000 / 100.000 × 100 = 40,0 %.',
+    interpretation:
+      '40 % Anlagenintensität: Ein gemäßigter Anteil des Vermögens ist langfristig gebunden.',
+    interpretationChoices: [
+      {
+        id: 'moderat',
+        label: 'Moderat: rund 40 % des Vermögens sind langfristig gebunden.',
+      },
+      {
+        id: 'zero',
+        label: 'Es gibt kein Anlagevermögen.',
+      },
+      {
+        id: 'liq',
+        label: 'Die Kennzahl misst nur die Barliquidität.',
+      },
+    ],
+    expectedInterpretationId: 'moderat',
+    bilanz: sheetA(),
+    numeratorCents: 4_000_000,
+    denominatorCents: 10_000_000,
+  }),
+  buildExercise({
+    id: 'kz-15',
+    title: 'Umlaufintensität',
+    difficulty: 'leicht',
+    kennzahl: 'umlaufintensitaet',
+    prompt:
+      'Unternehmen A: Umlaufvermögen 60.000,00 €, Bilanzsumme 100.000,00 €. Berechne die Umlaufintensität in Prozent.',
+    explanation:
+      'Umlaufintensität = 60.000 / 100.000 × 100 = 60,0 %. Zusammen mit der Anlagenintensität 40 % ergibt das 100 %.',
+    interpretation:
+      '60 % Umlaufintensität heißt: Der größere Teil des Vermögens steckt in Vorräten, Forderungen und liquiden Mitteln.',
+    interpretationChoices: [
+      {
+        id: 'uv',
+        label: 'Mehr als die Hälfte des Vermögens ist kurzfristig gebunden.',
+      },
+      {
+        id: 'av',
+        label: 'Das Anlagevermögen übersteigt das Umlaufvermögen.',
+      },
+      {
+        id: 'ek',
+        label: 'Die Kennzahl ist die Eigenkapitalquote.',
+      },
+    ],
+    expectedInterpretationId: 'uv',
+    bilanz: sheetA(),
+    numeratorCents: 6_000_000,
+    denominatorCents: 10_000_000,
+  }),
+  buildExercise({
+    id: 'kz-16',
+    title: 'Leverage-Effekt beurteilen',
+    difficulty: 'schwer',
+    kennzahl: 'leverage',
+    prompt:
+      'Donau AG: Jahresüberschuss 12.000,00 €, Eigenkapital 80.000,00 €, Gesamtkapital 200.000,00 €, Zinsaufwand 6.000,00 €. Berechne die Eigenkapitalrentabilität in Prozent und beurteile den Leverage (GKR vs. FK-Zins 5 %).',
+    explanation:
+      'EKR = 12.000 / 80.000 × 100 = 15,0 %. GKR = (12.000 + 6.000) / 200.000 × 100 = 9,0 %. FK-Zins = 6.000 / 120.000 = 5 %. Da GKR 9 % > i 5 %, wirkt der Leverage positiv: EKR liegt über GKR.',
+    interpretation:
+      'Positiver Leverage: Die Gesamtkapitalrentabilität übersteigt den Fremdkapitalzins, deshalb ist die Eigenkapitalrentabilität höher als die Gesamtkapitalrentabilität.',
+    interpretationChoices: [
+      {
+        id: 'positiv',
+        label: 'Positiver Leverage: GKR liegt über dem FK-Zins, EKR wird verstärkt.',
+      },
+      {
+        id: 'negativ',
+        label: 'Negativer Leverage: der FK-Zins liegt über der GKR.',
+      },
+      {
+        id: 'neutral',
+        label: 'Kein Leverage, weil Eigenkapital und Fremdkapital gleich hoch sind.',
+      },
+    ],
+    expectedInterpretationId: 'positiv',
+    bilanz: {
+      aktiva: [
+        line('071', 12_000_000),
+        line('221', 3_000_000),
+        line('240', 2_500_000),
+        line('280', 2_000_000),
+        line('282', 500_000),
+      ],
+      passiva: [line('300', 8_000_000), line('42', 7_000_000), line('44', 5_000_000)],
+      anlagevermoegenCents: 12_000_000,
+      umlaufvermoegenCents: 8_000_000,
+      eigenkapitalCents: 8_000_000,
+      fremdkapitalCents: 12_000_000,
+      langfristigesFremdkapitalCents: 7_000_000,
+      kurzfristigeVerbindlichkeitenCents: 5_000_000,
+      fluessigeMittelCents: 2_500_000,
+      forderungenCents: 2_500_000,
+    },
+    guv: {
+      ertraege: [line('501', 30_000_000)],
+      aufwendungen: [
+        line('608', 18_000_000),
+        line('650', 3_200_000),
+        line('63', 7_000_000),
+        line('751', 600_000),
+      ],
+      umsatzCents: 30_000_000,
+      zinsaufwandCents: 600_000,
+      jahresueberschussCents: 1_200_000,
+    },
+    numeratorCents: 1_200_000,
+    denominatorCents: 8_000_000,
+  }),
 ]
 
 export function getKennzahlenExercise(id: string): KennzahlenExercise | undefined {
@@ -708,6 +946,8 @@ export function evaluateKennzahlenExercise(
   const formula = KENNZAHL_FORMULAS[task.kennzahl]
   const steps = kennzahlenSteps(task)
   const hint = kennzahlenHint(task)
+  const isEuro = formula.unit === 'euro'
+  const digits = isEuro ? 2 : 1
 
   if (answer.formulaId !== task.kennzahl) {
     return checkResult(
@@ -723,7 +963,9 @@ export function evaluateKennzahlenExercise(
   if (parsed === null) {
     return checkResult(
       false,
-      'Bitte eine Zahl eingeben, zum Beispiel 40,5 oder 40.5.',
+      isEuro
+        ? 'Bitte einen Euro-Betrag eingeben, zum Beispiel 63700 oder 63.700,00.'
+        : 'Bitte eine Zahl eingeben, zum Beispiel 40,5 oder 40.5.',
       task.explanation,
       steps,
       hint,
@@ -733,7 +975,9 @@ export function evaluateKennzahlenExercise(
   if (!withinTolerance(parsed, task.roundedPercent, task.tolerance)) {
     return checkResult(
       false,
-      'Noch nicht richtig. Prüfe Zähler und Nenner in der Mini-Bilanz bzw. GuV und runde auf eine Nachkommastelle (Toleranz ±0,1).',
+      isEuro
+        ? 'Noch nicht richtig. Prüfe Jahresüberschuss, Abschreibungen und Rückstellungsveränderung (Toleranz ±0,01 €).'
+        : 'Noch nicht richtig. Prüfe Zähler und Nenner in der Mini-Bilanz bzw. GuV und runde auf eine Nachkommastelle (Toleranz ±0,1).',
       task.explanation,
       steps,
       hint,
@@ -743,16 +987,17 @@ export function evaluateKennzahlenExercise(
   if (answer.interpretationId !== task.expectedInterpretationId) {
     return checkResult(
       false,
-      'Der Wert stimmt, die Deutung noch nicht. Überlege, was die Kennzahl über Finanzierung oder Liquidität aussagt.',
+      'Der Wert stimmt, die Deutung noch nicht. Überlege, was die Kennzahl über Finanzierung, Struktur oder Innenfinanzierung aussagt.',
       task.explanation,
       steps,
       hint,
     )
   }
 
+  const unitLabel = isEuro ? '€' : '%'
   return checkResult(
     true,
-    `Richtig. ${formula.title} = ${formatDecimalDe(task.roundedPercent, 1)} %. ${task.interpretation}`,
+    `Richtig. ${formula.title} = ${formatDecimalDe(task.roundedPercent, digits)} ${unitLabel}. ${task.interpretation}`,
     task.explanation,
     steps,
     hint,
@@ -761,6 +1006,13 @@ export function evaluateKennzahlenExercise(
 
 export function kennzahlenSteps(task: KennzahlenExercise): string[] {
   const formula = KENNZAHL_FORMULAS[task.kennzahl]
+  if (formula.unit === 'euro') {
+    return [
+      `Formel: ${formula.expression ?? formula.numerator}.`,
+      `Ergebnis: ${formatEuroFromCents(Math.round(task.roundedPercent * 100))} €.`,
+      task.interpretation,
+    ]
+  }
   return [
     `Formel: ${formula.numerator} / ${formula.denominator} × 100.`,
     `Zähler: ${formatEuroFromCents(task.numeratorCents)} €.`,

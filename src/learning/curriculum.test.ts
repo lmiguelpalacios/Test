@@ -9,7 +9,7 @@ import { EXERCISE_THEMES } from './catalog'
 import { COURSE_UNSOLVED_TASKS } from './unifiedTasks'
 
 describe('curriculum', () => {
-  it('gruppiert nach den 11 Übungsthemen ohne erfundene Einheiten', () => {
+  it('gruppiert nach den Übungsthemen ohne erfundene Einheiten', () => {
     const areas = buildCurriculum(true, createEmptyLearningState())
     expect(areas.map((area) => area.id)).toEqual(EXERCISE_THEMES.map((theme) => theme.id))
     const unitIds = areas.flatMap((area) => area.units.map((unit) => unit.id))

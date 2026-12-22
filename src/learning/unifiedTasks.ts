@@ -12,6 +12,9 @@ import {
   buildPracticeCatalog,
   CATALOG_EXERCISES,
   getPracticeTask,
+  hasValidExpectedLines,
+  isKeyReadySolution,
+  keyReadySolutionKind,
   type PracticeTask,
 } from './catalog'
 import { toUnifiedLearningTask } from './toUnified'
@@ -85,7 +88,7 @@ export function getUnifiedLearningTask(id: string): UnifiedLearningTask | undefi
 }
 
 export function isAutoGradable(task: UnifiedLearningTask): boolean {
-  return task.validationStatus === 'key-ready'
+  return isKeyReadySolution(task)
 }
 
 /**
@@ -97,7 +100,7 @@ export function checkUnifiedBookingTask(
   lines: readonly BookingLineInput[],
   accounts: Account[] = chartOfAccounts,
 ): UnifiedTaskCheckResult {
-  if (!isAutoGradable(task)) {
+  if (task.validationStatus !== 'key-ready') {
     return {
       autoGradable: false,
       validationStatus: task.validationStatus,
@@ -125,7 +128,23 @@ export function checkUnifiedBookingTask(
     }
   }
 
-  if (task.expectedLines.length === 0) {
+  const solutionKind = keyReadySolutionKind(task)
+  if (solutionKind === 'numeric' || solutionKind === 'choice') {
+    return {
+      autoGradable: true,
+      validationStatus: 'key-ready',
+      bookingOk: null,
+      linesMatch: null,
+      fullyCorrect: null,
+      issues: [],
+      summary:
+        solutionKind === 'numeric'
+          ? 'Schlüsselreif als Rechenaufgabe — Bewertung über Zahlenfeld.'
+          : 'Schlüsselreif als Multiple-Choice — Bewertung über Auswahl.',
+    }
+  }
+
+  if (!hasValidExpectedLines(task.expectedLines)) {
     return {
       autoGradable: false,
       validationStatus: task.validationStatus,

@@ -63,7 +63,7 @@ export const UEBEN_HUB_CATEGORIES: UebenHubCategory[] = [
     id: 'kennzahlen',
     title: 'BWL-Kennzahlen',
     description:
-      'Kapitalstruktur, Anlagendeckung, Liquidität und Rentabilität aus Mini-Bilanz und GuV.',
+      'Kapitalstruktur, Anlagendeckung, Liquidität, Rentabilität, Cashflow, Strukturbilanz und Leverage aus Mini-Bilanz und GuV.',
     path: UEBEN_KENNZAHLEN_PATH,
     status: 'ready',
     statusLabel: 'Aufgaben bereit',

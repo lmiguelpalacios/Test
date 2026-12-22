@@ -29,6 +29,13 @@ const REQUIRED_IDS = [
   'abschreibung-rueckstellung',
   'kontenabschluss',
   'bwl-kennzahlen',
+  'degressive-afa-gwg',
+  'vorratsbewertung-verfahren',
+  'forderungs-wertberichtigung',
+  'fremdwaehrung-bewertung',
+  'gob-bewertungsprinzipien',
+  'gewinnverwendung-ag',
+  'jahresabschlussanalyse',
 ]
 
 function render(node: ReturnType<typeof createElement>) {

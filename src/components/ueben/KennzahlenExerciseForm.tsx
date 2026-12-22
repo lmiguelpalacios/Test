@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   emptyKennzahlenAnswer,
   evaluateKennzahlenExercise,
+  KENNZAHL_FORMULAS,
   type KennzahlenAnswer,
   type KennzahlenExercise,
 } from '../../learning/kennzahlenExercises'
@@ -18,6 +19,7 @@ export function KennzahlenExerciseForm({
 }) {
   const [answer, setAnswer] = useState<KennzahlenAnswer>(emptyKennzahlenAnswer)
   const [result, setResult] = useState<PracticeCheckResult | null>(null)
+  const isEuro = KENNZAHL_FORMULAS[task.kennzahl].unit === 'euro'
   function check() {
     const next = evaluateKennzahlenExercise(task, answer)
     setResult(next)
@@ -28,8 +30,10 @@ export function KennzahlenExerciseForm({
     <section className="panel practice-panel">
       <MiniBalanceCard bilanz={task.bilanz} guv={task.guv} />
       <p className="panel-note">
-        Ergebnis in Prozent, kaufmännisch auf eine Nachkommastelle, Toleranz ±0,1.
-        Komma oder Punkt sind erlaubt. Die Formel wählst du selbst.
+        {isEuro
+          ? 'Ergebnis in Euro, kaufmännisch auf zwei Nachkommastellen, Toleranz ±0,01. Komma oder Punkt sind erlaubt.'
+          : 'Ergebnis in Prozent, kaufmännisch auf eine Nachkommastelle, Toleranz ±0,1. Komma oder Punkt sind erlaubt.'}{' '}
+        Die Formel wählst du selbst.
       </p>
 
       <fieldset className="practice-choice-set">
@@ -48,13 +52,13 @@ export function KennzahlenExerciseForm({
       </fieldset>
 
       <label className="form-field">
-        <span>Kennzahl in Prozent</span>
+        <span>{isEuro ? 'Kennzahl in Euro' : 'Kennzahl in Prozent'}</span>
         <input
-          aria-label="Kennzahl in Prozent"
+          aria-label={isEuro ? 'Kennzahl in Euro' : 'Kennzahl in Prozent'}
           inputMode="decimal"
           value={answer.valueInput}
           onChange={(event) => setAnswer({ ...answer, valueInput: event.target.value })}
-          placeholder="z. B. 40,5"
+          placeholder={isEuro ? 'z. B. 63700,00' : 'z. B. 40,5'}
         />
       </label>
 

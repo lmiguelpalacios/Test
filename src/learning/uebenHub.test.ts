@@ -77,8 +77,8 @@ describe('Üben-Kategorie-Hub', () => {
     }
   })
 
-  it('lässt die elf Buchungsthemen und Generator-Route unangetastet', () => {
-    expect(EXERCISE_THEMES).toHaveLength(11)
+  it('lässt Buchungsthemen und Generator-Route unangetastet', () => {
+    expect(EXERCISE_THEMES.length).toBeGreaterThanOrEqual(11)
     expect(EXERCISE_THEMES.map((theme) => `/ueben/themen/${theme.id}`)).toContain(
       '/ueben/themen/grundlagen',
     )

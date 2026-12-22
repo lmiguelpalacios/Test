@@ -69,21 +69,26 @@ describe('Kennzahlen-Übungskatalog', () => {
 
   it('verlangt Formel, Wert und Deutung und liefert Rechenschritte', () => {
     for (const task of KENNZAHLEN_EXERCISES) {
+      const digits = KENNZAHL_FORMULAS[task.kennzahl].unit === 'euro' ? 2 : 1
       const ok = evaluateKennzahlenExercise(task, {
         formulaId: task.kennzahl,
-        valueInput: formatDecimalDe(task.roundedPercent, 1),
+        valueInput: formatDecimalDe(task.roundedPercent, digits),
         interpretationId: task.expectedInterpretationId,
       })
       expect(ok.ok, task.id).toBe(true)
-      expect(ok.steps.some((step) => step.includes('× 100'))).toBe(true)
+      if (KENNZAHL_FORMULAS[task.kennzahl].unit === 'euro') {
+        expect(ok.steps.some((step) => step.includes('Cashflow') || step.includes('€'))).toBe(true)
+      } else {
+        expect(ok.steps.some((step) => step.includes('× 100'))).toBe(true)
+      }
 
       const empty = evaluateKennzahlenExercise(task, emptyKennzahlenAnswer())
       expect(empty.ok, task.id).toBe(false)
     }
   })
 
-  it('hat für alle 12 kz-* Aufgaben ein nicht-leeres Schwierigkeitslabel', () => {
-    expect(KENNZAHLEN_EXERCISES).toHaveLength(12)
+  it('hat für alle kz-* Aufgaben ein nicht-leeres Schwierigkeitslabel', () => {
+    expect(KENNZAHLEN_EXERCISES.length).toBeGreaterThanOrEqual(16)
     for (const task of KENNZAHLEN_EXERCISES) {
       const label = kennzahlenDifficultyLabel(task.difficulty)
       expect(label.trim().length, task.id).toBeGreaterThan(0)
@@ -95,6 +100,21 @@ describe('Kennzahlen-Übungskatalog', () => {
     expect(kennzahlenDifficultyLabel(KENNZAHLEN_EXERCISES.find((t) => t.id === 'kz-12')!.difficulty)).toMatch(
       /Einfach|Mittel|Schwer/,
     )
+  })
+
+  it('deckt Cashflow, Intensitäten und Leverage ab', () => {
+    const byId = Object.fromEntries(KENNZAHLEN_EXERCISES.map((task) => [task.id, task]))
+    expect(byId['kz-13']?.kennzahl).toBe('cashflow')
+    expect(byId['kz-13']?.roundedPercent).toBe(63_700)
+    expect(byId['kz-14']?.kennzahl).toBe('anlagenintensitaet')
+    expect(byId['kz-14']?.roundedPercent).toBe(40)
+    expect(byId['kz-15']?.kennzahl).toBe('umlaufintensitaet')
+    expect(byId['kz-15']?.roundedPercent).toBe(60)
+    expect(byId['kz-16']?.kennzahl).toBe('leverage')
+    expect(byId['kz-16']?.roundedPercent).toBe(15)
+    expect(KENNZAHL_FORMULAS.cashflow.unit).toBe('euro')
+    expect(kennzahlenHint(byId['kz-13']!)).toMatch(/Mittelzufluss|Abnutzung|Rückstellungen/i)
+    expect(kennzahlenHint(byId['kz-16']!)).toMatch(/Leverage|Kreditzins|Gesamtrentabilität/i)
   })
 
   it('verrät bei falscher Antwort nicht die fertige Prozentlösung', () => {

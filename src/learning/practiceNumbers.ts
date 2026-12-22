@@ -1,12 +1,16 @@
 /** Deutsche und punktierte Dezimalzahlen sowie kaufmännische Rundung. */
 
 export function parseDecimalInput(value: string): number | null {
-  const normalized = value
-    .trim()
-    .replace(/\s/g, '')
-    .replace('%', '')
-    .replace(',', '.')
+  let normalized = value.trim().replace(/\s/g, '').replace('%', '')
   if (normalized === '') return null
+
+  // Deutsche Tausenderpunkte: 63.700,00 oder 1.980
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(normalized)) {
+    normalized = normalized.replace(/\./g, '').replace(',', '.')
+  } else if (normalized.includes(',')) {
+    normalized = normalized.replace(',', '.')
+  }
+
   if (!/^-?\d+(\.\d+)?$/.test(normalized)) return null
   const parsed = Number(normalized)
   return Number.isFinite(parsed) ? parsed : null

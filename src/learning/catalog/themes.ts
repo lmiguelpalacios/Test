@@ -46,43 +46,61 @@ export const EXERCISE_THEMES: ExerciseTheme[] = [
   {
     id: 'degressiv-gwg',
     title: 'Degressive AfA und GWG',
-    description: 'Degressive Abschreibung, Wechsel und geringwertige Wirtschaftsgüter — oft ohne Schlüssel.',
-    targetRange: '6-10',
+    description: 'Degressive Abschreibung, optimaler Wechsel zur linearen AfA und geringwertige Wirtschaftsgüter.',
+    targetRange: '8-14',
     order: 6,
   },
   {
     id: 'vorratsbewertung',
     title: 'Vorratsbewertung',
-    description: 'Durchschnitt, FIFO und LIFO ohne Buchungsschlüssel in den Unterlagen.',
-    targetRange: '4-8',
+    description: 'Gewogener Durchschnitt, FIFO/LIFO, strenges Niederstwertprinzip und Bestandsbuchungen.',
+    targetRange: '8-14',
     order: 7,
   },
   {
     id: 'wertberichtigung',
     title: 'Wertberichtigungen',
-    description: 'EWB und PWB — Musterbuchungen widersprechen dem Plan.',
-    targetRange: '8-12',
+    description: 'Zweifelhafte Forderungen, EWB, PWB und Forderungsausfall mit USt-Korrektur.',
+    targetRange: '10-16',
     order: 8,
   },
   {
     id: 'fremdwaehrung',
     title: 'Fremdwährung',
-    description: 'Fremdwährungsverbindlichkeiten ohne Differenzkonto in den PDFs.',
-    targetRange: '3-6',
+    description: 'Fremdwährungsverbindlichkeiten, Höchstwertprinzip und Zahlung bei Kursänderung.',
+    targetRange: '6-12',
     order: 9,
+  },
+  {
+    id: 'bewertung-gob',
+    title: 'GoB und Bewertungsprinzipien',
+    description:
+      'Vorsichts-, Realisations-, Imparitäts-, Niederstwert-, Höchstwert- und Stichtagsprinzip sowie Maßgeblichkeit.',
+    targetRange: '6-12',
+    order: 10,
+  },
+  {
+    id: 'ag-gewinnverwendung',
+    title: 'Gewinnverwendung der AG',
+    description:
+      'Gesetzliche Rücklage nach § 150 AktG, andere Gewinnrücklagen, Bilanzgewinn, Dividende und Ergebnisverwendungsbuchungen.',
+    targetRange: '6-12',
+    order: 11,
   },
   {
     id: 'abgrenzung-rueckstellung',
     title: 'Rückstellungen und Abgrenzung',
     description: 'ARAP, PRAP, sonstige Forderungen und Verbindlichkeiten, Prozessrückstellung.',
     targetRange: '10-14',
-    order: 10,
+    order: 12,
   },
   {
     id: 'komplex',
     title: 'Komplexe Geschäftsfälle',
     description: 'Abschluss, GuV, Bilanz, T-Konten und zusammengesetzte Fälle.',
     targetRange: '10-16',
-    order: 11,
+    order: 13,
   },
 ]
+
+export const EXERCISE_THEME_COUNT = EXERCISE_THEMES.length

@@ -13,6 +13,8 @@ describe('practiceNumbers', () => {
     expect(parseDecimalInput('40.5')).toBe(40.5)
     expect(parseDecimalInput(' 40,50 % ')).toBe(40.5)
     expect(parseDecimalInput('33,3')).toBe(33.3)
+    expect(parseDecimalInput('63.700,00')).toBe(63700)
+    expect(parseDecimalInput('1.980')).toBe(1980)
     expect(parseDecimalInput('')).toBeNull()
     expect(parseDecimalInput('abc')).toBeNull()
     expect(parseDecimalInput('40,5,1')).toBeNull()

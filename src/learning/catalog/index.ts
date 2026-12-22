@@ -2,24 +2,49 @@ import { learningTasks, learningTaskMaxPoints } from '../../data/learning-tasks'
 import type { LearningState } from '../../types/learning'
 import type { UnifiedLearningTask } from '../../types/unified-task'
 import { toUnifiedLearningTask } from '../toUnified'
-import { CATALOG_EXERCISES } from './exercises.generated'
+import { CATALOG_EXERCISES as BASE_CATALOG_EXERCISES } from './exercises.generated'
+import { WAVE1_CATALOG_EXERCISES } from './exercises.wave1'
+import { isKeyReadySolution, keyReadySolutionKind } from './keyReady'
 import { LT_THEME_MAP } from './lt-theme-map'
 import { EXERCISE_THEMES, type ExerciseTheme } from './themes'
-import type { AmountKind, CatalogExercise, ExerciseType, VatMode } from './types'
+import type {
+  AmountKind,
+  CatalogExercise,
+  ExerciseType,
+  ExpectedChoice,
+  ExpectedNumeric,
+  VatMode,
+} from './types'
 import { isTaxLineAccount } from '../../accounting/vat'
 
-export { EXERCISE_THEMES, type ExerciseTheme } from './themes'
+export { EXERCISE_THEME_COUNT, EXERCISE_THEMES, type ExerciseTheme } from './themes'
 export {
   EXERCISE_DIFFICULTY_LABELS,
   EXERCISE_TYPE_LABELS,
   VAT_MODE_LABELS,
+  defaultNumericDecimals,
+  defaultNumericTolerance,
   type AmountKind,
   type CatalogExercise,
   type ExerciseType,
+  type ExpectedChoice,
+  type ExpectedNumeric,
   type VatMode,
 } from './types'
-export { CATALOG_EXERCISES } from './exercises.generated'
+export {
+  hasValidExpectedChoice,
+  hasValidExpectedLines,
+  hasValidExpectedNumeric,
+  isKeyReadySolution,
+  keyReadySolutionKind,
+} from './keyReady'
 export { LT_THEME_MAP } from './lt-theme-map'
+
+/** Basis-Katalog plus Welle-1-Erweiterung (ohne ID-Duplikate). */
+export const CATALOG_EXERCISES: CatalogExercise[] = [
+  ...BASE_CATALOG_EXERCISES,
+  ...WAVE1_CATALOG_EXERCISES,
+]
 
 export interface PracticeTask extends UnifiedLearningTask {
   themeId: string
@@ -29,16 +54,31 @@ export interface PracticeTask extends UnifiedLearningTask {
   sourceRef?: string
   maxPoints?: number
   number?: number
+  expectedNumeric?: ExpectedNumeric
+  expectedChoice?: ExpectedChoice
+}
+
+function catalogSolutionText(task: CatalogExercise): string | undefined {
+  const kind = keyReadySolutionKind(task)
+  if (kind === 'booking') {
+    return task.expectedLines
+      .map((line) => `${line.accountNumber} ${line.side} ${(line.amountCents / 100).toFixed(2)}`)
+      .join('; ')
+  }
+  if (kind === 'numeric' && task.expectedNumeric) {
+    return `${task.expectedNumeric.value} ${task.expectedNumeric.unit}`
+  }
+  if (kind === 'choice' && task.expectedChoice) {
+    const option = task.expectedChoice.options.find(
+      (item) => item.id === task.expectedChoice!.correctOptionId,
+    )
+    return option?.label
+  }
+  return undefined
 }
 
 function catalogToPractice(task: CatalogExercise): PracticeTask {
-  const solution =
-    task.validationStatus === 'key-ready' && task.expectedLines.length > 0
-      ? task.expectedLines
-          .map((line) => `${line.accountNumber} ${line.side} ${(line.amountCents / 100).toFixed(2)}`)
-          .join('; ')
-      : undefined
-
+  const keyReady = isKeyReadySolution(task)
   return {
     id: task.id,
     title: task.title,
@@ -47,7 +87,9 @@ function catalogToPractice(task: CatalogExercise): PracticeTask {
     prompt: task.prompt,
     relevantAccounts: task.relevantAccounts,
     expectedLines: task.expectedLines,
-    solution,
+    expectedNumeric: task.expectedNumeric,
+    expectedChoice: task.expectedChoice,
+    solution: catalogSolutionText(task),
     explanation: task.explanation,
     validationStatus: task.validationStatus,
     source: 'course-pdf',
@@ -57,7 +99,7 @@ function catalogToPractice(task: CatalogExercise): PracticeTask {
     amountKind: task.amountKind,
     exerciseType: task.exerciseType,
     sourceRef: task.sourceRef,
-    maxPoints: task.validationStatus === 'key-ready' && task.expectedLines.length > 0 ? 4 : undefined,
+    maxPoints: keyReady ? 4 : undefined,
   }
 }
 
