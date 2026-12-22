@@ -10,6 +10,8 @@ export type ExerciseType =
   | 'bilanz_aenderung'
   | 'brutto_netto'
   | 'amounts'
+  | 'numeric'
+  | 'choice'
   | 't_accounts'
   | 'close_accounts'
   | 'guv'
@@ -21,6 +23,23 @@ export type ExerciseType =
 export type VatMode = 'ohne' | 'mit'
 
 export type AmountKind = 'netto' | 'brutto' | 'ohne USt'
+
+/** Rechenaufgabe: Zahlenfeld mit Einheit und Toleranz. */
+export interface ExpectedNumeric {
+  value: number
+  /** Anzeige z. B. €, %, Jahre, Stück */
+  unit: string
+  /** Absolute Toleranz; Standard 0,01 bei €, sonst 0,1 */
+  tolerance?: number
+  /** Nachkommastellen für Rundungsvergleich; Standard 2 bei €, sonst 1 */
+  decimals?: number
+}
+
+/** Multiple-Choice mit eindeutiger korrekter Option. */
+export interface ExpectedChoice {
+  options: { id: string; label: string }[]
+  correctOptionId: string
+}
 
 export interface CatalogExercise {
   id: string
@@ -35,8 +54,12 @@ export interface CatalogExercise {
   explanation?: string
   sourceRef: string
   relevantAccounts: string[]
-  /** Nur bei key-ready Buchungsaufgaben mit eindeutigem Satz. */
+  /** Buchungsschlüssel; leer bei reinen Rechen-/Choice-Aufgaben. */
   expectedLines: BookingLine[]
+  /** Rechenaufgabe — alternativ oder ergänzend zum Buchungsschlüssel. */
+  expectedNumeric?: ExpectedNumeric
+  /** Multiple-Choice — alternativ zum Buchungsschlüssel. */
+  expectedChoice?: ExpectedChoice
 }
 
 export const EXERCISE_TYPE_LABELS: Record<ExerciseType, string> = {
@@ -46,6 +69,8 @@ export const EXERCISE_TYPE_LABELS: Record<ExerciseType, string> = {
   bilanz_aenderung: 'Bilanzänderung',
   brutto_netto: 'Brutto / Netto',
   amounts: 'Beträge',
+  numeric: 'Rechenaufgabe',
+  choice: 'Multiple-Choice',
   t_accounts: 'T-Konten',
   close_accounts: 'Konten abschließen',
   guv: 'GuV',
@@ -65,4 +90,14 @@ export const EXERCISE_DIFFICULTY_LABELS: Record<LearningDifficulty, string> = {
   leicht: 'Einfach',
   mittel: 'Mittel',
   schwer: 'Schwer',
+}
+
+export function defaultNumericTolerance(expected: ExpectedNumeric): number {
+  if (expected.tolerance !== undefined) return expected.tolerance
+  return expected.unit.trim() === '€' ? 0.01 : 0.1
+}
+
+export function defaultNumericDecimals(expected: ExpectedNumeric): number {
+  if (expected.decimals !== undefined) return expected.decimals
+  return expected.unit.trim() === '€' ? 2 : 1
 }

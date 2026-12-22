@@ -5,12 +5,13 @@ import {
   buildThemeSummaries,
   EXERCISE_THEMES,
   getPracticeTask,
+  isKeyReadySolution,
   type PracticeTask,
 } from './catalog'
 import { statusLabel as catalogStatusLabel } from './catalogStatus'
 
 /**
- * Kursgliederung über die 11 Übungsthemen.
+ * Kursgliederung über die Übungsthemen aus EXERCISE_THEMES.
  * Keine erfundenen Einheiten, Texte oder Buchungsschlüssel.
  */
 
@@ -45,8 +46,9 @@ export interface TopicArea {
 }
 
 function unitFromPractice(task: PracticeTask): CurriculumUnit {
-  const practicePath =
-    task.validationStatus === 'key-ready' ? `/ueben/themen/${task.themeId}/${task.id}` : null
+  const practicePath = isKeyReadySolution(task)
+    ? `/ueben/themen/${task.themeId}/${task.id}`
+    : null
   return {
     id: task.id,
     title: task.title,
@@ -63,7 +65,7 @@ function unitFromPractice(task: PracticeTask): CurriculumUnit {
   }
 }
 
-/** Sichtbarer Lernkatalog, gruppiert nach den 11 Themen. */
+/** Sichtbarer Lernkatalog, gruppiert nach den Übungsthemen. */
 export function buildCurriculum(
   vatEnabled: boolean,
   learning: LearningState,

@@ -572,6 +572,358 @@ export const LERNZETTEL: Lernzettel[] = [
     practiceLabel: 'Kennzahlen üben',
     accountNumbers: ['300', '42', '44', '071', '087', '240', '280', '282', '501', '751'],
   },
+  {
+    id: 'degressive-afa-gwg',
+    title: 'Degressive AfA und GWG',
+    kicker: 'Jahresabschluss',
+    merksatz:
+      'Degressiv fällt die AfA vom Restbuchwert; sinnvoll ist der Wechsel auf linear, sobald die lineare Rest-AfA höher liegt. GWG unter 250 € gehen sofort in den Aufwand, bis 800 € ist Sofortabschreibung zulässig, alternativ Sammelposten mit 20 % über fünf Jahre.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Degressive AfA',
+        numerator: 'Restbuchwert × degressiver Prozentsatz',
+        denominator: '1',
+        note: 'Maximal das Dreifache der linearen AfA und höchstens 30 % (je nach Anschaffungsjahr/Rechtslage im Unterricht).',
+      },
+      {
+        kind: 'booking',
+        title: 'Direkte Abschreibung',
+        soll: '650 Abschreibungen auf Sachanlagen',
+        haben: '071 Maschinen (oder 084 Fuhrpark)',
+        note: 'Direkte Methode: Anlagekonto wird gemindert.',
+      },
+      {
+        kind: 'booking',
+        title: 'GWG Sofortabschreibung',
+        soll: '654 Abschreibungen auf GWG',
+        haben: '089 Geringwertige Wirtschaftsgüter',
+        note: 'Nach Aktivierung auf 089 im zulässigen Intervall.',
+      },
+    ],
+    example: {
+      prompt:
+        'Rheinwerk AG: Maschine AK 48.000,00 €, degressiv 25 %. AfA Jahr 1 = 12.000,00 €. Buchung:',
+      entries: [
+        {
+          lines: [
+            { accountNumber: '650', side: 'soll', amountCents: 1_200_000 },
+            { accountNumber: '071', side: 'haben', amountCents: 1_200_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Wechselzeitpunkt vergessen: linearer Restbetrag = Restbuchwert / Restnutzungsdauer.',
+      'Sammelposten pro rata kürzen — im Zugangsjahr wird voll abgeschrieben.',
+      'GWG unter 250 € auf 089 aktivieren, obwohl Sofortaufwand greift.',
+    ],
+    practicePath: '/ueben/themen/degressiv-gwg',
+    practiceLabel: 'Degressiv & GWG üben',
+    accountNumbers: ['650', '071', '654', '089', '680'],
+  },
+  {
+    id: 'vorratsbewertung-verfahren',
+    title: 'Vorratsbewertung',
+    kicker: 'Jahresabschluss',
+    merksatz:
+      'Durchschnitt, FIFO und LIFO verteilen Anschaffungskosten auf Abgang und Endbestand. Im Umlaufvermögen gilt das strenge Niederstwertprinzip: liegt der Stichtagswert darunter, muss abgeschrieben werden.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Gewogener Durchschnitt',
+        numerator: 'Anfangsbestandswert + Zugangswerte',
+        denominator: 'Anfangsbestand Menge + Zugangsmenge',
+        note: 'Endbestand = Restmenge × Durchschnittspreis.',
+      },
+      {
+        kind: 'booking',
+        title: 'Niederstwertabschreibung',
+        soll: '653 Abschreibungen auf UV',
+        haben: '221 Handelswaren',
+        note: 'Differenz Buchwert minus beizulegender Wert.',
+      },
+      {
+        kind: 'booking',
+        title: 'Bestandsmehrung fertige Erzeugnisse',
+        soll: '220 Fertige Erzeugnisse',
+        haben: '522 Bestandsveränderungen',
+        note: 'Minderung umgekehrt: 522 an 220.',
+      },
+    ],
+    example: {
+      prompt:
+        'Alster KG: Niederstwert — Buchwert 28.400,00 €, Börsenpreis 25.900,00 €. Abschreibung 2.500,00 €:',
+      entries: [
+        {
+          lines: [
+            { accountNumber: '653', side: 'soll', amountCents: 250_000 },
+            { accountNumber: '221', side: 'haben', amountCents: 250_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'FIFO und LIFO vertauschen: FIFO belässt die jüngsten Preise im Endbestand.',
+      'Niederstwert im UV als Wahlrecht behandeln — es ist streng/pflichtig.',
+      'Bestandsveränderung mit dem Wareneinkauf 608 vermischen.',
+    ],
+    practicePath: '/ueben/themen/vorratsbewertung',
+    practiceLabel: 'Vorräte üben',
+    accountNumbers: ['221', '220', '522', '653'],
+  },
+  {
+    id: 'forderungs-wertberichtigung',
+    title: 'Wertberichtigungen auf Forderungen',
+    kicker: 'Jahresabschluss',
+    merksatz:
+      'Zweifelhafte Forderungen werden auf 241 umgebucht. Die EWB mindert den erwarteten Nettoausfall über 6952/367, die PWB pauschal über 6953/368. Die Umsatzsteuer wird erst bei endgültiger Uneinbringlichkeit korrigiert.',
+    rules: [
+      {
+        kind: 'booking',
+        title: 'Umbuchung zweifelhaft',
+        soll: '241 Zweifelhafte Forderungen',
+        haben: '240 Forderungen a. LL.',
+        note: 'Bruttobetrag inklusive USt.',
+      },
+      {
+        kind: 'booking',
+        title: 'Einstellung EWB',
+        soll: '6952 Einstellung in EWB',
+        haben: '367 Einzelwertberichtigung',
+        note: 'Nur Nettoerwartungswert — keine USt-Korrektur.',
+      },
+      {
+        kind: 'booking',
+        title: 'Uneinbringlichkeit',
+        soll: '6951 Abschreibung + 480 Umsatzsteuer',
+        haben: '241 Zweifelhafte Forderungen',
+        note: 'Nettoaufwand und USt-Korrektur gemeinsam.',
+      },
+    ],
+    example: {
+      prompt:
+        'EWB 2.400,00 € auf zweifelhaft gewordene Forderung: 6952 an 367.',
+      entries: [
+        {
+          lines: [
+            { accountNumber: '6952', side: 'soll', amountCents: 240_000 },
+            { accountNumber: '367', side: 'haben', amountCents: 240_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'USt schon bei der EWB-Einstellung korrigieren.',
+      'PWB vom Bruttobetrag inklusive bereits einzelwertberichtigter Forderungen berechnen.',
+      'Auflösung der EWB vergessen, wenn später doch gezahlt wird (367 an 545).',
+    ],
+    practicePath: '/ueben/themen/wertberichtigung',
+    practiceLabel: 'Wertberichtigungen üben',
+    accountNumbers: ['240', '241', '367', '368', '6951', '6952', '6953', '545', '480'],
+  },
+  {
+    id: 'fremdwaehrung-bewertung',
+    title: 'Fremdwährungsverbindlichkeiten',
+    kicker: 'Jahresabschluss',
+    merksatz:
+      'Zugang zum Devisenkurs des Geschäftstags. Nach § 256a HGB ist bei Restlaufzeit ≤ 1 Jahr der Devisenkassamittelkurs am Bilanzstichtag maßgebend; bei > 1 Jahr begrenzt das Anschaffungskosten-/Höchstwertprinzip unrealisierte Gewinne. Der Schulkontenrahmen kennt kein Devisenkonto — Kursverlust über 699, Kursgewinn über 543.',
+    rules: [
+      {
+        kind: 'booking',
+        title: 'Zugang auf Ziel',
+        soll: '608 Aufwendungen für Handelswaren',
+        haben: '44 Verbindlichkeiten a. LL.',
+        note: 'Fremdwährungsbetrag × Zugangskurs.',
+      },
+      {
+        kind: 'booking',
+        title: 'Kursverlust Stichtag (Restlaufzeit ≤ 1 Jahr)',
+        soll: '699 Periodenfremde Aufwendungen',
+        haben: '44 Verbindlichkeiten a. LL.',
+        note: '§ 256a HGB: Stichtagskurs; höherer Erfüllungsbetrag = Kursverlust.',
+      },
+      {
+        kind: 'booking',
+        title: 'Zahlung mit Kursgewinn',
+        soll: '44 Verbindlichkeiten a. LL.',
+        haben: '280 Bank + 543 sonstige betriebliche Erträge',
+        note: 'Zahlungsbetrag niedriger als Buchwert (realisierter Gewinn).',
+      },
+    ],
+    example: {
+      prompt:
+        'Aufstockung 500,00 € bei steigendem USD-Kurs: 699 an 44.',
+      entries: [
+        {
+          lines: [
+            { accountNumber: '699', side: 'soll', amountCents: 50_000 },
+            { accountNumber: '44', side: 'haben', amountCents: 50_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Niederstwertprinzip auf Verbindlichkeiten anwenden — hier gilt Höchstwert.',
+      'Unrealisierte Kursgewinne bei Verbindlichkeiten ausweisen, obwohl der Kurs gefallen ist und das Realisationsprinzip greift.',
+      'Zugangskurs und Stichtagskurs vertauschen.',
+    ],
+    practicePath: '/ueben/themen/fremdwaehrung',
+    practiceLabel: 'Fremdwährung üben',
+    accountNumbers: ['608', '44', '699', '543', '280'],
+  },
+  {
+    id: 'gob-bewertungsprinzipien',
+    title: 'GoB und Bewertungsprinzipien',
+    kicker: 'Jahresabschluss',
+    merksatz:
+      'Vorsicht, Realisation und Imparität steuern den Gewinnausweis. Niederstwert schützt das Vermögen, Höchstwert die Schuldenbewertung. Das Stichtagsprinzip fixiert den Blick auf den Abschlussstichtag; die Maßgeblichkeit verknüpft Handels- und Steuerbilanz.',
+    rules: [
+      {
+        kind: 'booking',
+        title: 'Vorsichts- und Imparitätsprinzip',
+        soll: 'Verluste und Risiken früh erfassen',
+        haben: 'Gewinne erst bei Realisation',
+        note: 'Imparität: ungleiche Behandlung von Gewinn und Verlust.',
+      },
+      {
+        kind: 'booking',
+        title: 'Niederstwert (UV)',
+        soll: '653 Abschreibungen auf UV',
+        haben: 'Vorrats- oder Forderungskonto',
+        note: 'Streng im Umlaufvermögen.',
+      },
+      {
+        kind: 'booking',
+        title: 'Höchstwert (Schulden)',
+        soll: 'Aufwand (z. B. 699)',
+        haben: 'Verbindlichkeit 44',
+        note: 'Höherer Erfüllungsbetrag am Stichtag.',
+      },
+    ],
+    example: {
+      prompt:
+        'Rohstoffe: Buchwert 14.200,00 €, Stichtagswert 13.450,00 €. Abschreibung 750,00 €:',
+      entries: [
+        {
+          lines: [
+            { accountNumber: '653', side: 'soll', amountCents: 75_000 },
+            { accountNumber: '200', side: 'haben', amountCents: 75_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Realisations- und Imparitätsprinzip vertauschen.',
+      'Wertbegründende Ereignisse nach dem Stichtag in die Bewertung ziehen.',
+      'Maßgeblichkeit mit „Steuerbilanz steuert immer die Handelsbilanz“ verwechseln.',
+    ],
+    practicePath: '/ueben/themen/bewertung-gob',
+    practiceLabel: 'GoB üben',
+    accountNumbers: ['653', '200', '44', '699', '300'],
+  },
+  {
+    id: 'gewinnverwendung-ag',
+    title: 'Gewinnverwendung der AG',
+    kicker: 'Jahresabschluss',
+    merksatz:
+      'Nach § 150 AktG sind 5 % des Jahresüberschusses in die gesetzliche Rücklage einzustellen, bis 10 % des gezeichneten Kapitals erreicht sind. Danach folgen andere Gewinnrücklagen, Dividende und Gewinnvortrag — aus dem Bilanzgewinn.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Einstellung gesetzliche Rücklage (§ 150 Abs. 2 AktG)',
+        numerator:
+          'min(5 % × (Jahresüberschuss − Verlustvortrag); Fehlbetrag bis 10 % des gezeichneten Kapitals)',
+        denominator: '1',
+        note:
+          'Zur 10-%-Grenze zählen gesetzliche Rücklage und Kapitalrücklagen nach § 272 Abs. 2 Nr. 1–3 HGB. Konto 321.',
+      },
+      {
+        kind: 'booking',
+        title: 'Einstellung Rücklage',
+        soll: '34 Jahresüberschuss',
+        haben: '321 gesetzliche Rücklage bzw. 324 andere Gewinnrücklagen',
+        note: 'Ergebnisverwendung vor Bilanzgewinn.',
+      },
+      {
+        kind: 'booking',
+        title: 'Dividende',
+        soll: '335 Bilanzergebnis',
+        haben: '489 sonstige Verbindlichkeiten',
+        note: 'Beschluss der Hauptversammlung.',
+      },
+    ],
+    example: {
+      prompt:
+        'Einstellung gesetzliche Rücklage 4.000,00 €: 34 an 321.',
+      entries: [
+        {
+          lines: [
+            { accountNumber: '34', side: 'soll', amountCents: 400_000 },
+            { accountNumber: '321', side: 'haben', amountCents: 400_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      '5 % vom gezeichneten Kapital statt vom Jahresüberschuss rechnen.',
+      'Dividende direkt gegen 34 buchen, obwohl der Bilanzgewinn auf 335 steht.',
+      'Gesetzliche Rücklage über die 10-%-Grenze hinaus aufstocken.',
+    ],
+    practicePath: '/ueben/themen/ag-gewinnverwendung',
+    practiceLabel: 'AG-Gewinnverwendung üben',
+    accountNumbers: ['34', '321', '324', '335', '339', '489', '300'],
+  },
+  {
+    id: 'jahresabschlussanalyse',
+    title: 'Vertiefte Jahresabschlussanalyse',
+    kicker: 'Auswertung',
+    merksatz:
+      'Neben klassischen Quoten gehören Cashflow, Anlagen- und Umlaufintensität sowie der Leverage-Effekt zur Jahresabschlussanalyse. Der indirekte Cashflow startet beim Jahresüberschuss; der Leverage ist positiv, wenn die Gesamtkapitalrentabilität über dem Fremdkapitalzins liegt.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Cashflow (indirekt)',
+        numerator: 'Jahresüberschuss + Abschreibungen ± Δ langfristige Rückstellungen',
+        denominator: '1',
+        note: 'Nicht zahlungswirksame Aufwendungen werden addiert, Erträge subtrahiert.',
+      },
+      {
+        kind: 'formula',
+        title: 'Anlagenintensität',
+        numerator: 'Anlagevermögen',
+        denominator: 'Gesamtkapital (Bilanzsumme)',
+        note: 'Anlagenintensität = AV / Bilanzsumme × 100. Umlaufintensität analog mit UV.',
+      },
+      {
+        kind: 'formula',
+        title: 'Leverage-Effekt',
+        numerator: 'Gesamtkapitalrentabilität vs. Fremdkapitalzinssatz',
+        denominator: 'Eigenkapitalrentabilität',
+        note: 'GKR > i → positiver Leverage (EKR wird verstärkt). GKR < i → negativer Leverage.',
+      },
+    ],
+    example: {
+      prompt:
+        'Mini-Fall: Jahresüberschuss 42.000,00 € landet zunächst auf dem Eigenkapital. Vereinfachte Erfolgswirkung über Bank und Eigenkapital (Einlage-/Erfolgsanalogon 42.000,00 €):',
+      entries: [
+        {
+          lines: [
+            { accountNumber: '280', side: 'soll', amountCents: 4_200_000 },
+            { accountNumber: '300', side: 'haben', amountCents: 4_200_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Cashflow mit Jahresüberschuss gleichsetzen und Abschreibungen vergessen.',
+      'Anlagen- und Umlaufintensität nicht zu 100 % ergänzen.',
+      'Leverage nur am Verschuldungsgrad festmachen, ohne GKR und Zinssatz zu vergleichen.',
+    ],
+    practicePath: '/ueben/kennzahlen',
+    practiceLabel: 'Analyse-Kennzahlen üben',
+    accountNumbers: ['300', '071', '221', '280', '650', '39', '751'],
+  },
 ]
 
 const ACCOUNT_NUMBERS = new Set(chartOfAccounts.map((account) => account.number))

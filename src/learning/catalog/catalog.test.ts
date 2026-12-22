@@ -8,15 +8,19 @@ import {
   buildPracticeCatalog,
   buildThemeSummaries,
   CATALOG_EXERCISES,
+  EXERCISE_THEME_COUNT,
   EXERCISE_THEMES,
   filterPracticeTasks,
 } from './index'
 
 describe('Übungskatalog', () => {
-  it('liefert elf Themen', () => {
-    expect(EXERCISE_THEMES).toHaveLength(11)
+  it('liefert alle Katalogthemen dynamisch', () => {
+    expect(EXERCISE_THEMES).toHaveLength(EXERCISE_THEME_COUNT)
+    expect(EXERCISE_THEME_COUNT).toBe(13)
     expect(EXERCISE_THEMES[0]?.id).toBe('grundlagen')
-    expect(EXERCISE_THEMES[10]?.id).toBe('komplex')
+    expect(EXERCISE_THEMES.at(-1)?.id).toBe('komplex')
+    expect(EXERCISE_THEMES.some((theme) => theme.id === 'bewertung-gob')).toBe(true)
+    expect(EXERCISE_THEMES.some((theme) => theme.id === 'ag-gewinnverwendung')).toBe(true)
   })
 
   it('hält lt-01…lt-15 und erweitert ohne ID-Duplikate', () => {
@@ -29,7 +33,7 @@ describe('Übungskatalog', () => {
 
   it('ordnet jedes Thema mindestens eine Aufgabe zu', () => {
     const summaries = buildThemeSummaries(true, createEmptyLearningState())
-    expect(summaries).toHaveLength(11)
+    expect(summaries).toHaveLength(EXERCISE_THEME_COUNT)
     for (const summary of summaries) {
       expect(summary.taskCount).toBeGreaterThan(0)
     }
