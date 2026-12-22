@@ -21,6 +21,8 @@
     "../src/plans/plans.ts",
     "../src/plans/types.ts",
     "../src/schoolContact/rules.ts",
-    "../src/schoolContact/types.ts"
+    "../src/schoolContact/types.ts",
+    "../src/feedback/rules.ts",
+    "../src/feedback/types.ts"
   ]
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Menu, Settings, LogOut, Layers } from 'lucide-react'
+import { ChevronDown, Menu, Settings, LogOut, Layers, MessageSquare } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { FibuFlowLogo } from '../components/FibuFlowLogo'
@@ -29,13 +29,15 @@ export function Topbar({ onMenuClick }: TopbarProps) {
         ? { label: 'Schulkontakte' }
         : location.pathname.startsWith('/schule')
           ? { label: 'Schule anfragen' }
-          : location.pathname.startsWith('/plaene')
-            ? { label: 'Pläne' }
-            : location.pathname.startsWith('/einstellungen')
-              ? { label: 'Einstellungen' }
-              : location.pathname.startsWith('/empfehlung')
-                ? { label: 'Empfehlungen' }
-                : navItems[0])
+          : location.pathname.startsWith('/feedback')
+            ? { label: 'Feedback' }
+            : location.pathname.startsWith('/plaene')
+              ? { label: 'Pläne' }
+              : location.pathname.startsWith('/einstellungen')
+                ? { label: 'Einstellungen' }
+                : location.pathname.startsWith('/empfehlung')
+                  ? { label: 'Empfehlungen' }
+                  : navItems[0])
 
   const displayName = user?.email?.split('@')[0] ?? 'Lernende/r'
   const roleLabel = mode === 'local' ? 'Demo-Zugang' : 'Online'
@@ -113,6 +115,15 @@ export function Topbar({ onMenuClick }: TopbarProps) {
               >
                 <Layers size={16} aria-hidden />
                 Pläne
+              </Link>
+              <Link
+                to="/feedback"
+                className="user-dropdown-item"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+              >
+                <MessageSquare size={16} aria-hidden />
+                Feedback
               </Link>
               <Link
                 to="/einstellungen"

@@ -238,6 +238,25 @@ code {
   color: var(--text-muted);
 }
 
+.sidebar-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.sidebar-footer-link {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.sidebar-footer-link:hover,
+.sidebar-footer-link.active {
+  color: var(--text);
+}
+
 .app-main {
   position: relative;
   z-index: 1;
@@ -3554,6 +3573,56 @@ button.text-link {
   .school-contact-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Feedback page (public + in-app) */
+.feedback-public-shell {
+  justify-content: center;
+}
+
+.feedback-public-frame {
+  position: relative;
+  z-index: 1;
+  width: min(920px, 100%);
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 2.5rem;
+}
+
+.feedback-public-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.feedback-public-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.feedback-public-main {
+  padding: 0;
+}
+
+.feedback-whatsapp-panel .feedback-whatsapp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.feedback-char-count {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.school-contact-form .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: fit-content;
 }
 
 /* —— Kontenwahl, USt-Filter, Kontenplan —— */

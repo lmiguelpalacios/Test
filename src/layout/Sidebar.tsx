@@ -63,6 +63,14 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
         <div className="sidebar-footer">
           <ModeBadge />
+          <nav className="sidebar-footer-links" aria-label="Weitere Links">
+            <NavLink to="/feedback" className="sidebar-footer-link" onClick={onClose}>
+              Feedback
+            </NavLink>
+            <NavLink to="/schule" className="sidebar-footer-link" onClick={onClose}>
+              Schule
+            </NavLink>
+          </nav>
           <p className="sidebar-footnote">
             {isLocalDemoMode
               ? `${companyInfo.name} · Demo`
