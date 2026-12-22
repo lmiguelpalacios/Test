@@ -5,6 +5,7 @@ import { UebenAbschlussHub } from '../components/ueben/UebenAbschlussHub'
 import { AbschlussExercisePage } from '../components/ueben/AbschlussExercisePage'
 import { UebenKennzahlenHub } from '../components/ueben/UebenKennzahlenHub'
 import { KennzahlenExercisePage } from '../components/ueben/KennzahlenExercisePage'
+import { UebenKlrHub } from '../components/ueben/UebenKlrHub'
 import { UebenThemaVorschlagen } from '../components/ueben/UebenThemaVorschlagen'
 import { UebenThemePage } from '../components/ueben/UebenThemePage'
 import { UebenTaskPage as CatalogTaskPage } from '../components/ueben/UebenTaskPage'
@@ -36,6 +37,10 @@ export function UebenKennzahlenPage() {
 
 export function UebenKennzahlenTaskPage() {
   return <KennzahlenExercisePage />
+}
+
+export function UebenKlrPage() {
+  return <UebenKlrHub />
 }
 
 export function UebenThemaVorschlagenPage() {

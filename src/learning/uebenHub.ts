@@ -1,12 +1,18 @@
 import type { LearningState } from '../types/learning'
 import { ABSCHLUSS_EXERCISES } from './abschlussExercises'
-import { buildPracticeCatalog, type PracticeTask } from './catalog'
+import {
+  buildPracticeCatalog,
+  isKlrThemeId,
+  KLR_THEME_IDS,
+  type PracticeTask,
+} from './catalog'
 import { KENNZAHLEN_EXERCISES } from './kennzahlenExercises'
 
 export const UEBEN_HUB_PATH = '/ueben'
 export const UEBEN_BUCHUNGSSAETZE_PATH = '/ueben/buchungssaetze'
 export const UEBEN_ABSCHLUSS_PATH = '/ueben/abschluss'
 export const UEBEN_KENNZAHLEN_PATH = '/ueben/kennzahlen'
+export const UEBEN_KLR_PATH = '/ueben/klr'
 export const UEBEN_THEMA_VORSCHLAGEN_PATH = '/ueben/thema-vorschlagen'
 export const UEBEN_GENERATOR_PATH = '/ueben/generator'
 
@@ -29,6 +35,7 @@ export type UebenHubCategoryId =
   | 'buchungssaetze'
   | 'abschluss'
   | 'kennzahlen'
+  | 'klr'
   | 'thema-vorschlagen'
 
 export interface UebenHubCategory {
@@ -69,6 +76,15 @@ export const UEBEN_HUB_CATEGORIES: UebenHubCategory[] = [
     statusLabel: 'Aufgaben bereit',
   },
   {
+    id: 'klr',
+    title: 'Kosten- und Leistungsrechnung (KLR)',
+    description:
+      'Kapitel B: Grundlagen, Abgrenzung, Kostenanalyse, BAB, Vollkostenkalkulation und Deckungsbeitrag.',
+    path: UEBEN_KLR_PATH,
+    status: 'ready',
+    statusLabel: 'Aufgaben bereit',
+  },
+  {
     id: 'thema-vorschlagen',
     title: 'Thema vorschlagen',
     description:
@@ -87,8 +103,20 @@ export function isAbschlussPracticeTask(task: PracticeTask): boolean {
   return task.id === 'lt-13' || task.id === 'lt-14' || task.id === 'lt-15'
 }
 
+export function isKlrPracticeTask(task: PracticeTask): boolean {
+  return isKlrThemeId(task.themeId)
+}
+
 export function listAbschlussPracticeTasks(): PracticeTask[] {
   return buildPracticeCatalog().filter(isAbschlussPracticeTask)
+}
+
+export function listKlrPracticeTasks(): PracticeTask[] {
+  return buildPracticeCatalog().filter(isKlrPracticeTask)
+}
+
+export function listKlrTaskIds(): string[] {
+  return listKlrPracticeTasks().map((task) => task.id)
 }
 
 export function countCompleted(
@@ -136,11 +164,25 @@ export function kennzahlenHubCounts(learning: LearningState): {
   return { total: ids.length, completed: countCompletedIds(ids, learning) }
 }
 
+export function klrHubCounts(learning: LearningState): {
+  total: number
+  completed: number
+  themeCount: number
+} {
+  const ids = listKlrTaskIds()
+  return {
+    total: ids.length,
+    completed: countCompletedIds(ids, learning),
+    themeCount: KLR_THEME_IDS.length,
+  }
+}
+
 export function hubCategoriesWithProgress(
   learning: LearningState,
 ): UebenHubCategory[] {
   const abschluss = abschlussHubCounts(learning)
   const kennzahlen = kennzahlenHubCounts(learning)
+  const klr = klrHubCounts(learning)
   return UEBEN_HUB_CATEGORIES.map((category) => {
     if (category.id === 'abschluss') {
       return {
@@ -152,6 +194,12 @@ export function hubCategoriesWithProgress(
       return {
         ...category,
         statusLabel: `${kennzahlen.completed}/${kennzahlen.total} abgeschlossen`,
+      }
+    }
+    if (category.id === 'klr') {
+      return {
+        ...category,
+        statusLabel: `${klr.completed}/${klr.total} abgeschlossen`,
       }
     }
     return category
@@ -166,6 +214,10 @@ export function practiceProgressTarget(taskId: string): { title?: string; path: 
   const kennzahl = KENNZAHLEN_EXERCISES.find((task) => task.id === taskId)
   if (kennzahl) {
     return { title: kennzahl.title, path: `/ueben/kennzahlen/${kennzahl.id}` }
+  }
+  const klr = listKlrPracticeTasks().find((task) => task.id === taskId)
+  if (klr) {
+    return { title: klr.title, path: practiceTaskPath(klr) }
   }
   return { path: `/ueben/aufgaben/${taskId}` }
 }

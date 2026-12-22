@@ -11,7 +11,9 @@ import {
   hasValidExpectedLines,
   hasValidExpectedNumeric,
   isKeyReadySolution,
+  isKlrThemeId,
   keyReadySolutionKind,
+  KLR_THEME_IDS,
 } from './index'
 import { claimCatalogTaskLocal } from '../../entitlements/freeCatalog'
 
@@ -23,6 +25,8 @@ const WAVE1_THEMES = [
   'bewertung-gob',
   'ag-gewinnverwendung',
 ] as const
+
+const WAVE2_THEMES = KLR_THEME_IDS
 
 describe('key-ready Hilfsfunktionen', () => {
   it('erkennt gültige Numeric-, Choice- und Buchungsschlüssel', () => {
@@ -163,9 +167,9 @@ describe('expectedNumeric / expectedChoice Bewertung', () => {
 describe('Welle-1 Katalogthemen', () => {
   it('liefert die erweiterte Themenanzahl dynamisch', () => {
     expect(EXERCISE_THEMES).toHaveLength(EXERCISE_THEME_COUNT)
-    expect(EXERCISE_THEME_COUNT).toBe(13)
+    expect(EXERCISE_THEME_COUNT).toBe(19)
     expect(EXERCISE_THEMES.map((theme) => theme.id)).toEqual(
-      expect.arrayContaining([...WAVE1_THEMES, 'grundlagen', 'komplex']),
+      expect.arrayContaining([...WAVE1_THEMES, ...WAVE2_THEMES, 'grundlagen', 'komplex']),
     )
   })
 
@@ -272,6 +276,85 @@ describe('Welle-1 Katalogthemen', () => {
     expect(full.expectedNumeric?.value).toBe(0)
     expect(evaluateExpectedNumeric(full.expectedNumeric!, '0').ok).toBe(true)
     expect(evaluateExpectedNumeric(full.expectedNumeric!, '1250').ok).toBe(false)
+  })
+
+  it('prüft alle Welle-2-KLR-Aufgaben spoilerfrei und key-ready', () => {
+    const wave2 = CATALOG_EXERCISES.filter((task) => isKlrThemeId(task.themeId))
+    expect(wave2).toHaveLength(36)
+    for (const themeId of WAVE2_THEMES) {
+      const ready = wave2.filter((task) => task.themeId === themeId && isKeyReadySolution(task))
+      expect(ready.length, themeId).toBeGreaterThanOrEqual(6)
+      expect(ready.some((task) => keyReadySolutionKind(task) === 'numeric'), themeId).toBe(true)
+      expect(ready.some((task) => keyReadySolutionKind(task) === 'choice'), themeId).toBe(true)
+    }
+
+    for (const task of wave2) {
+      expect(isKeyReadySolution(task), task.id).toBe(true)
+      const kind = keyReadySolutionKind(task)
+      expect(kind, task.id).not.toBeNull()
+      expect(task.relevantAccounts, task.id).toEqual([])
+      expect(task.expectedLines, task.id).toEqual([])
+
+      if (kind === 'numeric') {
+        expect(hasValidExpectedNumeric(task.expectedNumeric)).toBe(true)
+        const right = evaluateExpectedNumeric(
+          task.expectedNumeric!,
+          String(task.expectedNumeric!.value),
+          task.explanation,
+        )
+        expect(right.ok, task.id).toBe(true)
+        expect(right.explanation, task.id).toBe(task.explanation)
+
+        const wrong = evaluateExpectedNumeric(
+          task.expectedNumeric!,
+          String(task.expectedNumeric!.value + 1000),
+          task.explanation,
+        )
+        expect(wrong.ok, task.id).toBe(false)
+        expect(wrong.explanation, task.id).toBe('')
+        const leaked = `${wrong.feedback}\n${wrong.hint ?? ''}\n${wrong.steps.join('\n')}`
+        expect(leaked, task.id).not.toContain(task.explanation ?? '___')
+        expect(leaked, task.id).not.toContain(String(task.expectedNumeric!.value))
+      }
+
+      if (kind === 'choice') {
+        expect(hasValidExpectedChoice(task.expectedChoice)).toBe(true)
+        const right = evaluateExpectedChoice(
+          task.expectedChoice!,
+          task.expectedChoice!.correctOptionId,
+          task.explanation,
+        )
+        expect(right.ok, task.id).toBe(true)
+
+        const distractor = task.expectedChoice!.options.find(
+          (option) => option.id !== task.expectedChoice!.correctOptionId,
+        )!
+        const wrong = evaluateExpectedChoice(
+          task.expectedChoice!,
+          distractor.id,
+          task.explanation,
+        )
+        expect(wrong.ok, task.id).toBe(false)
+        expect(wrong.explanation, task.id).toBe('')
+        const leaked = `${wrong.feedback}\n${wrong.hint ?? ''}\n${wrong.steps.join('\n')}`
+        expect(leaked, task.id).not.toContain(task.explanation ?? '___')
+        expect(leaked, task.id).not.toContain(
+          task.expectedChoice!.options.find(
+            (option) => option.id === task.expectedChoice!.correctOptionId,
+          )!.label,
+        )
+      }
+    }
+  })
+
+  it('gated Free weiterhin pro themeId auch für KLR-Themen', () => {
+    const first = claimCatalogTaskLocal('free', {}, 'klr-grundlagen', 'ex-kg-01')
+    expect(first.result.allowed).toBe(true)
+    const blocked = claimCatalogTaskLocal('free', first.nextOpens, 'klr-grundlagen', 'ex-kg-02')
+    expect(blocked.result.allowed).toBe(false)
+    expect(blocked.result.reason).toBe('category_limit')
+    const other = claimCatalogTaskLocal('free', first.nextOpens, 'klr-abgrenzung', 'ex-ka-01')
+    expect(other.result.allowed).toBe(true)
   })
 
   it('unterscheidet kurz- und langfristige Fremdwährungsverbindlichkeiten nach § 256a HGB', () => {
