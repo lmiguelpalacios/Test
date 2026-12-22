@@ -1,8 +1,10 @@
 import type { LearningState } from '../types/learning'
 import { ABSCHLUSS_EXERCISES } from './abschlussExercises'
 import {
+  BESCHAFFUNG_MARKETING_THEME_IDS,
   buildPracticeCatalog,
   INV_FIN_THEME_IDS,
+  isBeschaffungMarketingThemeId,
   isInvFinThemeId,
   isKlrThemeId,
   KLR_THEME_IDS,
@@ -16,6 +18,7 @@ export const UEBEN_ABSCHLUSS_PATH = '/ueben/abschluss'
 export const UEBEN_KENNZAHLEN_PATH = '/ueben/kennzahlen'
 export const UEBEN_KLR_PATH = '/ueben/klr'
 export const UEBEN_INVESTITION_FINANZIERUNG_PATH = '/ueben/investition-finanzierung'
+export const UEBEN_BESCHAFFUNG_MARKETING_PATH = '/ueben/beschaffung-marketing'
 export const UEBEN_THEMA_VORSCHLAGEN_PATH = '/ueben/thema-vorschlagen'
 export const UEBEN_GENERATOR_PATH = '/ueben/generator'
 
@@ -40,6 +43,7 @@ export type UebenHubCategoryId =
   | 'kennzahlen'
   | 'klr'
   | 'investition-finanzierung'
+  | 'beschaffung-marketing'
   | 'thema-vorschlagen'
 
 export interface UebenHubCategory {
@@ -98,6 +102,15 @@ export const UEBEN_HUB_CATEGORIES: UebenHubCategory[] = [
     statusLabel: 'Aufgaben bereit',
   },
   {
+    id: 'beschaffung-marketing',
+    title: 'Beschaffung & Marketing',
+    description:
+      'Kapitel A & C: Beschaffungsstrategien, Lagerkennzahlen, Marktforschung, Produkt-/Preispolitik sowie Distribution und Kommunikation.',
+    path: UEBEN_BESCHAFFUNG_MARKETING_PATH,
+    status: 'ready',
+    statusLabel: 'Aufgaben bereit',
+  },
+  {
     id: 'thema-vorschlagen',
     title: 'Thema vorschlagen',
     description:
@@ -124,6 +137,10 @@ export function isInvFinPracticeTask(task: PracticeTask): boolean {
   return isInvFinThemeId(task.themeId)
 }
 
+export function isBeschaffungMarketingPracticeTask(task: PracticeTask): boolean {
+  return isBeschaffungMarketingThemeId(task.themeId)
+}
+
 export function listAbschlussPracticeTasks(): PracticeTask[] {
   return buildPracticeCatalog().filter(isAbschlussPracticeTask)
 }
@@ -142,6 +159,14 @@ export function listInvFinPracticeTasks(): PracticeTask[] {
 
 export function listInvFinTaskIds(): string[] {
   return listInvFinPracticeTasks().map((task) => task.id)
+}
+
+export function listBeschaffungMarketingPracticeTasks(): PracticeTask[] {
+  return buildPracticeCatalog().filter(isBeschaffungMarketingPracticeTask)
+}
+
+export function listBeschaffungMarketingTaskIds(): string[] {
+  return listBeschaffungMarketingPracticeTasks().map((task) => task.id)
 }
 
 export function countCompleted(
@@ -215,6 +240,19 @@ export function invFinHubCounts(learning: LearningState): {
   }
 }
 
+export function beschaffungMarketingHubCounts(learning: LearningState): {
+  total: number
+  completed: number
+  themeCount: number
+} {
+  const ids = listBeschaffungMarketingTaskIds()
+  return {
+    total: ids.length,
+    completed: countCompletedIds(ids, learning),
+    themeCount: BESCHAFFUNG_MARKETING_THEME_IDS.length,
+  }
+}
+
 export function hubCategoriesWithProgress(
   learning: LearningState,
 ): UebenHubCategory[] {
@@ -222,6 +260,7 @@ export function hubCategoriesWithProgress(
   const kennzahlen = kennzahlenHubCounts(learning)
   const klr = klrHubCounts(learning)
   const invFin = invFinHubCounts(learning)
+  const beschaffungMarketing = beschaffungMarketingHubCounts(learning)
   return UEBEN_HUB_CATEGORIES.map((category) => {
     if (category.id === 'abschluss') {
       return {
@@ -247,6 +286,12 @@ export function hubCategoriesWithProgress(
         statusLabel: `${invFin.completed}/${invFin.total} abgeschlossen`,
       }
     }
+    if (category.id === 'beschaffung-marketing') {
+      return {
+        ...category,
+        statusLabel: `${beschaffungMarketing.completed}/${beschaffungMarketing.total} abgeschlossen`,
+      }
+    }
     return category
   })
 }
@@ -267,6 +312,12 @@ export function practiceProgressTarget(taskId: string): { title?: string; path: 
   const invFin = listInvFinPracticeTasks().find((task) => task.id === taskId)
   if (invFin) {
     return { title: invFin.title, path: practiceTaskPath(invFin) }
+  }
+  const beschaffungMarketing = listBeschaffungMarketingPracticeTasks().find(
+    (task) => task.id === taskId,
+  )
+  if (beschaffungMarketing) {
+    return { title: beschaffungMarketing.title, path: practiceTaskPath(beschaffungMarketing) }
   }
   return { path: `/ueben/aufgaben/${taskId}` }
 }

@@ -62,6 +62,7 @@ import {
   UebenKennzahlenTaskPage,
   UebenKlrPage,
   UebenInvestitionFinanzierungPage,
+  UebenBeschaffungMarketingPage,
   UebenThemaVorschlagenPage,
   UebenThemeOverviewPage,
   UebenCatalogTaskPage,
@@ -112,6 +113,10 @@ export default function App() {
                       <Route
                         path="investition-finanzierung"
                         element={<UebenInvestitionFinanzierungPage />}
+                      />
+                      <Route
+                        path="beschaffung-marketing"
+                        element={<UebenBeschaffungMarketingPage />}
                       />
                       <Route
                         path="thema-vorschlagen"

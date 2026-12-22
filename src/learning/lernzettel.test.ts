@@ -48,6 +48,11 @@ const REQUIRED_IDS = [
   'fin-leasing-innen',
   'ag-grundlagen-selbstfinanzierung',
   'ag-kapitalerhoehung',
+  'beschaffung-strategien',
+  'beschaffung-instrumente-lager',
+  'marketing-marktforschung',
+  'marketing-produkt-preis',
+  'marketing-distribution-kommunikation',
 ]
 
 const SHARED_THEME_LERNZETTEL_IDS = new Set([
@@ -63,6 +68,11 @@ const SHARED_THEME_LERNZETTEL_IDS = new Set([
   'fin-leasing-innen',
   'ag-grundlagen-selbstfinanzierung',
   'ag-kapitalerhoehung',
+  'beschaffung-strategien',
+  'beschaffung-instrumente-lager',
+  'marketing-marktforschung',
+  'marketing-produkt-preis',
+  'marketing-distribution-kommunikation',
 ])
 
 function render(node: ReturnType<typeof createElement>) {

@@ -5,9 +5,15 @@ import { describe, expect, it } from 'vitest'
 import appSource from '../App.tsx?raw'
 import { UebenHubGrid } from '../components/ueben/UebenHub'
 import { createEmptyLearningState } from '../data/learning-tasks'
-import { EXERCISE_THEMES, INV_FIN_THEME_IDS, KLR_THEME_IDS } from './catalog'
+import {
+  BESCHAFFUNG_MARKETING_THEME_IDS,
+  EXERCISE_THEMES,
+  INV_FIN_THEME_IDS,
+  KLR_THEME_IDS,
+} from './catalog'
 import {
   UEBEN_ABSCHLUSS_PATH,
+  UEBEN_BESCHAFFUNG_MARKETING_PATH,
   UEBEN_BUCHUNGSSAETZE_PATH,
   UEBEN_HUB_CATEGORIES,
   UEBEN_INVESTITION_FINANZIERUNG_PATH,
@@ -16,25 +22,28 @@ import {
   UEBEN_PRESERVED_PATHS,
   UEBEN_THEMA_VORSCHLAGEN_PATH,
   abschlussHubCounts,
+  beschaffungMarketingHubCounts,
   categoryByPath,
   hubCategoriesWithProgress,
   invFinHubCounts,
   kennzahlenHubCounts,
   klrHubCounts,
   listAbschlussPracticeTasks,
+  listBeschaffungMarketingPracticeTasks,
   listInvFinPracticeTasks,
   listKlrPracticeTasks,
   practiceTaskPath,
 } from './uebenHub'
 
 describe('Üben-Kategorie-Hub', () => {
-  it('führt die Übungsbereiche inkl. KLR und Investition & Finanzierung mit stabilen Pfaden', () => {
+  it('führt die Übungsbereiche inkl. KLR, Investition & Finanzierung sowie Beschaffung & Marketing mit stabilen Pfaden', () => {
     expect(UEBEN_HUB_CATEGORIES.map((category) => category.path)).toEqual([
       UEBEN_BUCHUNGSSAETZE_PATH,
       UEBEN_ABSCHLUSS_PATH,
       UEBEN_KENNZAHLEN_PATH,
       UEBEN_KLR_PATH,
       UEBEN_INVESTITION_FINANZIERUNG_PATH,
+      UEBEN_BESCHAFFUNG_MARKETING_PATH,
       UEBEN_THEMA_VORSCHLAGEN_PATH,
     ])
     expect(categoryByPath('/ueben/buchungssaetze')?.title).toBe('Buchungssätze')
@@ -45,6 +54,10 @@ describe('Üben-Kategorie-Hub', () => {
     expect(categoryByPath('/ueben/investition-finanzierung')?.status).toBe('ready')
     expect(categoryByPath('/ueben/investition-finanzierung')?.title).toMatch(
       /Investition & Finanzierung/,
+    )
+    expect(categoryByPath('/ueben/beschaffung-marketing')?.status).toBe('ready')
+    expect(categoryByPath('/ueben/beschaffung-marketing')?.title).toMatch(
+      /Beschaffung & Marketing/,
     )
     expect(categoryByPath('/ueben/thema-vorschlagen')?.status).toBe('ready')
     expect(categoryByPath('/ueben/thema-vorschlagen')?.statusLabel).toBe(
@@ -61,17 +74,19 @@ describe('Üben-Kategorie-Hub', () => {
     expect(html).toContain('BWL-Kennzahlen')
     expect(html).toContain('Kosten- und Leistungsrechnung')
     expect(html).toContain('Investition &amp; Finanzierung')
+    expect(html).toContain('Beschaffung &amp; Marketing')
     expect(html).toContain('Thema vorschlagen')
     expect(html).toContain('href="/ueben/buchungssaetze"')
     expect(html).toContain('href="/ueben/abschluss"')
     expect(html).toContain('href="/ueben/kennzahlen"')
     expect(html).toContain('href="/ueben/klr"')
     expect(html).toContain('href="/ueben/investition-finanzierung"')
+    expect(html).toContain('href="/ueben/beschaffung-marketing"')
     expect(html).toContain('href="/ueben/thema-vorschlagen"')
     expect(html).not.toContain('href="/ueben/themen/grundlagen"')
   })
 
-  it('zeigt auf den Hub-Kacheln die echten Abschluss-, Kennzahlen-, KLR- und Inv/Fin-Stände', () => {
+  it('zeigt auf den Hub-Kacheln die echten Abschluss-, Kennzahlen-, KLR-, Inv/Fin- und Beschaffung/Marketing-Stände', () => {
     const learning = createEmptyLearningState()
     const html = renderToStaticMarkup(
       createElement(
@@ -84,6 +99,7 @@ describe('Üben-Kategorie-Hub', () => {
     expect(html).toContain(`0/${kennzahlenHubCounts(learning).total} abgeschlossen`)
     expect(html).toContain(`0/${klrHubCounts(learning).total} abgeschlossen`)
     expect(html).toContain(`0/${invFinHubCounts(learning).total} abgeschlossen`)
+    expect(html).toContain(`0/${beschaffungMarketingHubCounts(learning).total} abgeschlossen`)
   })
 
   it('sammelt vorhandene Abschlussaufgaben und behält ihre Katalog-URLs', () => {
@@ -121,6 +137,20 @@ describe('Üben-Kategorie-Hub', () => {
     }
   })
 
+  it('listet Beschaffungs- & Marketingaufgaben über die erhaltenen Themen-URLs', () => {
+    const tasks = listBeschaffungMarketingPracticeTasks()
+    expect(beschaffungMarketingHubCounts(createEmptyLearningState()).themeCount).toBe(
+      BESCHAFFUNG_MARKETING_THEME_IDS.length,
+    )
+    expect(tasks.length).toBeGreaterThanOrEqual(BESCHAFFUNG_MARKETING_THEME_IDS.length * 5)
+    for (const themeId of BESCHAFFUNG_MARKETING_THEME_IDS) {
+      expect(tasks.some((task) => task.themeId === themeId), themeId).toBe(true)
+    }
+    for (const task of tasks) {
+      expect(practiceTaskPath(task)).toBe(`/ueben/themen/${task.themeId}/${task.id}`)
+    }
+  })
+
   it('lässt Buchungsthemen und Generator-Route unangetastet', () => {
     expect(EXERCISE_THEMES.length).toBeGreaterThanOrEqual(11)
     expect(EXERCISE_THEMES.map((theme) => `/ueben/themen/${theme.id}`)).toContain(
@@ -149,6 +179,7 @@ describe('Üben-Kategorie-Hub', () => {
     expect(app).toContain('path="kennzahlen/:taskId"')
     expect(app).toContain('path="klr"')
     expect(app).toContain('path="investition-finanzierung"')
+    expect(app).toContain('path="beschaffung-marketing"')
     expect(app).toContain('path="thema-vorschlagen"')
     expect(app).toContain('path="schule"')
   })

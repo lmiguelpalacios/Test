@@ -197,6 +197,46 @@ export const EXERCISE_THEMES: ExerciseTheme[] = [
     targetRange: '5-8',
     order: 25,
   },
+  {
+    id: 'beschaffung-strategien',
+    title: 'Beschaffung: Strategien & Bezugskalkulation (A 1)',
+    description:
+      'Einzel-, Vorrats- und fertigungssynchrone Beschaffung, Sourcing-Konzepte, Bezugskalkulation und Nutzwertanalyse.',
+    targetRange: '5-8',
+    order: 26,
+  },
+  {
+    id: 'beschaffung-instrumente-lager',
+    title: 'ABC/XYZ, Bestellmenge & Lagerkennzahlen (A 2–A 3)',
+    description:
+      'ABC-/XYZ-Analyse, Meldebestand, optimale Bestellmenge nach Andler sowie Lagerkennzahlen (360-Tage-Jahr).',
+    targetRange: '5-8',
+    order: 27,
+  },
+  {
+    id: 'marketing-marktforschung',
+    title: 'Absatzmarketing & Marktforschung (C 1–C 2)',
+    description:
+      'Käufer-/Verkäufermarkt, Marketing-Mix (4 P), Primär-/Sekundärforschung und Marktkennzahlen.',
+    targetRange: '5-8',
+    order: 28,
+  },
+  {
+    id: 'marketing-produkt-preis',
+    title: 'Produkt- & Preispolitik (C 3–C 4)',
+    description:
+      'Produktlebenszyklus, BCG-Portfolio, produktpolitische Maßnahmen, Preisstrategien und Preiselastizität.',
+    targetRange: '5-8',
+    order: 29,
+  },
+  {
+    id: 'marketing-distribution-kommunikation',
+    title: 'Distribution & Kommunikation (C 5–C 6)',
+    description:
+      'Direkter/indirekter Absatz, Reisender vs. Handelsvertreter, Kommunikationspolitik, AIDA, TKP und Conversion.',
+    targetRange: '5-8',
+    order: 30,
+  },
 ]
 
 /** Themen-IDs des Kapitels B (Kosten- und Leistungsrechnung). */
@@ -231,9 +271,30 @@ export function isInvFinThemeId(themeId: string): themeId is InvFinThemeId {
   return (INV_FIN_THEME_IDS as readonly string[]).includes(themeId)
 }
 
+/** Themen-IDs der Kapitel A & C (Beschaffung & Absatzmarketing). */
+export const BESCHAFFUNG_MARKETING_THEME_IDS = [
+  'beschaffung-strategien',
+  'beschaffung-instrumente-lager',
+  'marketing-marktforschung',
+  'marketing-produkt-preis',
+  'marketing-distribution-kommunikation',
+] as const
+
+export type BeschaffungMarketingThemeId = (typeof BESCHAFFUNG_MARKETING_THEME_IDS)[number]
+
+export function isBeschaffungMarketingThemeId(
+  themeId: string,
+): themeId is BeschaffungMarketingThemeId {
+  return (BESCHAFFUNG_MARKETING_THEME_IDS as readonly string[]).includes(themeId)
+}
+
 /** Themen, die nicht unter „Buchungssätze“ erscheinen (eigene Hub-Bereiche). */
 export function isNonBookingHubThemeId(themeId: string): boolean {
-  return isKlrThemeId(themeId) || isInvFinThemeId(themeId)
+  return (
+    isKlrThemeId(themeId) ||
+    isInvFinThemeId(themeId) ||
+    isBeschaffungMarketingThemeId(themeId)
+  )
 }
 
 export const EXERCISE_THEME_COUNT = EXERCISE_THEMES.length
