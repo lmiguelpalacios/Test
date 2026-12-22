@@ -82,6 +82,10 @@ export function FeedbackPage() {
       setPageContext('')
       setName('')
       setCompanyUrl('')
+    } catch {
+      setError(
+        'Feedback konnte nicht gesendet werden. Bitte später erneut versuchen oder WhatsApp nutzen.',
+      )
     } finally {
       setBusy(false)
     }

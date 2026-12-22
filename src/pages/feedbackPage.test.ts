@@ -13,6 +13,13 @@ describe('/feedback page', () => {
     expect(feedbackSource).toContain('school-contact-honeypot')
   })
 
+  it('catches unexpected submit errors with a German message', () => {
+    expect(feedbackSource).toContain('} catch {')
+    expect(feedbackSource).toContain(
+      'Feedback konnte nicht gesendet werden. Bitte später erneut versuchen oder WhatsApp nutzen.',
+    )
+  })
+
   it('links to WhatsApp Business with prefilled text', () => {
     expect(feedbackSource).toContain('FEEDBACK_WHATSAPP_URL')
     expect(feedbackSource).toContain('target="_blank"')
