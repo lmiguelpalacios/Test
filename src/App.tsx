@@ -61,6 +61,7 @@ import {
   UebenKennzahlenPage,
   UebenKennzahlenTaskPage,
   UebenKlrPage,
+  UebenInvestitionFinanzierungPage,
   UebenThemaVorschlagenPage,
   UebenThemeOverviewPage,
   UebenCatalogTaskPage,
@@ -108,6 +109,10 @@ export default function App() {
                       <Route path="kennzahlen" element={<UebenKennzahlenPage />} />
                       <Route path="kennzahlen/:taskId" element={<UebenKennzahlenTaskPage />} />
                       <Route path="klr" element={<UebenKlrPage />} />
+                      <Route
+                        path="investition-finanzierung"
+                        element={<UebenInvestitionFinanzierungPage />}
+                      />
                       <Route
                         path="thema-vorschlagen"
                         element={<UebenThemaVorschlagenPage />}

@@ -7,7 +7,7 @@ import {
   buildThemeSummaries,
   EXERCISE_DIFFICULTY_LABELS,
   filterPracticeTasks,
-  isKlrThemeId,
+  isNonBookingHubThemeId,
 } from '../../learning/catalog'
 import { UEBEN_HUB_PATH } from '../../learning/uebenHub'
 import { DemoBanner } from '../DemoBanner'
@@ -20,7 +20,7 @@ export function UebenOverview() {
   const [vatMode, setVatMode] = useUstFilter()
   const themes = useMemo(() => {
     const summaries = buildThemeSummaries(true, learning).filter(
-      (summary) => !isKlrThemeId(summary.theme.id),
+      (summary) => !isNonBookingHubThemeId(summary.theme.id),
     )
     if (vatMode === 'alle') return summaries
     return summaries

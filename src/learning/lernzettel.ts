@@ -1283,6 +1283,321 @@ export const LERNZETTEL: Lernzettel[] = [
     practiceLabel: 'Deckungsbeitragsrechnung üben',
     accountNumbers: ['600', '260', '280', '501'],
   },
+  {
+    id: 'inv-statisch',
+    title: 'Statische Investitionsrechnung',
+    kicker: 'Investition · D 1–D 3',
+    merksatz:
+      'Statische Verfahren vergleichen Durchschnittswerte einer Periode ohne Zeitwert des Geldes. In der Kostenvergleichsrechnung zählen kalkulatorische AfA (AK − RW) / n und kalkulatorische Zinsen ((AK + RW) / 2) · i. Die Amortisationsdauer misst, wann das eingesetzte Kapital zurückfließt.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Kalkulatorische Abschreibung',
+        numerator: 'AK − RW',
+        denominator: 'n',
+        note: 'Lineare Verteilung der Anschaffungskosten abzüglich Restwert über die Nutzungsdauer.',
+      },
+      {
+        kind: 'formula',
+        title: 'Kalkulatorische Zinsen (Durchschnitt)',
+        numerator: '(AK + RW) / 2',
+        denominator: '1 / i',
+        note: 'Durchschnittlich gebundenes Kapital mal Kalkulationszinssatz i. Beispiel: AK 96.000 €, RW 6.000 €, i = 10 % → Zinsen 5.100 €.',
+      },
+      {
+        kind: 'formula',
+        title: 'Kritische Menge',
+        numerator: 'Fixkosten_B − Fixkosten_A',
+        denominator: 'kv_A − kv_B',
+        note: 'Menge, bei der zwei Anlagen dieselben Gesamtkosten haben. Darunter die anlagenärmere Fixkostenalternative, darüber die mit niedrigeren variablen Kosten.',
+      },
+      {
+        kind: 'formula',
+        title: 'Amortisation (Durchschnitt)',
+        numerator: 'AK',
+        denominator: 'Gewinn + kalk. AfA',
+        note: 'Durchschnittlicher Jahresrückfluss im Nenner. Die Kumulationsmethode addiert die tatsächlichen Periodenrückflüsse, bis AK erreicht ist.',
+      },
+    ],
+    example: {
+      prompt:
+        'Kauf einer Maschine 48.000,00 € netto zuzüglich 19 % Vorsteuer auf Ziel. Aktivierung auf 071 Maschinen:',
+      entries: [
+        {
+          title: 'Maschinenkauf auf Ziel',
+          lines: [
+            { accountNumber: '071', side: 'soll', amountCents: 4_800_000 },
+            { accountNumber: '260', side: 'soll', amountCents: 912_000 },
+            { accountNumber: '44', side: 'haben', amountCents: 5_712_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Restwert in der AfA-Formel vergessen oder bei den Zinsen weglassen.',
+      'Statische und dynamische Verfahren verwechseln: Kostenvergleich diskontiert nicht.',
+      'Bei der kritischen Menge Zähler und Nenner vertauschen (Fix- vs. variable Kosten).',
+    ],
+    practicePath: '/ueben/themen/inv-statisch',
+    practiceLabel: 'Statische Investition üben',
+    accountNumbers: ['071', '260', '44', '280'],
+  },
+  {
+    id: 'inv-kapitalwert',
+    title: 'Kapitalwertmethode',
+    kicker: 'Investition · D 4',
+    merksatz:
+      'Der Kapitalwert C₀ diskontiert alle Einzahlungsüberschüsse und den Liquidationserlös auf t = 0 und zieht I₀ ab. C₀ ≥ 0 bedeutet Vorteilhaftigkeit bei gegebenem Kalkulationszinssatz. Höhere Zinssätze senken typischerweise C₀.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Kapitalwert',
+        numerator: '−I₀ + Σ (Eₜ − Aₜ) / (1 + i)^t + Lₙ / (1 + i)^n',
+        denominator: '1',
+        note: 'Perioden t = 1…n. Alle Beträge explizit angeben; fehlende Liquidationserlöse als Lₙ = 0 setzen.',
+      },
+      {
+        kind: 'formula',
+        title: 'Entscheidungsregel',
+        numerator: 'C₀',
+        denominator: '≥ 0',
+        note: 'Bei Alternativenvergleich gewinnt die Alternative mit dem höheren Kapitalwert (bei gleichem i und vergleichbarem Risiko).',
+      },
+      {
+        kind: 'formula',
+        title: 'Wirkung von i',
+        numerator: 'höherer Kalkulationszinssatz',
+        denominator: 'niedrigerer Barwert künftiger CF',
+        note: 'i spiegelt Mindestverzinsung bzw. Opportunitätskosten wider.',
+      },
+    ],
+    example: {
+      prompt:
+        'Barzahlung einer Investition 10.000,00 € (ohne USt) vom Bankkonto auf 071:',
+      entries: [
+        {
+          title: 'Investitionsauszahlung I₀',
+          lines: [
+            { accountNumber: '071', side: 'soll', amountCents: 1_000_000 },
+            { accountNumber: '280', side: 'haben', amountCents: 1_000_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'I₀ nicht in t = 0 ansetzen oder doppelt als Ausgabe in t = 1 zählen.',
+      'Liquidationserlös vergessen oder undiskontiert addieren.',
+      'Auf zu wenige Nachkommastellen runden und Alternativen falsch vergleichen.',
+    ],
+    practicePath: '/ueben/themen/inv-kapitalwert',
+    practiceLabel: 'Kapitalwertmethode üben',
+    accountNumbers: ['071', '280'],
+  },
+  {
+    id: 'fin-darlehen',
+    title: 'Finanzierung und Darlehensformen',
+    kicker: 'Finanzierung · E 1–E 2',
+    merksatz:
+      'Außen- vs. Innenfinanzierung und Eigen- vs. Fremdfinanzierung systematisieren jeden Mittelzufluss. Tilgungsdarlehen: konstante Tilgung, fallende Annuität. Annuitätendarlehen: konstante Annuität, steigende Tilgung. Festdarlehen: nur Zinsen während der Laufzeit, Tilgung am Ende. Disagio mindert die Auszahlung und erhöht den Effektivzins.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Tilgungsdarlehen',
+        numerator: 'Tilgung = K₀ / n',
+        denominator: 'Zinsₜ = Restschuldₜ₋₁ · i',
+        note: 'Annuität = Tilgung + Zinsₜ fällt über die Laufzeit.',
+      },
+      {
+        kind: 'formula',
+        title: 'Annuitätendarlehen',
+        numerator: 'A = K₀ · i · (1 + i)^n',
+        denominator: '(1 + i)^n − 1',
+        note: 'Konstante Annuität; Tilgungsanteil = A − Zinsₜ steigt.',
+      },
+      {
+        kind: 'formula',
+        title: 'Festdarlehen / Disagio',
+        numerator: 'Jahreszins = Nennbetrag · i',
+        denominator: 'Auszahlung = Nennbetrag · (1 − Disagio)',
+        note: 'Tilgung erst am Laufzeitende. Disagio bezieht Zinsen weiter auf den Nennbetrag.',
+      },
+    ],
+    example: {
+      prompt:
+        'Aufnahme eines Bankdarlehens 60.000,00 € ohne Disagio, Auszahlung auf das Bankkonto:',
+      entries: [
+        {
+          title: 'Darlehensaufnahme',
+          lines: [
+            { accountNumber: '280', side: 'soll', amountCents: 6_000_000 },
+            { accountNumber: '42', side: 'haben', amountCents: 6_000_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Bei Tilgungsdarlehen die Zinsen weiter auf den ursprünglichen Nennbetrag rechnen.',
+      'Annuität und Tilgung verwechseln.',
+      'Disagio als Zinsersparnis missverstehen — es erhöht den Effektivzins.',
+    ],
+    practicePath: '/ueben/themen/fin-darlehen',
+    practiceLabel: 'Darlehensfinanzierung üben',
+    accountNumbers: ['280', '42', '291', '751'],
+  },
+  {
+    id: 'fin-leasing-innen',
+    title: 'Leasing und Innenfinanzierung',
+    kicker: 'Finanzierung · E 3–E 5',
+    merksatz:
+      'Operate-Leasing belässt typischerweise das Investitionsrisiko beim Geber; Finanzierungsleasing amortisiert weitgehend über die Grundmietzeit. Die 40-%–90-%-Regel grenzt das wirtschaftliche Eigentum ab. Abschreibungs- und Rückstellungsgegenwerte schaffen Innenfinanzierungsspielraum (Kapitalfreisetzung, Lohmann-Ruchti).',
+    rules: [
+      {
+        kind: 'formula',
+        title: '40-%–90-%-Korridor',
+        numerator: 'Grundmietzeit',
+        denominator: 'betriebsgewöhnliche Nutzungsdauer',
+        note: 'Im Korridor > 40 % bis ≤ 90 % ohne Spezialleasing bleibt das wirtschaftliche Eigentum typischerweise beim Leasinggeber.',
+      },
+      {
+        kind: 'formula',
+        title: 'Barwert der Leasingraten',
+        numerator: 'Σ Rateₜ / (1 + i)^t',
+        denominator: '1',
+        note: 'Vergleich mit dem Barkaufpreis: niedrigerer Barwert spricht für Leasing (unter den gesetzten Annahmen).',
+      },
+      {
+        kind: 'formula',
+        title: 'Kapitalfreisetzung',
+        numerator: 'AfA-Gegenwerte in den Erlösen',
+        denominator: 'ohne Auszahlung der AfA selbst',
+        note: 'Die Mittel stehen bis zur Ersatzbeschaffung zur Verfügung. Rückstellungszuführungen wirken analog bis zur Auszahlung.',
+      },
+    ],
+    example: {
+      prompt:
+        'Zuführung zu Pensionsrückstellungen 8.500,00 € (Aufwand ohne sofortigen Mittelabfluss):',
+      entries: [
+        {
+          title: 'Pensionsrückstellung bilden',
+          lines: [
+            { accountNumber: '64', side: 'soll', amountCents: 850_000 },
+            { accountNumber: '37', side: 'haben', amountCents: 850_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Operate- und Finanzierungsleasing nur nach Vertragstitel statt nach Grundmietzeit und Amortisation unterscheiden.',
+      'AfA mit Auszahlung gleichsetzen und den Freisetzungseffekt übersehen.',
+      'Rückstellungen als Eigenkapital behandeln.',
+    ],
+    practicePath: '/ueben/themen/fin-leasing-innen',
+    practiceLabel: 'Leasing & Innenfinanzierung üben',
+    accountNumbers: ['64', '37', '650', '071', '280'],
+  },
+  {
+    id: 'ag-grundlagen-selbstfinanzierung',
+    title: 'Aktiengesellschaft und offene Selbstfinanzierung',
+    kicker: 'AG · F 1–F 2',
+    merksatz:
+      'Vorstand leitet, Aufsichtsrat überwacht, Hauptversammlung entscheidet über Grundlagen und Gewinnverwendung. Offene Selbstfinanzierung thesauriert Gewinn in Rücklagen — Eigenkapital, Eigenkapitalquote und Bilanzkurs steigen.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Bilanzkurs',
+        numerator: 'bilanzielles Eigenkapital',
+        denominator: 'Grundkapital',
+        note: 'Ergebnis · 100 ergibt den Bilanzkurs in Prozent. EK je Aktie = bilanzielles EK / Aktienzahl.',
+      },
+      {
+        kind: 'booking',
+        title: 'Thesaurierung in Gewinnrücklagen',
+        soll: '335 Bilanzergebnis / Gewinnverwendung',
+        haben: '324 andere Gewinnrücklagen',
+        note: 'Offene Selbstfinanzierung: sichtbare Erhöhung der Rücklagen aus dem Jahresüberschuss.',
+      },
+      {
+        kind: 'formula',
+        title: 'Organe der AG',
+        numerator: 'Vorstand · Aufsichtsrat · Hauptversammlung',
+        denominator: '1',
+        note: 'Vorstand: Leitung und Vertretung. Aufsichtsrat: Bestellung und Kontrolle. HV: Satzung, Entlastung, Gewinnverwendung, Kapitalmaßnahmen.',
+      },
+    ],
+    example: {
+      prompt:
+        'Einstellung von 150.000,00 € in die anderen Gewinnrücklagen aus dem Bilanzergebnis:',
+      entries: [
+        {
+          title: 'Offene Selbstfinanzierung',
+          lines: [
+            { accountNumber: '335', side: 'soll', amountCents: 15_000_000 },
+            { accountNumber: '324', side: 'haben', amountCents: 15_000_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Vorstand und Aufsichtsrat vertauschen (Leitung vs. Kontrolle).',
+      'Bilanzkurs mit Börsenkurs gleichsetzen.',
+      'Thesaurierung als stille statt als offene Selbstfinanzierung bezeichnen.',
+    ],
+    practicePath: '/ueben/themen/ag-grundlagen-selbstfinanzierung',
+    practiceLabel: 'AG & Selbstfinanzierung üben',
+    accountNumbers: ['300', '324', '335', '321'],
+  },
+  {
+    id: 'ag-kapitalerhoehung',
+    title: 'Kapitalerhöhung gegen Einlagen',
+    kicker: 'AG · F 3',
+    merksatz:
+      'Bei der ordentlichen Kapitalerhöhung erhalten Altaktionäre ein Bezugsrecht. BR = (Kₐ − Kₙ) / (a/n + 1), Mischkurs Kₘ = Kₐ − BR. Das Emissionsagio fließt in die Kapitalrücklage. Ausübung oder Verkauf der Bezugsrechte gleicht das Vermögen rechnerisch aus (Opération Blanche ohne zusätzlichen Mitteleinsatz).',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Bezugsrecht',
+        numerator: 'Kₐ − Kₙ',
+        denominator: 'a/n + 1',
+        note: 'a = alte Aktien, n = neue Aktien im Bezugsverhältnis. Ohne Dividendenabschlag rechnen, sofern die Aufgabe das verlangt.',
+      },
+      {
+        kind: 'formula',
+        title: 'Mischkurs',
+        numerator: 'Kₘ = Kₐ − BR',
+        denominator: 'oder (a · Kₐ + n · Kₙ) / (a + n)',
+        note: 'Beide Wege müssen denselben Mischkurs liefern.',
+      },
+      {
+        kind: 'booking',
+        title: 'Kapitalerhöhung mit Agio',
+        soll: '280 Bank (Ausgabebetrag)',
+        haben: '300 Gezeichnetes Kapital + 31 Kapitalrücklage',
+        note: 'Nennbetrag bzw. anteiliger Betrag auf 300, Agio auf 31 (§ 272 Abs. 2 Nr. 1 HGB).',
+      },
+    ],
+    example: {
+      prompt:
+        'Kapitalerhöhung: Nennbetrag 200.000,00 €, Agio 80.000,00 €, Einzahlung auf Bank:',
+      entries: [
+        {
+          title: 'Ordentliche Kapitalerhöhung gegen Einlagen',
+          lines: [
+            { accountNumber: '280', side: 'soll', amountCents: 28_000_000 },
+            { accountNumber: '300', side: 'haben', amountCents: 20_000_000 },
+            { accountNumber: '31', side: 'haben', amountCents: 8_000_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Bezugsverhältnis a:n im Nenner falsch als a + n statt a/n + 1 ansetzen.',
+      'Agio dem gezeichneten Kapital statt der Kapitalrücklage zuordnen.',
+      'Bei Opération Blanche zusätzliche eigene Mittel unterstellen.',
+    ],
+    practicePath: '/ueben/themen/ag-kapitalerhoehung',
+    practiceLabel: 'Kapitalerhöhung üben',
+    accountNumbers: ['280', '300', '31'],
+  },
 ]
 
 const ACCOUNT_NUMBERS = new Set(chartOfAccounts.map((account) => account.number))

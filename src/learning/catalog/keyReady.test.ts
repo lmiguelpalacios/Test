@@ -11,6 +11,8 @@ import {
   hasValidExpectedLines,
   hasValidExpectedNumeric,
   isKeyReadySolution,
+  INV_FIN_THEME_IDS,
+  isInvFinThemeId,
   isKlrThemeId,
   keyReadySolutionKind,
   KLR_THEME_IDS,
@@ -27,6 +29,7 @@ const WAVE1_THEMES = [
 ] as const
 
 const WAVE2_THEMES = KLR_THEME_IDS
+const WAVE3_THEMES = INV_FIN_THEME_IDS
 
 describe('key-ready Hilfsfunktionen', () => {
   it('erkennt gültige Numeric-, Choice- und Buchungsschlüssel', () => {
@@ -167,9 +170,15 @@ describe('expectedNumeric / expectedChoice Bewertung', () => {
 describe('Welle-1 Katalogthemen', () => {
   it('liefert die erweiterte Themenanzahl dynamisch', () => {
     expect(EXERCISE_THEMES).toHaveLength(EXERCISE_THEME_COUNT)
-    expect(EXERCISE_THEME_COUNT).toBe(19)
+    expect(EXERCISE_THEME_COUNT).toBe(25)
     expect(EXERCISE_THEMES.map((theme) => theme.id)).toEqual(
-      expect.arrayContaining([...WAVE1_THEMES, ...WAVE2_THEMES, 'grundlagen', 'komplex']),
+      expect.arrayContaining([
+        ...WAVE1_THEMES,
+        ...WAVE2_THEMES,
+        ...WAVE3_THEMES,
+        'grundlagen',
+        'komplex',
+      ]),
     )
   })
 
@@ -354,6 +363,85 @@ describe('Welle-1 Katalogthemen', () => {
     expect(blocked.result.allowed).toBe(false)
     expect(blocked.result.reason).toBe('category_limit')
     const other = claimCatalogTaskLocal('free', first.nextOpens, 'klr-abgrenzung', 'ex-ka-01')
+    expect(other.result.allowed).toBe(true)
+  })
+
+  it('prüft alle Welle-3-Investitions-/Finanzierungsaufgaben spoilerfrei und key-ready', () => {
+    const wave3 = CATALOG_EXERCISES.filter((task) => isInvFinThemeId(task.themeId))
+    expect(wave3).toHaveLength(36)
+    for (const themeId of WAVE3_THEMES) {
+      const ready = wave3.filter((task) => task.themeId === themeId && isKeyReadySolution(task))
+      expect(ready.length, themeId).toBeGreaterThanOrEqual(6)
+      expect(ready.some((task) => keyReadySolutionKind(task) === 'numeric'), themeId).toBe(true)
+      expect(ready.some((task) => keyReadySolutionKind(task) === 'choice'), themeId).toBe(true)
+    }
+
+    for (const task of wave3) {
+      expect(isKeyReadySolution(task), task.id).toBe(true)
+      const kind = keyReadySolutionKind(task)
+      expect(kind, task.id).not.toBeNull()
+      expect(task.relevantAccounts, task.id).toEqual([])
+      expect(task.expectedLines, task.id).toEqual([])
+
+      if (kind === 'numeric') {
+        expect(hasValidExpectedNumeric(task.expectedNumeric)).toBe(true)
+        const right = evaluateExpectedNumeric(
+          task.expectedNumeric!,
+          String(task.expectedNumeric!.value),
+          task.explanation,
+        )
+        expect(right.ok, task.id).toBe(true)
+        expect(right.explanation, task.id).toBe(task.explanation)
+
+        const wrong = evaluateExpectedNumeric(
+          task.expectedNumeric!,
+          String(task.expectedNumeric!.value + 1000),
+          task.explanation,
+        )
+        expect(wrong.ok, task.id).toBe(false)
+        expect(wrong.explanation, task.id).toBe('')
+        const leaked = `${wrong.feedback}\n${wrong.hint ?? ''}\n${wrong.steps.join('\n')}`
+        expect(leaked, task.id).not.toContain(task.explanation ?? '___')
+        expect(leaked, task.id).not.toContain(String(task.expectedNumeric!.value))
+      }
+
+      if (kind === 'choice') {
+        expect(hasValidExpectedChoice(task.expectedChoice)).toBe(true)
+        const right = evaluateExpectedChoice(
+          task.expectedChoice!,
+          task.expectedChoice!.correctOptionId,
+          task.explanation,
+        )
+        expect(right.ok, task.id).toBe(true)
+
+        const distractor = task.expectedChoice!.options.find(
+          (option) => option.id !== task.expectedChoice!.correctOptionId,
+        )!
+        const wrong = evaluateExpectedChoice(
+          task.expectedChoice!,
+          distractor.id,
+          task.explanation,
+        )
+        expect(wrong.ok, task.id).toBe(false)
+        expect(wrong.explanation, task.id).toBe('')
+        const leaked = `${wrong.feedback}\n${wrong.hint ?? ''}\n${wrong.steps.join('\n')}`
+        expect(leaked, task.id).not.toContain(task.explanation ?? '___')
+        expect(leaked, task.id).not.toContain(
+          task.expectedChoice!.options.find(
+            (option) => option.id === task.expectedChoice!.correctOptionId,
+          )!.label,
+        )
+      }
+    }
+  })
+
+  it('gated Free weiterhin pro themeId auch für Investition-Finanzierung-Themen', () => {
+    const first = claimCatalogTaskLocal('free', {}, 'inv-statisch', 'ex-is-01')
+    expect(first.result.allowed).toBe(true)
+    const blocked = claimCatalogTaskLocal('free', first.nextOpens, 'inv-statisch', 'ex-is-02')
+    expect(blocked.result.allowed).toBe(false)
+    expect(blocked.result.reason).toBe('category_limit')
+    const other = claimCatalogTaskLocal('free', first.nextOpens, 'inv-kapitalwert', 'ex-ik-01')
     expect(other.result.allowed).toBe(true)
   })
 

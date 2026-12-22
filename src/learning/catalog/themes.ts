@@ -149,6 +149,54 @@ export const EXERCISE_THEMES: ExerciseTheme[] = [
     targetRange: '5-8',
     order: 19,
   },
+  {
+    id: 'inv-statisch',
+    title: 'Statische Investitionsrechnung (D 1–D 3)',
+    description:
+      'Investitionsarten, Kostenvergleich (kalk. AfA und Zinsen), kritische Menge und Amortisationsrechnung.',
+    targetRange: '5-8',
+    order: 20,
+  },
+  {
+    id: 'inv-kapitalwert',
+    title: 'Kapitalwertmethode (D 4)',
+    description:
+      'Dynamische Investitionsrechnung: Kapitalwert, Vorteilhaftigkeit, Alternativenvergleich und Kalkulationszinssatz.',
+    targetRange: '5-8',
+    order: 21,
+  },
+  {
+    id: 'fin-darlehen',
+    title: 'Finanzierung & Darlehen (E 1–E 2)',
+    description:
+      'Systematik der Finanzierungsarten sowie Tilgungs-, Annuitäten- und Festdarlehen inkl. Disagio.',
+    targetRange: '5-8',
+    order: 22,
+  },
+  {
+    id: 'fin-leasing-innen',
+    title: 'Leasing & Innenfinanzierung (E 3–E 5)',
+    description:
+      'Operate-/Finanzierungsleasing, wirtschaftliche Eigentum, Finanzierung aus Abschreibungs- und Rückstellungsgegenwerten.',
+    targetRange: '5-8',
+    order: 23,
+  },
+  {
+    id: 'ag-grundlagen-selbstfinanzierung',
+    title: 'AG & offene Selbstfinanzierung (F 1–F 2)',
+    description:
+      'Organe und Aktienarten der AG, Thesaurierung, Bilanzkurs und Eigenkapital je Aktie.',
+    targetRange: '5-8',
+    order: 24,
+  },
+  {
+    id: 'ag-kapitalerhoehung',
+    title: 'Kapitalerhöhung gegen Einlagen (F 3)',
+    description:
+      'Ordentliche Kapitalerhöhung, Bezugsrecht, Mischkurs, Emissionsagio und Opération Blanche.',
+    targetRange: '5-8',
+    order: 25,
+  },
 ]
 
 /** Themen-IDs des Kapitels B (Kosten- und Leistungsrechnung). */
@@ -165,6 +213,27 @@ export type KlrThemeId = (typeof KLR_THEME_IDS)[number]
 
 export function isKlrThemeId(themeId: string): themeId is KlrThemeId {
   return (KLR_THEME_IDS as readonly string[]).includes(themeId)
+}
+
+/** Themen-IDs der Kapitel D–F (Investition & Finanzierung). */
+export const INV_FIN_THEME_IDS = [
+  'inv-statisch',
+  'inv-kapitalwert',
+  'fin-darlehen',
+  'fin-leasing-innen',
+  'ag-grundlagen-selbstfinanzierung',
+  'ag-kapitalerhoehung',
+] as const
+
+export type InvFinThemeId = (typeof INV_FIN_THEME_IDS)[number]
+
+export function isInvFinThemeId(themeId: string): themeId is InvFinThemeId {
+  return (INV_FIN_THEME_IDS as readonly string[]).includes(themeId)
+}
+
+/** Themen, die nicht unter „Buchungssätze“ erscheinen (eigene Hub-Bereiche). */
+export function isNonBookingHubThemeId(themeId: string): boolean {
+  return isKlrThemeId(themeId) || isInvFinThemeId(themeId)
 }
 
 export const EXERCISE_THEME_COUNT = EXERCISE_THEMES.length
