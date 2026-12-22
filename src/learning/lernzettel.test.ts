@@ -42,15 +42,27 @@ const REQUIRED_IDS = [
   'klr-kostenarten-stellen',
   'klr-vollkosten',
   'klr-deckungsbeitrag',
+  'inv-statisch',
+  'inv-kapitalwert',
+  'fin-darlehen',
+  'fin-leasing-innen',
+  'ag-grundlagen-selbstfinanzierung',
+  'ag-kapitalerhoehung',
 ]
 
-const SHARED_KLR_LERNZETTEL_IDS = new Set([
+const SHARED_THEME_LERNZETTEL_IDS = new Set([
   'klr-grundlagen',
   'klr-abgrenzung',
   'klr-kostenanalyse',
   'klr-kostenarten-stellen',
   'klr-vollkosten',
   'klr-deckungsbeitrag',
+  'inv-statisch',
+  'inv-kapitalwert',
+  'fin-darlehen',
+  'fin-leasing-innen',
+  'ag-grundlagen-selbstfinanzierung',
+  'ag-kapitalerhoehung',
 ])
 
 function render(node: ReturnType<typeof createElement>) {
@@ -63,10 +75,10 @@ describe('Lernzettel-Sammlung', () => {
     expect(new Set(LERNZETTEL.map((sheet) => sheet.id)).size).toBe(LERNZETTEL.length)
   })
 
-  it('kollidiert nicht mit den bestehenden Kursthemen-IDs (außer bewusste KLR-Paare)', () => {
+  it('kollidiert nicht mit den bestehenden Kursthemen-IDs (außer bewusste Themen-Paare)', () => {
     const themeIds = new Set(EXERCISE_THEMES.map((theme) => theme.id))
     for (const sheet of LERNZETTEL) {
-      if (SHARED_KLR_LERNZETTEL_IDS.has(sheet.id)) {
+      if (SHARED_THEME_LERNZETTEL_IDS.has(sheet.id)) {
         expect(themeIds.has(sheet.id), sheet.id).toBe(true)
         expect(sheet.practicePath).toBe(`/ueben/themen/${sheet.id}`)
       } else {

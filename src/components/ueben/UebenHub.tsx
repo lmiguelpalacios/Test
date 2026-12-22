@@ -48,7 +48,7 @@ export function UebenHub() {
       <DemoBanner detail={persistWarning} />
       <PageHeader
         title="Üben"
-        subtitle="Übungsbereiche nach Thema — Buchungssätze, Abschluss, Kennzahlen, KLR"
+        subtitle="Übungsbereiche nach Thema — Buchungssätze, Abschluss, Kennzahlen, KLR, Investition & Finanzierung"
         actions={
           <span className="panel-badge">
             <GraduationCap size={14} aria-hidden /> {completedCount}/{catalog.length} ·{' '}

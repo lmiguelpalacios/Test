@@ -2,6 +2,8 @@ import type { LearningState } from '../types/learning'
 import { ABSCHLUSS_EXERCISES } from './abschlussExercises'
 import {
   buildPracticeCatalog,
+  INV_FIN_THEME_IDS,
+  isInvFinThemeId,
   isKlrThemeId,
   KLR_THEME_IDS,
   type PracticeTask,
@@ -13,6 +15,7 @@ export const UEBEN_BUCHUNGSSAETZE_PATH = '/ueben/buchungssaetze'
 export const UEBEN_ABSCHLUSS_PATH = '/ueben/abschluss'
 export const UEBEN_KENNZAHLEN_PATH = '/ueben/kennzahlen'
 export const UEBEN_KLR_PATH = '/ueben/klr'
+export const UEBEN_INVESTITION_FINANZIERUNG_PATH = '/ueben/investition-finanzierung'
 export const UEBEN_THEMA_VORSCHLAGEN_PATH = '/ueben/thema-vorschlagen'
 export const UEBEN_GENERATOR_PATH = '/ueben/generator'
 
@@ -36,6 +39,7 @@ export type UebenHubCategoryId =
   | 'abschluss'
   | 'kennzahlen'
   | 'klr'
+  | 'investition-finanzierung'
   | 'thema-vorschlagen'
 
 export interface UebenHubCategory {
@@ -85,6 +89,15 @@ export const UEBEN_HUB_CATEGORIES: UebenHubCategory[] = [
     statusLabel: 'Aufgaben bereit',
   },
   {
+    id: 'investition-finanzierung',
+    title: 'Investition & Finanzierung',
+    description:
+      'Kapitel D–F: statische und dynamische Investition, Darlehen, Leasing, Innenfinanzierung, AG und Kapitalerhöhung.',
+    path: UEBEN_INVESTITION_FINANZIERUNG_PATH,
+    status: 'ready',
+    statusLabel: 'Aufgaben bereit',
+  },
+  {
     id: 'thema-vorschlagen',
     title: 'Thema vorschlagen',
     description:
@@ -107,6 +120,10 @@ export function isKlrPracticeTask(task: PracticeTask): boolean {
   return isKlrThemeId(task.themeId)
 }
 
+export function isInvFinPracticeTask(task: PracticeTask): boolean {
+  return isInvFinThemeId(task.themeId)
+}
+
 export function listAbschlussPracticeTasks(): PracticeTask[] {
   return buildPracticeCatalog().filter(isAbschlussPracticeTask)
 }
@@ -117,6 +134,14 @@ export function listKlrPracticeTasks(): PracticeTask[] {
 
 export function listKlrTaskIds(): string[] {
   return listKlrPracticeTasks().map((task) => task.id)
+}
+
+export function listInvFinPracticeTasks(): PracticeTask[] {
+  return buildPracticeCatalog().filter(isInvFinPracticeTask)
+}
+
+export function listInvFinTaskIds(): string[] {
+  return listInvFinPracticeTasks().map((task) => task.id)
 }
 
 export function countCompleted(
@@ -177,12 +202,26 @@ export function klrHubCounts(learning: LearningState): {
   }
 }
 
+export function invFinHubCounts(learning: LearningState): {
+  total: number
+  completed: number
+  themeCount: number
+} {
+  const ids = listInvFinTaskIds()
+  return {
+    total: ids.length,
+    completed: countCompletedIds(ids, learning),
+    themeCount: INV_FIN_THEME_IDS.length,
+  }
+}
+
 export function hubCategoriesWithProgress(
   learning: LearningState,
 ): UebenHubCategory[] {
   const abschluss = abschlussHubCounts(learning)
   const kennzahlen = kennzahlenHubCounts(learning)
   const klr = klrHubCounts(learning)
+  const invFin = invFinHubCounts(learning)
   return UEBEN_HUB_CATEGORIES.map((category) => {
     if (category.id === 'abschluss') {
       return {
@@ -202,6 +241,12 @@ export function hubCategoriesWithProgress(
         statusLabel: `${klr.completed}/${klr.total} abgeschlossen`,
       }
     }
+    if (category.id === 'investition-finanzierung') {
+      return {
+        ...category,
+        statusLabel: `${invFin.completed}/${invFin.total} abgeschlossen`,
+      }
+    }
     return category
   })
 }
@@ -218,6 +263,10 @@ export function practiceProgressTarget(taskId: string): { title?: string; path: 
   const klr = listKlrPracticeTasks().find((task) => task.id === taskId)
   if (klr) {
     return { title: klr.title, path: practiceTaskPath(klr) }
+  }
+  const invFin = listInvFinPracticeTasks().find((task) => task.id === taskId)
+  if (invFin) {
+    return { title: invFin.title, path: practiceTaskPath(invFin) }
   }
   return { path: `/ueben/aufgaben/${taskId}` }
 }
