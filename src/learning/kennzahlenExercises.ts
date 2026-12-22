@@ -944,7 +944,6 @@ export function evaluateKennzahlenExercise(
   answer: KennzahlenAnswer,
 ): PracticeCheckResult {
   const formula = KENNZAHL_FORMULAS[task.kennzahl]
-  const steps = kennzahlenSteps(task)
   const hint = kennzahlenHint(task)
   const isEuro = formula.unit === 'euro'
   const digits = isEuro ? 2 : 1
@@ -953,8 +952,8 @@ export function evaluateKennzahlenExercise(
     return checkResult(
       false,
       'Noch nicht die passende Formel. Überlege, welche Größen diese Kennzahl ins Verhältnis setzt — ohne die Rechnung schon einzusetzen.',
-      task.explanation,
-      steps,
+      '',
+      [],
       hint,
     )
   }
@@ -964,10 +963,10 @@ export function evaluateKennzahlenExercise(
     return checkResult(
       false,
       isEuro
-        ? 'Bitte einen Euro-Betrag eingeben, zum Beispiel 63700 oder 63.700,00.'
+        ? 'Bitte einen Euro-Betrag eingeben, zum Beispiel 12500 oder 12.500,00.'
         : 'Bitte eine Zahl eingeben, zum Beispiel 40,5 oder 40.5.',
-      task.explanation,
-      steps,
+      '',
+      [],
       hint,
     )
   }
@@ -978,8 +977,8 @@ export function evaluateKennzahlenExercise(
       isEuro
         ? 'Noch nicht richtig. Prüfe Jahresüberschuss, Abschreibungen und Rückstellungsveränderung (Toleranz ±0,01 €).'
         : 'Noch nicht richtig. Prüfe Zähler und Nenner in der Mini-Bilanz bzw. GuV und runde auf eine Nachkommastelle (Toleranz ±0,1).',
-      task.explanation,
-      steps,
+      '',
+      [],
       hint,
     )
   }
@@ -988,8 +987,8 @@ export function evaluateKennzahlenExercise(
     return checkResult(
       false,
       'Der Wert stimmt, die Deutung noch nicht. Überlege, was die Kennzahl über Finanzierung, Struktur oder Innenfinanzierung aussagt.',
-      task.explanation,
-      steps,
+      '',
+      [],
       hint,
     )
   }
@@ -999,7 +998,7 @@ export function evaluateKennzahlenExercise(
     true,
     `Richtig. ${formula.title} = ${formatDecimalDe(task.roundedPercent, digits)} ${unitLabel}. ${task.interpretation}`,
     task.explanation,
-    steps,
+    kennzahlenSteps(task),
     hint,
   )
 }

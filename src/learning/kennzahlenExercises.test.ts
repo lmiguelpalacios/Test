@@ -117,7 +117,7 @@ describe('Kennzahlen-Übungskatalog', () => {
     expect(kennzahlenHint(byId['kz-16']!)).toMatch(/Leverage|Kreditzins|Gesamtrentabilität/i)
   })
 
-  it('verrät bei falscher Antwort nicht die fertige Prozentlösung', () => {
+  it('verrät bei falscher Antwort weder Prozentlösung noch Erklärung', () => {
     const task = KENNZAHLEN_EXERCISES.find((item) => item.id === 'kz-01')!
     const wrong = evaluateKennzahlenExercise(task, {
       formulaId: task.kennzahl,
@@ -125,12 +125,41 @@ describe('Kennzahlen-Übungskatalog', () => {
       interpretationId: task.expectedInterpretationId,
     })
     expect(wrong.ok).toBe(false)
-    expect(wrong.feedback).not.toContain('55,0')
-    expect(wrong.feedback).not.toMatch(/55\.000/)
+    expect(wrong.explanation).toBe('')
+    expect(wrong.steps).toEqual([])
     expect(wrong.hint).toBe(kennzahlenHint(task))
-    expect(wrong.hint).not.toMatch(/55\.000|55,0 %/)
-    // Full plugged-in solution stays in explanation for reveal-after-success.
-    expect(wrong.explanation).toContain('55,0')
+    const leaked = `${wrong.feedback}\n${wrong.hint ?? ''}\n${wrong.steps.join('\n')}\n${wrong.explanation}`
+    expect(leaked).not.toContain('55,0')
+    expect(leaked).not.toMatch(/55\.000/)
+    expect(leaked).not.toContain(task.explanation)
+  })
+
+  it('verrät bei falschem Cashflow (kz-13) weder Wert noch Formel noch Erklärung', () => {
+    const task = KENNZAHLEN_EXERCISES.find((item) => item.id === 'kz-13')!
+    const wrong = evaluateKennzahlenExercise(task, {
+      formulaId: task.kennzahl,
+      valueInput: '42000',
+      interpretationId: task.expectedInterpretationId,
+    })
+    expect(wrong.ok).toBe(false)
+    expect(wrong.explanation).toBe('')
+    expect(wrong.steps).toEqual([])
+    const leaked = `${wrong.feedback}\n${wrong.hint ?? ''}\n${wrong.steps.join('\n')}\n${wrong.explanation}`
+    expect(leaked).not.toContain('63.700')
+    expect(leaked).not.toContain('63700')
+    expect(leaked).not.toContain(task.explanation)
+    expect(leaked).not.toContain(KENNZAHL_FORMULAS.cashflow.expression ?? '')
+    expect(leaked).not.toContain(KENNZAHL_FORMULAS.cashflow.numerator)
+
+    const right = evaluateKennzahlenExercise(task, {
+      formulaId: task.kennzahl,
+      valueInput: '63700',
+      interpretationId: task.expectedInterpretationId,
+    })
+    expect(right.ok).toBe(true)
+    expect(right.explanation).toBe(task.explanation)
+    expect(right.steps.length).toBeGreaterThan(0)
+    expect(right.steps.join(' ')).toMatch(/63\.700|Cashflow/)
   })
 
   it('verrät bei falscher Formel weder Zähler/Nenner noch das Ergebnis', () => {
@@ -143,12 +172,16 @@ describe('Kennzahlen-Übungskatalog', () => {
         interpretationId: task.expectedInterpretationId,
       })
       expect(wrong.ok, task.id).toBe(false)
-      const leaked = `${wrong.feedback}\n${wrong.hint ?? ''}`
+      expect(wrong.explanation, task.id).toBe('')
+      expect(wrong.steps, task.id).toEqual([])
+      const leaked = `${wrong.feedback}\n${wrong.hint ?? ''}\n${wrong.steps.join('\n')}\n${wrong.explanation}`
       expect(leaked, `${task.id} numerator`).not.toContain(formula.numerator)
       expect(leaked, `${task.id} denominator`).not.toContain(formula.denominator)
       expect(leaked, `${task.id} title`).not.toContain(formula.title)
+      expect(leaked, `${task.id} explanation`).not.toContain(task.explanation)
+      const digits = formula.unit === 'euro' ? 2 : 1
       expect(leaked, `${task.id} result`).not.toContain(
-        formatDecimalDe(task.roundedPercent, 1),
+        formatDecimalDe(task.roundedPercent, digits),
       )
     }
   })
