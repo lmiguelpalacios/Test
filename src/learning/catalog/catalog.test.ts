@@ -16,9 +16,12 @@ import {
 describe('Übungskatalog', () => {
   it('liefert alle Katalogthemen dynamisch', () => {
     expect(EXERCISE_THEMES).toHaveLength(EXERCISE_THEME_COUNT)
-    expect(EXERCISE_THEME_COUNT).toBe(13)
+    expect(EXERCISE_THEME_COUNT).toBe(19)
+    expect(EXERCISE_THEMES.some((theme) => theme.id === 'klr-grundlagen')).toBe(true)
+    expect(EXERCISE_THEMES.some((theme) => theme.id === 'klr-deckungsbeitrag')).toBe(true)
     expect(EXERCISE_THEMES[0]?.id).toBe('grundlagen')
-    expect(EXERCISE_THEMES.at(-1)?.id).toBe('komplex')
+    expect(EXERCISE_THEMES.some((theme) => theme.id === 'komplex')).toBe(true)
+    expect(EXERCISE_THEMES.at(-1)?.id).toBe('klr-deckungsbeitrag')
     expect(EXERCISE_THEMES.some((theme) => theme.id === 'bewertung-gob')).toBe(true)
     expect(EXERCISE_THEMES.some((theme) => theme.id === 'ag-gewinnverwendung')).toBe(true)
   })

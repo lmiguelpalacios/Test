@@ -924,6 +924,365 @@ export const LERNZETTEL: Lernzettel[] = [
     practiceLabel: 'Analyse-Kennzahlen üben',
     accountNumbers: ['300', '071', '221', '280', '650', '39', '751'],
   },
+  {
+    id: 'klr-grundlagen',
+    title: 'Grundlagen der Kosten- und Leistungsrechnung',
+    kicker: 'KLR · B 1',
+    merksatz:
+      'Rechnungskreis I erfasst Aufwand und Ertrag in der Finanzbuchhaltung. Rechnungskreis II filtert daraus die betrieblichen Kosten und Leistungen. Die vier Begriffspaare trennen Zahlungsstrom, Geldvermögen, Periodenerfolg und betrieblichen Werteverzehr.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Rechnungskreis I (Finanzbuchhaltung)',
+        numerator: 'Erträge − Aufwendungen',
+        denominator: '1',
+        note: 'Ergebnis von Kreis I ist der Unternehmenserfolg der Periode, inklusive neutraler Posten. Konten wie 501, 600, 650 und 751 gehören hierher.',
+      },
+      {
+        kind: 'formula',
+        title: 'Rechnungskreis II (KLR)',
+        numerator: 'Leistungen − Kosten',
+        denominator: '1',
+        note: 'Ergebnis von Kreis II ist das Betriebsergebnis. Nur der betrieblich veranlasste, ordentliche und periodengerechte Werteverzehr zählt als Kosten.',
+      },
+      {
+        kind: 'formula',
+        title: 'Auszahlung, Ausgabe, Aufwand, Kosten',
+        numerator: 'Auszahlung → Ausgabe → Aufwand → Kosten',
+        denominator: '1',
+        note: 'Auszahlung mindert liquide Mittel (280/282). Ausgabe mindert das Geldvermögen (auch Zielkauf auf 44). Aufwand mindert das Reinvermögen in der Periode. Kosten sind betrieblicher, ordentlicher, periodengerechter Werteverzehr.',
+      },
+      {
+        kind: 'formula',
+        title: 'Einzahlung, Einnahme, Ertrag, Leistung',
+        numerator: 'Einzahlung → Einnahme → Ertrag → Leistung',
+        denominator: '1',
+        note: 'Einzahlung erhöht liquide Mittel. Einnahme erhöht das Geldvermögen (auch Zielverkauf auf 240). Ertrag erhöht das Reinvermögen. Leistung ist der betrieblich erstellte Wertzuwachs der Periode.',
+      },
+    ],
+    example: {
+      prompt:
+        'Rohstoffeinkauf 1.200,00 € netto zuzüglich 19 % Vorsteuer auf Ziel. In Kreis I entsteht Aufwand auf 600; in Kreis II wird derselbe Nettobetrag als Fertigungsmaterial zu Kosten. Buchung in der Finanzbuchhaltung:',
+      entries: [
+        {
+          title: 'Zieleinkauf Fertigungsmaterial: 600 und 260 an 44',
+          lines: [
+            { accountNumber: '600', side: 'soll', amountCents: 120_000 },
+            { accountNumber: '260', side: 'soll', amountCents: 22_800 },
+            { accountNumber: '44', side: 'haben', amountCents: 142_800 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Auszahlung und Aufwand gleichsetzen. Der Zieleinkauf auf 44 ist Ausgabe und Aufwand, aber noch keine Auszahlung.',
+      'Jeden Aufwand als Kosten übernehmen. Spenden, periodenfremde Nachzahlungen oder betriebsfremde Verluste bleiben im neutralen Ergebnis.',
+      'Die Vorsteuer 260 als Kosten ansetzen. Kosten entstehen aus dem Nettoaufwand auf 600, die Vorsteuer ist ein durchlaufender Steuerposten.',
+    ],
+    practicePath: '/ueben/themen/klr-grundlagen',
+    practiceLabel: 'KLR-Grundlagen üben',
+    accountNumbers: ['600', '260', '44', '240', '280', '282', '501'],
+  },
+  {
+    id: 'klr-abgrenzung',
+    title: 'Abgrenzungsrechnung und Ergebnistabelle',
+    kicker: 'KLR · B 2',
+    merksatz:
+      'Die Ergebnistabelle trennt Unternehmens-, neutrales und Betriebsergebnis. Neutrale Aufwendungen und Erträge bleiben in der Finanzbuchhaltung. Anderskosten ersetzen Aufwand durch kalkulatorische Kosten, Zusatzkosten kommen ohne Aufwand hinzu. Betriebsergebnis = Leistungen − Kosten.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Betriebsergebnis',
+        numerator: 'Leistungen − Kosten',
+        denominator: '1',
+        note: 'Leistungen umfassen Umsatzerlöse und bewertete Bestandsmehrungen. Kosten umfassen Zweckaufwand plus Anders- und Zusatzkosten. Beispiel: 48.000 − 41.500 = 6.500 € Betriebsergebnis.',
+      },
+      {
+        kind: 'formula',
+        title: 'Unternehmensergebnis aus der Ergebnistabelle',
+        numerator: 'Betriebsergebnis + neutrales Ergebnis',
+        denominator: '1',
+        note: 'Neutrales Ergebnis = neutrale Erträge − neutrale Aufwendungen. Die Summe muss dem Unternehmenserfolg aus Kreis I entsprechen.',
+      },
+      {
+        kind: 'formula',
+        title: 'Anderskosten',
+        numerator: 'kalkulatorische Kosten − entsprechender Aufwand',
+        denominator: '1',
+        note: 'Gleicher Sachverhalt, anderer Betrag: bilanzielle AfA auf 650 gegen kalkulatorische AfA, Zinsaufwand 751 gegen kalkulatorische Zinsen. In der Tabelle steht der Aufwand links, die kalkulatorischen Kosten rechts.',
+      },
+      {
+        kind: 'formula',
+        title: 'Zusatzkosten',
+        numerator: 'kalkulatorische Kosten ohne Aufwand',
+        denominator: '1',
+        note: 'Typisch: kalkulatorischer Unternehmerlohn, Eigenkapitalzinsen, Miete für eigene Räume. Links in der Aufwandsspalte steht 0, rechts der volle kalkulatorische Betrag.',
+      },
+    ],
+    example: {
+      prompt:
+        'Bilanzielle Abschreibung der Maschine 2.400,00 €. In Kreis I ist das Aufwand 650. In der Abgrenzung kann die kalkulatorische AfA als Anderskosten abweichen. Buchung der bilanziellen AfA:',
+      entries: [
+        {
+          title: 'Bilanzielle AfA: 650 an 071',
+          lines: [
+            { accountNumber: '650', side: 'soll', amountCents: 240_000 },
+            { accountNumber: '071', side: 'haben', amountCents: 240_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Neutrale Aufwendungen in die Kostenspalte der Ergebnistabelle übernehmen. Sie gehören ins neutrale Ergebnis, nicht zu den Kosten.',
+      'Anderskosten zusätzlich zum Aufwand addieren. Der Aufwand wird durch den kalkulatorischen Betrag ersetzt, nicht verdoppelt.',
+      'Zusatzkosten in der Finanzbuchhaltung suchen. Unternehmerlohn und Eigenkapitalzinsen haben dort oft kein Aufwandskonto.',
+    ],
+    practicePath: '/ueben/themen/klr-abgrenzung',
+    practiceLabel: 'Abgrenzungsrechnung üben',
+    accountNumbers: ['650', '071', '751', '501'],
+  },
+  {
+    id: 'klr-kostenanalyse',
+    title: 'Kostenanalyse, Break-even und Preisuntergrenzen',
+    kicker: 'KLR · B 3',
+    merksatz:
+      'Die lineare Gesamtkostenfunktion lautet K(x) = Kf + kv · x. Der Break-even liegt, wo der Stückdeckungsbeitrag die Fixkosten trägt. Kurzfristig darf der Preis bis auf kv sinken, langfristig muss er die vollen Stückkosten k decken.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Gesamtkostenfunktion',
+        numerator: 'Kf + kv · x',
+        denominator: '1',
+        note: 'K(x) = Kf + kv · x. Fixkosten Kf bleiben in der Periode konstant, variable Stückkosten kv fallen je Leistungseinheit an. Stückkosten k(x) = K(x) / x = kf + kv.',
+      },
+      {
+        kind: 'formula',
+        title: 'Break-even-Menge',
+        numerator: 'Kf',
+        denominator: 'p − kv',
+        note: 'xBEP = Kf / (p − kv). Der Nenner ist der Stückdeckungsbeitrag. Beispiel: Kf 24.000 €, p 40 €, kv 25 € → xBEP = 24.000 / 15 = 1.600 Stück.',
+      },
+      {
+        kind: 'formula',
+        title: 'Kurzfristige Preisuntergrenze',
+        numerator: 'variable Stückkosten kv',
+        denominator: '1',
+        note: 'Kurzfristige PUG = kv. Solange p > kv, liefert jede zusätzliche Einheit einen positiven Deckungsbeitrag zu den bereits angefallenen Fixkosten.',
+      },
+      {
+        kind: 'formula',
+        title: 'Langfristige Preisuntergrenze',
+        numerator: 'volle Stückkosten k',
+        denominator: '1',
+        note: 'Langfristige PUG = k = K(x) / x. Dauerhaft muss der Preis Fix- und Stückkosten decken, sonst arbeitet das Unternehmen unter Selbstkosten.',
+      },
+      {
+        kind: 'formula',
+        title: 'Beschäftigungsgrad',
+        numerator: 'Ist-Beschäftigung',
+        denominator: 'Plan- bzw. Kapazitätsbeschäftigung',
+        note: 'Beschäftigungsgrad = Istmenge / Planmenge × 100. Beispiel: 1.600 / 2.000 × 100 = 80 %.',
+      },
+    ],
+    example: {
+      prompt:
+        'Hallenmiete 1.200,00 € per Bank. In der Kostenanalyse ist die Miete ein fixer Kostenblock Kf, unabhängig von der Ausbringungsmenge. Buchung in der Finanzbuchhaltung:',
+      entries: [
+        {
+          title: 'Mietzahlung: 670 an 280',
+          lines: [
+            { accountNumber: '670', side: 'soll', amountCents: 120_000 },
+            { accountNumber: '280', side: 'haben', amountCents: 120_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Break-even mit Kf / p rechnen und den Stückdeckungsbeitrag p − kv vergessen.',
+      'Kurzfristige und langfristige Preisuntergrenze vertauschen. Kurzfristig reicht kv, langfristig braucht es die vollen Stückkosten k.',
+      'Sprungfixe Kosten wie durchgehend variabel behandeln. Innerhalb einer Stufe bleiben sie fix, erst die nächste Kapazitätsstufe hebt Kf an.',
+    ],
+    practicePath: '/ueben/themen/klr-kostenanalyse',
+    practiceLabel: 'Kostenanalyse üben',
+    accountNumbers: ['670', '280', '600'],
+  },
+  {
+    id: 'klr-kostenarten-stellen',
+    title: 'Kostenarten, Kostenstellen und BAB',
+    kicker: 'KLR · B 4–5',
+    merksatz:
+      'Einzelkosten lassen sich einem Kostenträger direkt zurechnen, Gemeinkosten laufen über Kostenstellen und BAB-Zuschläge. MGK% = MGK / FM × 100. Herstellkosten der Erzeugung und des Umsatzes unterscheiden sich um die Bestandsänderung. Über- oder Unterdeckung = Ist − Normal.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Materialgemeinkostenzuschlag',
+        numerator: 'Materialgemeinkosten MGK',
+        denominator: 'Fertigungsmaterial FM',
+        note: 'MGK% = MGK / FM × 100. Beispiel: MGK 6.000 €, FM 40.000 € → 15 %. Analog FGK% = FGK / Fertigungslöhne × 100.',
+      },
+      {
+        kind: 'formula',
+        title: 'Herstellkosten der Erzeugung',
+        numerator: 'Materialkosten + Fertigungskosten + Sondereinzelkosten der Fertigung',
+        denominator: '1',
+        note: 'HKE bewertet die in der Periode erzeugte Menge, unabhängig davon, ob sie schon verkauft ist. Materialkosten = FM + MGK, Fertigungskosten = FL + FGK.',
+      },
+      {
+        kind: 'formula',
+        title: 'Herstellkosten des Umsatzes',
+        numerator: 'HKE − Bestandsmehrung + Bestandsminderung',
+        denominator: '1',
+        note: 'HKU bezieht sich auf die verkaufte Menge. Lageraufbau senkt HKU gegenüber HKE, Lagerabbau erhöht HKU. Ohne Bestandsänderung gilt HKE = HKU.',
+      },
+      {
+        kind: 'formula',
+        title: 'Über- und Unterdeckung',
+        numerator: 'Istkosten − Normalkosten',
+        denominator: '1',
+        note: 'Über-/Unterdeckung = Ist − Normal. Positives Ergebnis: Unterdeckung, die Stelle hat mehr verbraucht als verrechnet. Negatives Ergebnis: Überdeckung.',
+      },
+    ],
+    example: {
+      prompt:
+        'Bareinkauf Fertigungsmaterial 2.000,00 € netto zuzüglich 19 % Vorsteuer. FM ist Einzelkosten und geht mit dem Nettobetrag in den BAB; die Vorsteuer bleibt außen vor. Buchung:',
+      entries: [
+        {
+          title: 'Bareinkauf Fertigungsmaterial: 600 und 260 an 280',
+          lines: [
+            { accountNumber: '600', side: 'soll', amountCents: 200_000 },
+            { accountNumber: '260', side: 'soll', amountCents: 38_000 },
+            { accountNumber: '280', side: 'haben', amountCents: 238_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'MGK% mit FM im Zähler und MGK im Nenner bilden. Der Zuschlag teilt Gemeinkosten durch die Zuschlagsgrundlage.',
+      'HKE und HKU gleichsetzen, obwohl sich der Lagerbestand an unfertigen oder fertigen Erzeugnissen geändert hat.',
+      'Bei Ist − Normal das Vorzeichen falsch lesen. Ist über Normal bedeutet Unterdeckung, nicht Überdeckung.',
+    ],
+    practicePath: '/ueben/themen/klr-kostenarten-stellen',
+    practiceLabel: 'Kostenarten und BAB üben',
+    accountNumbers: ['600', '260', '280', '650'],
+  },
+  {
+    id: 'klr-vollkosten',
+    title: 'Vollkostenkalkulation',
+    kicker: 'KLR · B 6.1',
+    merksatz:
+      'Die Zuschlagskalkulation baut vom Fertigungsmaterial über Herstell- und Selbstkosten bis zum Listenpreis. Skonto, Provision und Rabatt werden im Hundert vom jeweils höheren Preis gerechnet. Vorwärts geht von den Kosten zum Preis, rückwärts vom Preis zum Gewinn.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Kalkulationsschema vorwärts',
+        numerator: 'FM + MGK + FL + FGK + SEKF + VwGK + VtGK + SEKV + Gewinnzuschlag',
+        denominator: '1',
+        note: 'Stufen: Materialkosten → Fertigungskosten → Herstellkosten → Selbstkosten → Barverkaufspreis. Danach folgen Skonto, Provision und Rabatt bis zum Listenverkaufspreis.',
+      },
+      {
+        kind: 'formula',
+        title: 'Kundenskonto im Hundert',
+        numerator: 'Barverkaufspreis × 100',
+        denominator: '100 − Skontosatz',
+        note: 'Bei 2 % Skonto ist der Barverkaufspreis 98 % des Zielverkaufspreises. Zielverkaufspreis = Barverkaufspreis × 100 / 98. Beispiel: 9.800 × 100 / 98 = 10.000 €.',
+      },
+      {
+        kind: 'formula',
+        title: 'Vertreterprovision im Hundert',
+        numerator: 'Zielverkaufspreis × 100',
+        denominator: '100 − Provisionssatz',
+        note: 'Die Provision sitzt im höheren Nettoverkaufspreis. Bei 5 % gilt Nettoverkaufspreis = Zielverkaufspreis × 100 / 95.',
+      },
+      {
+        kind: 'formula',
+        title: 'Kundenrabatt im Hundert',
+        numerator: 'Preis nach Provision × 100',
+        denominator: '100 − Rabattsatz',
+        note: 'Der Rabatt wird vom Listenverkaufspreis gerechnet. Bei 10 % gilt Listenverkaufspreis = Nettoverkaufspreis × 100 / 90. Rückwärts läuft dieselbe Kette in umgekehrter Richtung.',
+      },
+    ],
+    example: {
+      prompt:
+        'Zielverkauf 1.000,00 € netto zuzüglich 19 % Umsatzsteuer. Der Nettoerlös auf 501 ist die Leistung, aus der die Vollkostenkalkulation den Listenpreis ableitet. Buchung des Zielverkaufs:',
+      entries: [
+        {
+          title: 'Zielverkauf: 240 an 501 und 480',
+          lines: [
+            { accountNumber: '240', side: 'soll', amountCents: 119_000 },
+            { accountNumber: '501', side: 'haben', amountCents: 100_000 },
+            { accountNumber: '480', side: 'haben', amountCents: 19_000 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Skonto, Provision oder Rabatt vom niedrigeren Preis aufschlagen statt im Hundert vom höheren Preis herunterzurechnen.',
+      'Sondereinzelkosten der Fertigung in den FGK-Zuschlag mischen. SEKF werden dem Träger direkt zugerechnet.',
+      'Vor- und Nachkalkulation vertauschen. Vorkalkulation plant mit Normalzuschlägen, Nachkalkulation prüft mit Istwerten.',
+    ],
+    practicePath: '/ueben/themen/klr-vollkosten',
+    practiceLabel: 'Vollkostenkalkulation üben',
+    accountNumbers: ['240', '501', '480', '600', '6003'],
+  },
+  {
+    id: 'klr-deckungsbeitrag',
+    title: 'Deckungsbeitragsrechnung',
+    kicker: 'KLR · B 6.2',
+    merksatz:
+      'Der Stückdeckungsbeitrag ist db = p − kv und zeigt, was eine Einheit zur Deckung der Fixkosten beiträgt. Am Engpass zählt db je Engpasseinheit. Ein Zusatzauftrag bei freier Kapazität lohnt, sobald db positiv ist. Make-or-Buy vergleicht Eigenfertigung und Fremdbezug über die kritische Menge.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Stückdeckungsbeitrag',
+        numerator: 'p − kv',
+        denominator: '1',
+        note: 'db = p − kv. Der Gesamtdeckungsbeitrag ist DB = db · x bzw. Umsatz − variable Kosten. Beispiel: p 40 €, kv 25 € → db = 15 €.',
+      },
+      {
+        kind: 'formula',
+        title: 'Engpassbezogener Deckungsbeitrag',
+        numerator: 'Stückdeckungsbeitrag db',
+        denominator: 'Engpassverbrauch je Stück',
+        note: 'Engpassrang = db / Engpasseinheit, etwa Maschinenminuten. Zuerst fertigen, was je knapper Minute den höchsten Deckungsbeitrag bringt.',
+      },
+      {
+        kind: 'formula',
+        title: 'Zusatzauftrag bei freier Kapazität',
+        numerator: 'Preis des Zusatzauftrags − kv',
+        denominator: '1',
+        note: 'Liegt freie Kapazität vor und ist db > 0, erhöht der Zusatzauftrag das Betriebsergebnis. Fixkosten fallen ohnehin an und bleiben in der Entscheidung außen vor.',
+      },
+      {
+        kind: 'formula',
+        title: 'Make-or-Buy: kritische Menge',
+        numerator: 'Kf der Eigenfertigung',
+        denominator: 'Fremdbezugspreis − kv der Eigenfertigung',
+        note: 'x_krit = Kf / (p_fremd − kv). Unterhalb der kritischen Menge ist Fremdbezug günstiger, oberhalb die Eigenfertigung, sofern p_fremd > kv.',
+      },
+    ],
+    example: {
+      prompt:
+        'Bareinkauf Fertigungsmaterial 800,00 € netto zuzüglich 19 % Vorsteuer. Der Nettobetrag gehört zu den variablen Kosten kv und mindert damit den Deckungsbeitrag. Buchung:',
+      entries: [
+        {
+          title: 'Variables Fertigungsmaterial: 600 und 260 an 280',
+          lines: [
+            { accountNumber: '600', side: 'soll', amountCents: 80_000 },
+            { accountNumber: '260', side: 'soll', amountCents: 15_200 },
+            { accountNumber: '280', side: 'haben', amountCents: 95_200 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Produkte am Engpass nach dem höchsten Stückdeckungsbeitrag reihen statt nach db je Engpasseinheit.',
+      'Beim Zusatzauftrag mit freien Kapazitäten die Fixkosten anteilig abziehen und so einen positiven Deckungsbeitrag verwerfen.',
+      'Make-or-Buy nur über kv vergleichen und die sprungfixen Kosten der Eigenfertigung in der kritischen Menge vergessen.',
+    ],
+    practicePath: '/ueben/themen/klr-deckungsbeitrag',
+    practiceLabel: 'Deckungsbeitragsrechnung üben',
+    accountNumbers: ['600', '260', '280', '501'],
+  },
 ]
 
 const ACCOUNT_NUMBERS = new Set(chartOfAccounts.map((account) => account.number))

@@ -4,6 +4,7 @@ import type { UnifiedLearningTask } from '../../types/unified-task'
 import { toUnifiedLearningTask } from '../toUnified'
 import { CATALOG_EXERCISES as BASE_CATALOG_EXERCISES } from './exercises.generated'
 import { WAVE1_CATALOG_EXERCISES } from './exercises.wave1'
+import { WAVE2_CATALOG_EXERCISES } from './exercises.wave2'
 import { isKeyReadySolution, keyReadySolutionKind } from './keyReady'
 import { LT_THEME_MAP } from './lt-theme-map'
 import { EXERCISE_THEMES, type ExerciseTheme } from './themes'
@@ -17,7 +18,14 @@ import type {
 } from './types'
 import { isTaxLineAccount } from '../../accounting/vat'
 
-export { EXERCISE_THEME_COUNT, EXERCISE_THEMES, type ExerciseTheme } from './themes'
+export {
+  EXERCISE_THEME_COUNT,
+  EXERCISE_THEMES,
+  isKlrThemeId,
+  KLR_THEME_IDS,
+  type ExerciseTheme,
+  type KlrThemeId,
+} from './themes'
 export {
   EXERCISE_DIFFICULTY_LABELS,
   EXERCISE_TYPE_LABELS,
@@ -40,10 +48,11 @@ export {
 } from './keyReady'
 export { LT_THEME_MAP } from './lt-theme-map'
 
-/** Basis-Katalog plus Welle-1-Erweiterung (ohne ID-Duplikate). */
+/** Basis-Katalog plus Welle-1- und Welle-2-Erweiterung (ohne ID-Duplikate). */
 export const CATALOG_EXERCISES: CatalogExercise[] = [
   ...BASE_CATALOG_EXERCISES,
   ...WAVE1_CATALOG_EXERCISES,
+  ...WAVE2_CATALOG_EXERCISES,
 ]
 
 export interface PracticeTask extends UnifiedLearningTask {

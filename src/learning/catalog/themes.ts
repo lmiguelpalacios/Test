@@ -101,6 +101,70 @@ export const EXERCISE_THEMES: ExerciseTheme[] = [
     targetRange: '10-16',
     order: 13,
   },
+  {
+    id: 'klr-grundlagen',
+    title: 'KLR-Grundlagen (B 1)',
+    description:
+      'Rechnungskreis I (FiBu) vs. II (KLR) und die vier Begriffspaare Auszahlung/Ausgabe/Aufwand/Kosten sowie Einzahlung/Einnahme/Ertrag/Leistung.',
+    targetRange: '5-8',
+    order: 14,
+  },
+  {
+    id: 'klr-abgrenzung',
+    title: 'Abgrenzungsrechnung (B 2)',
+    description:
+      'Ergebnistabelle: Unternehmens-, Neutrales und Betriebsergebnis; neutrale Aufwendungen/Erträge; Anders- und Zusatzkosten.',
+    targetRange: '5-8',
+    order: 15,
+  },
+  {
+    id: 'klr-kostenanalyse',
+    title: 'Kostenanalyse (B 3)',
+    description:
+      'Fixe, variable und sprungfixe Kosten, Stückkosten, Gesamtkostenfunktion, Break-even, Beschäftigungsgrad und Preisuntergrenzen.',
+    targetRange: '5-8',
+    order: 16,
+  },
+  {
+    id: 'klr-kostenarten-stellen',
+    title: 'Kostenarten & Kostenstellen / BAB (B 4–5)',
+    description:
+      'Einzel- und Gemeinkosten, BAB-Zuschlagssätze, Herstellkosten der Erzeugung/des Umsatzes sowie Kostenüber- und -unterdeckung.',
+    targetRange: '5-8',
+    order: 17,
+  },
+  {
+    id: 'klr-vollkosten',
+    title: 'Vollkostenkalkulation (B 6.1)',
+    description:
+      'Industriekalkulation vorwärts, rückwärts und differenziert inkl. Skonto/Provision/Rabatt im Hundert sowie Vor-/Nachkalkulation.',
+    targetRange: '5-8',
+    order: 18,
+  },
+  {
+    id: 'klr-deckungsbeitrag',
+    title: 'Deckungsbeitragsrechnung (B 6.2)',
+    description:
+      'Ein- und mehrstufige DB-Rechnung, Zusatzauftrag bei freier Kapazität, Engpassreihenfolge und Make-or-Buy.',
+    targetRange: '5-8',
+    order: 19,
+  },
 ]
+
+/** Themen-IDs des Kapitels B (Kosten- und Leistungsrechnung). */
+export const KLR_THEME_IDS = [
+  'klr-grundlagen',
+  'klr-abgrenzung',
+  'klr-kostenanalyse',
+  'klr-kostenarten-stellen',
+  'klr-vollkosten',
+  'klr-deckungsbeitrag',
+] as const
+
+export type KlrThemeId = (typeof KLR_THEME_IDS)[number]
+
+export function isKlrThemeId(themeId: string): themeId is KlrThemeId {
+  return (KLR_THEME_IDS as readonly string[]).includes(themeId)
+}
 
 export const EXERCISE_THEME_COUNT = EXERCISE_THEMES.length

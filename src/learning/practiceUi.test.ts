@@ -83,6 +83,7 @@ describe('Übungs-UI Abschluss und Kennzahlen', () => {
     expect(html).toContain(`0/${kennzahlen.total} abgeschlossen`)
     expect(html).toContain('href="/ueben/abschluss"')
     expect(html).toContain('href="/ueben/kennzahlen"')
+    expect(html).toContain('href="/ueben/klr"')
   })
 
   it('zählt abgeschlossene Abschluss- und Kennzahlenaufgaben', () => {
