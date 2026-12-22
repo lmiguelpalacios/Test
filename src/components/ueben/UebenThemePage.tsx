@@ -12,9 +12,12 @@ import {
   EXERCISE_DIFFICULTY_LABELS,
   EXERCISE_TYPE_LABELS,
   filterPracticeTasks,
+  isKlrThemeId,
   VAT_MODE_LABELS,
   type ExerciseType,
 } from '../../learning/catalog'
+import { getLernzettel } from '../../learning/lernzettel'
+import { UEBEN_KLR_PATH } from '../../learning/uebenHub'
 import { UstFilter } from './UstFilter'
 import { ustSearch, useUstFilter } from './ustFilterState'
 import { statusLabel } from '../../learning/catalogStatus'
@@ -41,16 +44,19 @@ export function UebenThemePage() {
     [learning.progress],
   )
 
+  const isKlr = isKlrThemeId(themeId)
+  const effectiveVatMode = isKlr ? 'alle' : vatMode
+
   const rows = useMemo(() => {
     if (!summary) return []
     return filterPracticeTasks(summary.tasks, {
       difficulty,
       exerciseType,
-      vatMode,
+      vatMode: effectiveVatMode,
       includeCompleted: hideCompleted ? false : true,
       progressById,
     })
-  }, [summary, difficulty, exerciseType, vatMode, hideCompleted, progressById])
+  }, [summary, difficulty, exerciseType, effectiveVatMode, hideCompleted, progressById])
 
   if (!summary) {
     return <Navigate to="/ueben" replace />
@@ -59,6 +65,9 @@ export function UebenThemePage() {
   const typesInTheme = [
     ...new Set(summary.tasks.map((task) => task.exerciseType)),
   ] as ExerciseType[]
+  const sheet = isKlr ? getLernzettel(themeId) : undefined
+  const backPath = isKlr ? UEBEN_KLR_PATH : `/ueben/buchungssaetze${ustSearch(vatMode)}`
+  const backLabel = isKlr ? 'Zur KLR-Übersicht' : 'Alle Buchungsthemen'
 
   return (
     <div className="page-stack">
@@ -67,16 +76,23 @@ export function UebenThemePage() {
         title={summary.theme.title}
         subtitle={`${summary.taskCount} Aufgaben · ${summary.completedCount} abgeschlossen · ${summary.keyReadyCount} schlüsselreif`}
         actions={
-          <Link to={`/ueben/buchungssaetze${ustSearch(vatMode)}`} className="btn btn-secondary">
+          <Link to={backPath} className="btn btn-secondary">
             <ArrowLeft size={16} aria-hidden />
-            Alle Buchungsthemen
+            {backLabel}
           </Link>
         }
       />
 
       <p className="panel-note">{summary.theme.description}</p>
+      {sheet ? (
+        <p className="panel-note">
+          <Link to={`/lernen/${themeId}`} className="text-link">
+            Lernzettel {sheet.title}
+          </Link>
+        </p>
+      ) : null}
 
-      <UstFilter value={vatMode} onChange={setVatMode} />
+      {isKlr ? null : <UstFilter value={vatMode} onChange={setVatMode} />}
 
       {!hasFullCatalog ? (
         <UpgradeCallout
@@ -142,7 +158,7 @@ export function UebenThemePage() {
                 <th>Aufgabe</th>
                 <th>Typ</th>
                 <th>Stufe</th>
-                <th>USt</th>
+                {isKlr ? null : <th>USt</th>}
                 <th>Status</th>
                 <th>Fortschritt</th>
               </tr>
@@ -169,14 +185,16 @@ export function UebenThemePage() {
                           {task.title}
                         </span>
                       )}
-                      <div className="muted" style={{ fontSize: '0.85em' }}>
-                        {task.amountKind}
-                      </div>
+                      {isKlr ? null : (
+                        <div className="muted" style={{ fontSize: '0.85em' }}>
+                          {task.amountKind}
+                        </div>
+                      )}
                       <CatalogLockBadge categoryId={themeId} taskId={task.id} />
                     </td>
                     <td>{EXERCISE_TYPE_LABELS[task.exerciseType]}</td>
                     <td>{EXERCISE_DIFFICULTY_LABELS[task.difficulty]}</td>
-                    <td>{VAT_MODE_LABELS[task.vatMode]}</td>
+                    {isKlr ? null : <td>{VAT_MODE_LABELS[task.vatMode]}</td>}
                     <td>{statusLabel(task.validationStatus)}</td>
                     <td>
                       {progress?.completed ? (
@@ -198,7 +216,7 @@ export function UebenThemePage() {
               })}
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="muted">
+                  <td colSpan={isKlr ? 5 : 6} className="muted">
                     Keine Aufgaben für diese Filter.
                   </td>
                 </tr>
