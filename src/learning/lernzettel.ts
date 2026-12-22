@@ -1598,6 +1598,266 @@ export const LERNZETTEL: Lernzettel[] = [
     practiceLabel: 'Kapitalerhöhung üben',
     accountNumbers: ['280', '300', '31'],
   },
+  {
+    id: 'beschaffung-strategien',
+    title: 'Beschaffung: Strategien und Bezugskalkulation',
+    kicker: 'Beschaffung · A 1',
+    merksatz:
+      'Beschaffung wählt zwischen Einzel-, Vorrats- und fertigungssynchroner Belieferung sowie zwischen Single/Multiple und Global/Local Sourcing. Der quantitative Angebotsvergleich folgt der Bezugskette Listeneinkaufspreis → Zieleinkaufspreis → Bareinkaufspreis → Einstandspreis; qualitative Kriterien fasst die Nutzwertanalyse in gewichtete Punkte.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Bezugskalkulation (Einstandspreis)',
+        numerator: 'Bareinkaufspreis + Bezugskosten',
+        denominator: '1',
+        note: 'Listeneinkaufspreis − Liefererrabatt = Zieleinkaufspreis − Liefererskonto = Bareinkaufspreis. Bezugskosten (Fracht, Verpackung, Zoll) addieren zum Einstandspreis/Bezugspreis.',
+      },
+      {
+        kind: 'formula',
+        title: 'Nutzwertanalyse',
+        numerator: 'Σ (Punkte × Gewicht)',
+        denominator: '1',
+        note: 'Gewichte müssen 100 % ergeben. Der Lieferant mit dem höchsten Nutzwert gewinnt unter den gesetzten Kriterien.',
+      },
+      {
+        kind: 'formula',
+        title: 'Beschaffungsstrategien',
+        numerator: 'Einzel · Vorrat · JIT/JIS',
+        denominator: 'Single/Multiple · Global/Local',
+        note: 'Fertigungssynchron (Just-in-Time/Sequence) vermeidet Abnehmerlager, braucht aber verlässliche Lieferanten. Single Sourcing senkt Preise, erhöht Abhängigkeit.',
+      },
+    ],
+    example: {
+      prompt:
+        'Bareinkauf von Rohstoffen 10.584,00 € netto zuzüglich 19 % Vorsteuer und 240,00 € Fracht (netto) auf Ziel. Aktivierung der Bezugskosten im Wareneinkauf:',
+      entries: [
+        {
+          title: 'Wareneinkauf mit Bezugskosten auf Ziel',
+          lines: [
+            { accountNumber: '600', side: 'soll', amountCents: 1_082_400 },
+            { accountNumber: '260', side: 'soll', amountCents: 205_656 },
+            { accountNumber: '44', side: 'haben', amountCents: 1_288_056 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Skonto vom Listeneinkaufspreis statt vom Zieleinkaufspreis rechnen.',
+      'Bezugskosten vergessen oder doppelt zur Umsatzsteuer des Warenwerts zählen.',
+      'Nutzwertanalyse nur über den Preis entscheiden und Gewichte ignorieren.',
+    ],
+    practicePath: '/ueben/themen/beschaffung-strategien',
+    practiceLabel: 'Beschaffungsstrategien üben',
+    accountNumbers: ['600', '260', '44', '280'],
+  },
+  {
+    id: 'beschaffung-instrumente-lager',
+    title: 'ABC/XYZ, Bestellmenge und Lagerkennzahlen',
+    kicker: 'Beschaffung · A 2–A 3',
+    merksatz:
+      'ABC sortiert nach Verbrauchswert, XYZ nach Verbrauchsregelmäßigkeit. Der Meldebestand sichert die Versorgung bis zur Nachlieferung. Die Andler-Formel bestimmt die kostenminimale Bestellmenge. Lagerkennzahlen nutzen das kaufmännische Jahr mit 360 Tagen und den durchschnittlichen Lagerbestand (AB + EB) / 2.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Meldebestand (Bestellpunkt)',
+        numerator: 'Tagesverbrauch × Wiederbeschaffungszeit + Sicherheitsbestand',
+        denominator: '1',
+        note: 'Unterschreitet der Bestand den Meldebestand, wird nachbestellt. Der Sicherheitsbestand puffert Unsicherheit.',
+      },
+      {
+        kind: 'formula',
+        title: 'Optimale Bestellmenge (Andler)',
+        numerator: '√(200 · M · K_b / (p · i))',
+        denominator: '1',
+        note: 'M = Jahresbedarf, K_b = bestellfixe Kosten, p = Einstandspreis je Stück, i = Lagerzinssatz als Prozentzahl (z. B. 18 für 18 %). Die 200-Variante gehört zur Prozentform.',
+      },
+      {
+        kind: 'formula',
+        title: 'Lagerkennzahlen (360 Tage)',
+        numerator: '(AB + EB) / 2 · Umschlag · Lagerdauer',
+        denominator: '360 / Umschlagshäufigkeit',
+        note: 'Umschlagshäufigkeit = Jahresverbrauch / durchschnittlicher Lagerbestand. Lagerdauer = 360 / Umschlagshäufigkeit. Lagerzinsen = durchschnittlicher Lagerbestand · Lagerzinssatz.',
+      },
+    ],
+    example: {
+      prompt:
+        'Wareneinkauf auf Lager 4.800,00 € netto zuzüglich 19 % Vorsteuer per Bank:',
+      entries: [
+        {
+          title: 'Vorratseinkauf',
+          lines: [
+            { accountNumber: '600', side: 'soll', amountCents: 480_000 },
+            { accountNumber: '260', side: 'soll', amountCents: 91_200 },
+            { accountNumber: '280', side: 'haben', amountCents: 571_200 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Bei Andler i als Dezimalzahl (0,18) in die 200-Formel stecken — dann stimmt die Wurzel nicht.',
+      'Lagerdauer mit 365 statt 360 Tagen rechnen, obwohl die Aufgabe das kaufmännische Jahr verlangt.',
+      'Durchschnittlichen Lagerbestand als AB allein statt (AB + EB) / 2 ansetzen.',
+    ],
+    practicePath: '/ueben/themen/beschaffung-instrumente-lager',
+    practiceLabel: 'Lager & Bestellmenge üben',
+    accountNumbers: ['600', '260', '280'],
+  },
+  {
+    id: 'marketing-marktforschung',
+    title: 'Absatzmarketing und Marktforschung',
+    kicker: 'Marketing · C 1–C 2',
+    merksatz:
+      'Auf dem Käufermarkt überwiegt das Angebot, auf dem Verkäufermarkt die Nachfrage. Der Marketing-Mix bündelt die 4 P. Marktforschung unterscheidet Primärerhebung (Befragung, Beobachtung, Experiment, Panel) und Sekundärnutzung vorhandener Daten. Marktpotenzial, Marktvolumen, Ausschöpfungsgrad sowie absoluter und relativer Marktanteil messen die Marktposition.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Absoluter Marktanteil',
+        numerator: 'eigener Umsatz',
+        denominator: 'Marktvolumen',
+        note: 'Ergebnis · 100 ergibt Prozent. Der relative Marktanteil teilt den eigenen Marktanteil durch den des stärksten Konkurrenten (ohne × 100).',
+      },
+      {
+        kind: 'formula',
+        title: 'Ausschöpfungsgrad',
+        numerator: 'Marktvolumen',
+        denominator: 'Marktpotenzial',
+        note: 'Zeigt, welcher Anteil des potenziellen Marktes bereits realisiert ist (· 100 für Prozent).',
+      },
+      {
+        kind: 'formula',
+        title: 'Marketing-Mix (4 P)',
+        numerator: 'Product · Price · Place · Promotion',
+        denominator: '1',
+        note: 'Produkt-, Preis-, Distributions- und Kommunikationspolitik greifen ineinander.',
+      },
+    ],
+    example: {
+      prompt:
+        'Zielverkauf fertiger Erzeugnisse 4.800,00 € netto zuzüglich 19 % Umsatzsteuer:',
+      entries: [
+        {
+          title: 'Umsatz auf Ziel',
+          lines: [
+            { accountNumber: '240', side: 'soll', amountCents: 571_200 },
+            { accountNumber: '501', side: 'haben', amountCents: 480_000 },
+            { accountNumber: '480', side: 'haben', amountCents: 91_200 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Marktvolumen und Marktpotenzial vertauschen.',
+      'Relativen Marktanteil mit × 100 als Prozent ausweisen, obwohl die Aufgabe das Verhältnis verlangt.',
+      'Primär- und Sekundärforschung verwechseln: vorhandene Studien sind sekundär.',
+    ],
+    practicePath: '/ueben/themen/marketing-marktforschung',
+    practiceLabel: 'Marktforschung üben',
+    accountNumbers: ['240', '501', '480'],
+  },
+  {
+    id: 'marketing-produkt-preis',
+    title: 'Produkt- und Preispolitik',
+    kicker: 'Marketing · C 3–C 4',
+    merksatz:
+      'Der Produktlebenszyklus und die BCG-Matrix steuern das Portfolio (Question Marks, Stars, Cash Cows, Poor Dogs). Produktpolitik umfasst Innovation, Variation, Differenzierung, Diversifikation und Elimination; Sortimentsbreite und -tiefe beschreiben das Angebot. Preisstrategien reichen von Skimming und Penetration bis zur Preisdifferenzierung. Die Preiselastizität misst die Mengenreaktion — oft als Betrag |ε|.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Preiselastizität (Betrag)',
+        numerator: '|% Mengenänderung|',
+        denominator: '|% Preisänderung|',
+        note: 'Bezogen auf den Ausgangswert. |ε| > 1 elastisch, |ε| < 1 unelastisch. In Aufgaben klar angeben, ob Betrag oder Vorzeichen gefordert ist.',
+      },
+      {
+        kind: 'formula',
+        title: 'BCG-Felder',
+        numerator: 'relativer Marktanteil × Marktwachstum',
+        denominator: 'hoch/niedrig',
+        note: 'Star: hoch/hoch. Cash Cow: hoch/niedrig. Question Mark: niedrig/hoch. Poor Dog: niedrig/niedrig.',
+      },
+      {
+        kind: 'formula',
+        title: 'Skimming vs. Penetration',
+        numerator: 'hoher Einführungspreis → später senken',
+        denominator: 'niedriger Einführungspreis → Marktanteil',
+        note: 'Skimming schöpft Zahlungsbereitschaft ab; Penetration baut schnell Volumen auf.',
+      },
+    ],
+    example: {
+      prompt:
+        'Barverkauf 1.200,00 € netto zuzüglich 19 % Umsatzsteuer:',
+      entries: [
+        {
+          title: 'Barverkauf',
+          lines: [
+            { accountNumber: '280', side: 'soll', amountCents: 142_800 },
+            { accountNumber: '501', side: 'haben', amountCents: 120_000 },
+            { accountNumber: '480', side: 'haben', amountCents: 22_800 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Bei der Elastizität Nenner und Zähler vertauschen oder auf den neuen statt auf den Ausgangswert beziehen.',
+      'Cash Cow und Star vertauschen (Wachstum vs. Marktanteil).',
+      'Differenzierung (Varianten) mit Diversifikation (neue Felder/Märkte) verwechseln.',
+    ],
+    practicePath: '/ueben/themen/marketing-produkt-preis',
+    practiceLabel: 'Produkt & Preis üben',
+    accountNumbers: ['280', '501', '480'],
+  },
+  {
+    id: 'marketing-distribution-kommunikation',
+    title: 'Distributions- und Kommunikationspolitik',
+    kicker: 'Marketing · C 5–C 6',
+    merksatz:
+      'Direkter Absatz verzichtet auf Handelsstufen; indirekter Absatz nutzt Absatzmittler. Der Kostenvergleich Reisender vs. Handelsvertreter liefert einen kritischen Umsatz. Kommunikationspolitik umfasst Werbung, Sales Promotion, Product Placement, Influencer Marketing, Sponsoring und PR; AIDA beschreibt die Werbewirkung. E-Commerce-Kennzahlen sind TKP und Conversion Rate.',
+    rules: [
+      {
+        kind: 'formula',
+        title: 'Kritischer Umsatz Reisender / Handelsvertreter',
+        numerator: 'Fixgehalt_Reisender',
+        denominator: 'Provisionssatz_HV − Provisionssatz_Reisender',
+        note: 'Beispiel: 48.000 + 0,02x = 0,08x → x = 800.000 €. Darunter oft der Reisende teurer, darüber der Handelsvertreter.',
+      },
+      {
+        kind: 'formula',
+        title: 'Tausenderkontaktpreis (TKP)',
+        numerator: 'Werbekosten',
+        denominator: 'Reichweite',
+        note: 'TKP = Werbekosten / Reichweite × 1.000. Vergleicht die Kosten je 1.000 Kontakte.',
+      },
+      {
+        kind: 'formula',
+        title: 'Conversion Rate',
+        numerator: 'Bestellungen',
+        denominator: 'Besucher',
+        note: 'Ergebnis · 100 ergibt Prozent. Misst, welcher Anteil der Besucher bestellt.',
+      },
+    ],
+    example: {
+      prompt:
+        'Werbekosten (Anzeigen) 3.600,00 € netto zuzüglich 19 % Vorsteuer per Bank:',
+      entries: [
+        {
+          title: 'Werbeaufwand',
+          lines: [
+            { accountNumber: '687', side: 'soll', amountCents: 360_000 },
+            { accountNumber: '260', side: 'soll', amountCents: 68_400 },
+            { accountNumber: '280', side: 'haben', amountCents: 428_400 },
+          ],
+        },
+      ],
+    },
+    pitfalls: [
+      'Beim kritischen Umsatz Fixgehalt und Provisionssätze vertauschen.',
+      'TKP ohne × 1.000 berechnen oder Reichweite mit Klicks verwechseln.',
+      'AIDA-Reihenfolge durcheinanderbringen (Attention → Interest → Desire → Action).',
+    ],
+    practicePath: '/ueben/themen/marketing-distribution-kommunikation',
+    practiceLabel: 'Distribution & Kommunikation üben',
+    accountNumbers: ['687', '260', '280'],
+  },
 ]
 
 const ACCOUNT_NUMBERS = new Set(chartOfAccounts.map((account) => account.number))

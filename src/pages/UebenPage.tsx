@@ -7,6 +7,7 @@ import { UebenKennzahlenHub } from '../components/ueben/UebenKennzahlenHub'
 import { KennzahlenExercisePage } from '../components/ueben/KennzahlenExercisePage'
 import { UebenKlrHub } from '../components/ueben/UebenKlrHub'
 import { UebenInvestitionHub } from '../components/ueben/UebenInvestitionHub'
+import { UebenBeschaffungMarketingHub } from '../components/ueben/UebenBeschaffungMarketingHub'
 import { UebenThemaVorschlagen } from '../components/ueben/UebenThemaVorschlagen'
 import { UebenThemePage } from '../components/ueben/UebenThemePage'
 import { UebenTaskPage as CatalogTaskPage } from '../components/ueben/UebenTaskPage'
@@ -46,6 +47,10 @@ export function UebenKlrPage() {
 
 export function UebenInvestitionFinanzierungPage() {
   return <UebenInvestitionHub />
+}
+
+export function UebenBeschaffungMarketingPage() {
+  return <UebenBeschaffungMarketingHub />
 }
 
 export function UebenThemaVorschlagenPage() {
