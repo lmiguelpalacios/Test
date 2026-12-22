@@ -1456,7 +1456,7 @@ export const LERNZETTEL: Lernzettel[] = [
         title: '40-%–90-%-Korridor',
         numerator: 'Grundmietzeit',
         denominator: 'betriebsgewöhnliche Nutzungsdauer',
-        note: 'Im Korridor > 40 % bis ≤ 90 % ohne Spezialleasing bleibt das wirtschaftliche Eigentum typischerweise beim Leasinggeber.',
+        note: 'Vollamortisation ohne besondere Kauf-/Verlängerungsoption: Im Korridor ≥ 40 % bis ≤ 90 % (auch bei genau 40 % und genau 90 %) bleibt das wirtschaftliche Eigentum typischerweise beim Leasinggeber. Bei < 40 % oder > 90 % bzw. Spezialleasing typischerweise beim Leasingnehmer.',
       },
       {
         kind: 'formula',

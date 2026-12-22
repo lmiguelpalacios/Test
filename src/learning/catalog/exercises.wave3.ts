@@ -469,9 +469,9 @@ export const WAVE3_CATALOG_EXERCISES: CatalogExercise[] = [
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
     prompt:
-      'Nach der steuerlichen 40-%–90-%-Regel zur Zuordnung des wirtschaftlichen Eigentums: Wann liegt das Leasingobjekt typischerweise beim Leasingnehmer?',
+      'Vollamortisations-Leasing ohne besondere Kauf-/Verlängerungsoption und ohne Spezialleasing. Nach der steuerlichen 40-%–90-%-Regel: Wann liegt das Leasingobjekt typischerweise beim Leasingnehmer?',
     explanation:
-      'Liegt die Grundmietzeit zwischen mehr als 40 % und höchstens 90 % der betriebsgewöhnlichen Nutzungsdauer und fehlen Sonderregeln (z. B. Spezialleasing), bleibt das wirtschaftliche Eigentum beim Leasinggeber. Unter ≤ 40 % oder über 90 % bzw. bei Spezialleasing kann das wirtschaftliche Eigentum dem Leasingnehmer zuzurechnen sein — in der Schulpraxis: außerhalb des 40–90-%-Korridors bzw. bei Spezialleasing oft Leasingnehmer.',
+      'Im Korridor ≥ 40 % bis ≤ 90 % der betriebsgewöhnlichen Nutzungsdauer bleibt das wirtschaftliche Eigentum beim Leasinggeber (auch bei genau 40 % und genau 90 %). Erst bei Grundmietzeit < 40 % oder > 90 % (bzw. bei Spezialleasing) erfolgt die Zurechnung typischerweise zum Leasingnehmer.',
     sourceRef: 'FibuFlow originär · WG BW Kap. E 3 · wirtschaftliche Eigentum',
     relevantAccounts: [],
     expectedChoice: {
@@ -485,11 +485,12 @@ export const WAVE3_CATALOG_EXERCISES: CatalogExercise[] = [
         {
           id: 'b',
           label:
-            'Typischerweise, wenn die Grundmietzeit ≤ 40 % oder > 90 % der betriebsgewöhnlichen Nutzungsdauer beträgt (bzw. bei Spezialleasing) — nicht im 40–90-%-Korridor ohne Sonderfall.',
+            'Typischerweise, wenn die Grundmietzeit < 40 % oder > 90 % der betriebsgewöhnlichen Nutzungsdauer beträgt (bzw. bei Spezialleasing) — nicht im Korridor ≥ 40 % bis ≤ 90 %.',
         },
         {
           id: 'c',
-          label: 'Nur wenn die Grundmietzeit genau 50 % der Nutzungsdauer beträgt.',
+          label:
+            'Typischerweise, wenn die Grundmietzeit ≥ 40 % bis ≤ 90 % der betriebsgewöhnlichen Nutzungsdauer beträgt.',
         },
         {
           id: 'd',
@@ -556,19 +557,19 @@ export const WAVE3_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-fl-05',
     themeId: 'fin-leasing-innen',
-    title: 'Kapazitätserweiterungseffekt (vereinfacht)',
+    title: 'Kapazitätserweiterungseffekt (Lohmann-Ruchti)',
     difficulty: 'mittel',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
     prompt:
-      'Vereinfachter Lohmann-Ruchti-Effekt: Eine Anlage kostet 40.000,00 € und wird linear über 4 Jahre auf Restwert 0 € abgeschrieben (10.000,00 € je Jahr). Die AfA-Gegenwerte werden sofort in identische Anlagen reinvestiert. Nach Ablauf von genau 4 Jahren stehen rechnerisch wie viele Anlagen bereit (Ausgangsanlage mitgezählt), wenn jedes Jahr genau eine volle Anlage nachgekauft werden kann, sobald 40.000,00 € angesammelt sind? Hinweis: In t = 1…3 reichen die kumulierten AfA-Beträge noch nicht für einen Kauf; in t = 4 entsteht die erste Ersatz-/Zusatzanlage aus 40.000 €. Für diese Schulaufgabe gilt: Ausgangsanlage + 1 Nachkauf = ?',
+      'Lohmann-Ruchti / Kapazitätserweiterung: Zu Beginn von Jahr 1 stehen 4 identische Ausgangsmaschinen bereit. Jede kostet AK = 40.000,00 €, Nutzungsdauer n = 4 Jahre, Restwert = 0 €, lineare AfA = 10.000,00 € je Maschine und Jahr. Die AfA-Gegenwerte werden am jeweiligen Jahresende sofort in baugleiche Maschinen reinvestiert, sobald 40.000,00 € angesammelt sind. Wie viele Maschinen sind zu Beginn von Jahr 2 betriebsbereit?',
     explanation:
-      'Nach vier Jahren sind 4 · 10.000 = 40.000 € AfA-Gegenwerte angesammelt — genau der Preis einer weiteren Anlage. Zusammen mit der noch genutzten Ausgangsanlage stehen rechnerisch 2 Anlagen bereit. (Der volle periodische Expansionseffekt mit unterjährigen Käufen geht darüber hinaus; hier gilt die explizite Aufgabenannahme.)',
-    sourceRef: 'FibuFlow originär · WG BW Kap. E 4 · Lohmann-Ruchti vereinfacht',
+      'Am Ende von Jahr 1 fallen 4 · 10.000,00 € = 40.000,00 € AfA-Gegenwerte an — genau der Preis einer zusätzlichen baugleichen Maschine. Die 4 Ausgangsmaschinen haben dann noch 3 Jahre Restnutzungsdauer und bleiben betriebsbereit. Zusammen mit der neuen Maschine stehen zu Beginn von Jahr 2 daher 5 Maschinen bereit.',
+    sourceRef: 'FibuFlow originär · WG BW Kap. E 4 · Lohmann-Ruchti',
     relevantAccounts: [],
-    expectedNumeric: { value: 2, unit: 'Anlagen', tolerance: 0, decimals: 0 },
+    expectedNumeric: { value: 5, unit: 'Maschinen', tolerance: 0, decimals: 0 },
   }),
   choice({
     id: 'ex-fl-06',
