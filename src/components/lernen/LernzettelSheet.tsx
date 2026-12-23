@@ -84,15 +84,20 @@ export function LernzettelSheet({
   const formulaOnly = sheet.rules.every(isFormulaRule)
 
   return (
-    <article className="lernzettel" aria-labelledby={`lernzettel-${sheet.id}`}>
+    <article
+      className="lernzettel"
+      id={`lernzettel-${sheet.id}`}
+      tabIndex={-1}
+      aria-labelledby={`lernzettel-${sheet.id}-heading`}
+    >
       <header className="lernzettel-head">
         <p className="lernzettel-kicker">{sheet.kicker}</p>
         {showTitle ? (
-          <h2 id={`lernzettel-${sheet.id}`} className="lernzettel-title">
+          <h2 id={`lernzettel-${sheet.id}-heading`} className="lernzettel-title">
             {sheet.title}
           </h2>
         ) : (
-          <h2 id={`lernzettel-${sheet.id}`} className="visually-hidden">
+          <h2 id={`lernzettel-${sheet.id}-heading`} className="visually-hidden">
             {sheet.title}
           </h2>
         )}
@@ -101,7 +106,11 @@ export function LernzettelSheet({
         ) : null}
       </header>
 
-      <section className="lernzettel-block lernzettel-merksatz">
+      <section
+        className="lernzettel-block lernzettel-merksatz"
+        id={`lernzettel-${sheet.id}-merksatz`}
+        tabIndex={-1}
+      >
         <h3>Kernaussage / Merksatz</h3>
         <p>{sheet.merksatz}</p>
       </section>
@@ -112,7 +121,12 @@ export function LernzettelSheet({
           {sheet.diagrams.map((diagramId) => {
             const DiagramComponent = DIAGRAMS[diagramId]
             return (
-              <figure key={diagramId} className="lernzettel-diagram">
+              <figure
+                key={diagramId}
+                id={`diagram-${diagramId}`}
+                className="lernzettel-diagram"
+                tabIndex={-1}
+              >
                 <DiagramComponent />
                 <figcaption>{DIAGRAM_CAPTIONS[diagramId]}</figcaption>
               </figure>
@@ -124,8 +138,8 @@ export function LernzettelSheet({
       <section className="lernzettel-block">
         <h3>{formulaOnly ? 'Regeln und Formeln' : 'Regeln und Buchungsschema'}</h3>
         <ul className="lernzettel-rules">
-          {sheet.rules.map((rule) => (
-            <li key={rule.title}>
+          {sheet.rules.map((rule, index) => (
+            <li key={rule.title} id={`rule-${sheet.id}-${index}`} tabIndex={-1}>
               <p className="lernzettel-rule-title">{rule.title}</p>
               <RuleSchema rule={rule} />
               {rule.note ? <p className="lernzettel-note">{rule.note}</p> : null}
@@ -134,7 +148,7 @@ export function LernzettelSheet({
         </ul>
       </section>
 
-      <section className="lernzettel-block">
+      <section className="lernzettel-block" id={`lernzettel-${sheet.id}-beispiel`} tabIndex={-1}>
         <h3>Konkretes Beispiel</h3>
         <p className="lernzettel-example-prompt">{sheet.example.prompt}</p>
         <div className="lernzettel-entries">
@@ -144,7 +158,11 @@ export function LernzettelSheet({
         </div>
       </section>
 
-      <section className="lernzettel-block lernzettel-pitfalls">
+      <section
+        className="lernzettel-block lernzettel-pitfalls"
+        id={`lernzettel-${sheet.id}-stolperfallen`}
+        tabIndex={-1}
+      >
         <h3>Typische Stolperfallen</h3>
         <ul>
           {sheet.pitfalls.map((item) => (

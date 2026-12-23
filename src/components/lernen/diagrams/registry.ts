@@ -37,6 +37,19 @@ export const DIAGRAMS: Record<LernzettelDiagramId, ComponentType> = {
   'beschaffung-abc': BeschaffungAbc,
 }
 
+export const DIAGRAM_TITLES: Record<LernzettelDiagramId, string> = {
+  'klr-break-even': 'Break-even-Diagramm mit Erlösgerade, Fixkosten und Gesamtkosten',
+  'klr-relativer-db': 'Stückdeckungsbeitrag und relativer Deckungsbeitrag je Engpassstunde',
+  'inv-kritische-menge': 'Kostenvergleich zweier Anlagen mit kritischer Menge',
+  'marketing-plz': 'Produktlebenszyklus mit Umsatz- und Gewinnkurve',
+  'marketing-bcg': 'BCG-Matrix nach Marktwachstum und relativem Marktanteil',
+  'fin-darlehensarten': 'Annuitäten-, Abzahlungs- und Fälligkeitsdarlehen',
+  'fin-leasing-korridor': 'Leasing-Korridor 40 bis 90 Prozent der Nutzungsdauer',
+  'ag-organigramm': 'Organigramm der Aktiengesellschaft mit Hauptversammlung, Aufsichtsrat und Vorstand',
+  'ja-strukturbilanz': 'Strukturbilanz mit Goldener Bilanzregel und Anlagendeckungsgrad',
+  'beschaffung-abc': 'ABC-Analyse mit Lorenzkurve',
+}
+
 export const DIAGRAM_CAPTIONS: Record<LernzettelDiagramId, string> = {
   'klr-break-even':
     'Break-even-Point: Erlösgerade schneidet die Gesamtkosten. Links Verlustzone, rechts Gewinnzone.',
@@ -47,7 +60,7 @@ export const DIAGRAM_CAPTIONS: Record<LernzettelDiagramId, string> = {
   'marketing-plz':
     'Produktlebenszyklus: Umsatz und Gewinn über Einführung, Wachstum, Reife, Sättigung und Degeneration.',
   'marketing-bcg':
-    'BCG-Matrix: Stars investieren, Question Marks selektieren, Cash Cows abschöpfen, Poor Dogs desinvestieren.',
+    'BCG-Matrix: relativer Marktanteil von niedrig links nach hoch rechts, Marktwachstum von niedrig unten nach hoch oben. Question Marks selektieren, Stars investieren, Poor Dogs desinvestieren, Cash Cows abschöpfen.',
   'fin-darlehensarten':
     'Annuitäten-, Abzahlungs- und Fälligkeitsdarlehen im Jahresvergleich: gestapelte Zins- und Tilgungsanteile.',
   'fin-leasing-korridor':

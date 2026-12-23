@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { LernzettelSheet } from '../LernzettelSheet'
 import { LERNZETTEL, getLernzettel, type LernzettelDiagramId } from '../../../learning/lernzettel'
 import { DIAGRAM_CAPTIONS, DIAGRAMS, LERNZETTEL_DIAGRAM_IDS } from './index'
+import { BCG_FIELDS, BCG_X_AXIS, BCG_Y_AXIS } from './MarketingBcg'
 
 const VALID_IDS = new Set<string>(LERNZETTEL_DIAGRAM_IDS)
 
@@ -88,6 +89,71 @@ describe('Lernzettel-Diagramme', () => {
     expect(DIAGRAM_CAPTIONS['ag-organigramm']).toMatch(/§ 111 AktG/)
     expect(DIAGRAM_CAPTIONS['ag-organigramm']).toMatch(/§ 76 AktG/)
     expect(DIAGRAM_CAPTIONS['ag-organigramm']).not.toMatch(/§ 95 AktG/)
+  })
+
+  it('zeichnet die BCG-Achsen nach BW-WGW mit niedrig links und hoch rechts', () => {
+    expect(BCG_X_AXIS.left).toBe('niedrig')
+    expect(BCG_X_AXIS.right).toBe('hoch')
+    expect(BCG_Y_AXIS.bottom).toBe('niedrig')
+    expect(BCG_Y_AXIS.top).toBe('hoch')
+    expect(BCG_FIELDS.find((field) => field.quadrant === 'top-left')).toMatchObject({
+      title: 'Question Mark',
+      x: 168,
+      y: 78,
+    })
+    expect(BCG_FIELDS.find((field) => field.quadrant === 'top-right')).toMatchObject({
+      title: 'Star',
+      x: 392,
+      y: 78,
+    })
+    expect(BCG_FIELDS.find((field) => field.quadrant === 'bottom-left')).toMatchObject({
+      title: 'Poor Dog',
+      x: 168,
+      y: 214,
+    })
+    expect(BCG_FIELDS.find((field) => field.quadrant === 'bottom-right')).toMatchObject({
+      title: 'Cash Cow',
+      x: 392,
+      y: 214,
+    })
+
+    const html = renderDiagram('marketing-bcg')
+    expect(html).toContain('Relativer Marktanteil')
+    expect(html).toContain('Marktwachstum')
+    expect(html).toContain('niedrig')
+    expect(html).toContain('hoch')
+    expect(html).toMatch(/waagerechte Achse zeigt den relativen Marktanteil von niedrig links nach hoch rechts/)
+    expect(html).toMatch(/senkrechte Achse zeigt das Marktwachstum von niedrig unten nach hoch oben/)
+    expect(html).not.toMatch(/hoch ← → niedrig/)
+    expect(html).not.toMatch(/von hoch nach niedrig/)
+    expect(html).toContain('data-quadrant="top-left"')
+    expect(html).toContain('data-x="168"')
+    expect(html).toContain('data-y="78"')
+    expect(html).toContain('data-quadrant="top-right"')
+    expect(html).toContain('data-x="392"')
+    expect(html).toContain('data-quadrant="bottom-left"')
+    expect(html).toContain('data-y="214"')
+    expect(html).toContain('data-quadrant="bottom-right"')
+
+    const topLeft = html.slice(
+      html.indexOf('data-quadrant="top-left"'),
+      html.indexOf('data-quadrant="top-right"'),
+    )
+    const topRight = html.slice(
+      html.indexOf('data-quadrant="top-right"'),
+      html.indexOf('data-quadrant="bottom-left"'),
+    )
+    const bottomLeft = html.slice(
+      html.indexOf('data-quadrant="bottom-left"'),
+      html.indexOf('data-quadrant="bottom-right"'),
+    )
+    const bottomRight = html.slice(html.indexOf('data-quadrant="bottom-right"'))
+    expect(topLeft).toContain('Question Mark')
+    expect(topRight).toContain('Star')
+    expect(bottomLeft).toContain('Poor Dog')
+    expect(bottomRight).toContain('Cash Cow')
+    expect(DIAGRAM_CAPTIONS['marketing-bcg']).toMatch(/niedrig links nach hoch rechts/)
+    expect(DIAGRAM_CAPTIONS['marketing-bcg']).toMatch(/niedrig unten nach hoch oben/)
   })
 
   it('zeigt Diagramme im Lernzettel nach dem Merksatz', () => {

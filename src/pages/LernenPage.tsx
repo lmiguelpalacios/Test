@@ -1,10 +1,11 @@
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react'
 import { DemoBanner } from '../components/DemoBanner'
 import { PageHeader } from '../components/PageHeader'
 import { LernzettelOverview } from '../components/lernen/LernzettelOverview'
 import { LernzettelSheet } from '../components/lernen/LernzettelSheet'
+import { LernenSearch } from '../components/search/LernenSearch'
 import { useAccounting } from '../accounting/AccountingContext'
 import {
   CatalogLockBadge,
@@ -31,6 +32,7 @@ export function LernenOverviewPage() {
         title="Lernzettel-Sammlung"
         subtitle="Merksätze, Buchungsschemata und Beispiele zu den Grundlagen der Buchhaltung"
       />
+      <LernenSearch />
       <LernzettelOverview />
     </div>
   )
@@ -38,9 +40,23 @@ export function LernenOverviewPage() {
 
 export function LernenTopicPage() {
   const { topicId = '' } = useParams()
+  const location = useLocation()
   const { learning, persistWarning, vatEnabled } = useAccounting()
   const { hasFullCatalog, canOpenCatalogTask, freeOpens } = useEntitlement()
   const sheet = getLernzettel(topicId)
+
+  useEffect(() => {
+    if (!sheet) return
+    const hash = location.hash.replace(/^#/, '')
+    const targetId = hash || `lernzettel-${sheet.id}`
+    const frame = window.requestAnimationFrame(() => {
+      const node = document.getElementById(targetId) ?? document.getElementById(`lernzettel-${sheet.id}`)
+      if (!node) return
+      node.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      if (node instanceof HTMLElement) node.focus({ preventScroll: true })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [sheet, location.hash])
   const area = useMemo(
     () => getTopicArea(topicId, vatEnabled, learning),
     [topicId, vatEnabled, learning],
@@ -64,6 +80,7 @@ export function LernenTopicPage() {
             </Link>
           }
         />
+        <LernenSearch />
         <LernzettelSheet sheet={sheet} showTitle={false} />
       </div>
     )
