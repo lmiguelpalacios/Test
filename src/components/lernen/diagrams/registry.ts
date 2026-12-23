@@ -53,7 +53,7 @@ export const DIAGRAM_CAPTIONS: Record<LernzettelDiagramId, string> = {
   'fin-leasing-korridor':
     '40-%–90-%-Korridor: im Band typischerweise Zurechnung beim Leasinggeber, außerhalb beim Leasingnehmer.',
   'ag-organigramm':
-    'HV wählt den Aufsichtsrat (§§ 119, 95 AktG); der Aufsichtsrat bestellt und überwacht den Vorstand (§ 76 AktG).',
+    'HV wählt den Aufsichtsrat (§ 101 AktG); der Aufsichtsrat bestellt (§ 84 AktG) und überwacht (§ 111 AktG) den Vorstand, der die Gesellschaft leitet (§ 76 AktG).',
   'ja-strukturbilanz':
     'Strukturbilanz: Anlagendeckungsgrad I über Eigenkapital, Grad II und Goldene Bilanzregel über EK plus langfristiges FK.',
   'beschaffung-abc':

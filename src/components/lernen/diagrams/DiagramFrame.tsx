@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 
 export function DiagramFrame({
   id,
@@ -13,8 +13,9 @@ export function DiagramFrame({
   viewBox: string
   children: ReactNode
 }) {
-  const titleId = `${id}-title`
-  const descId = `${id}-desc`
+  const reactId = useId()
+  const titleId = `${id}-title-${reactId}`
+  const descId = `${id}-desc-${reactId}`
 
   return (
     <svg

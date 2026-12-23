@@ -5,7 +5,7 @@ export function AgOrganigramm() {
     <DiagramFrame
       id="ag-organigramm"
       title="Organigramm der Aktiengesellschaft mit Hauptversammlung, Aufsichtsrat und Vorstand"
-      desc="Die Hauptversammlung nach Paragraph 119 AktG wählt den Aufsichtsrat nach Paragraph 95 AktG. Der Aufsichtsrat bestellt und überwacht den Vorstand nach Paragraph 76 AktG. Der Vorstand leitet die Gesellschaft."
+      desc="Die Hauptversammlung wählt die Anteilseignervertreter im Aufsichtsrat (§ 101 AktG). Der Aufsichtsrat bestellt den Vorstand (§ 84 AktG) und überwacht ihn (§ 111 AktG). Der Vorstand leitet die Gesellschaft eigenverantwortlich (§ 76 AktG)."
       viewBox="0 0 640 360"
     >
       <rect x="0" y="0" width="640" height="360" fill="var(--bg-elevated)" />
@@ -21,7 +21,7 @@ export function AgOrganigramm() {
         Hauptversammlung
       </text>
       <text x="320" y="112" fill="var(--text)" fontFamily={diagramFont} fontSize="12" textAnchor="middle">
-        Grundlagen · § 119 AktG
+        wählt Aufsichtsrat · § 101 AktG
       </text>
 
       <line x1="320" y1="128" x2="320" y2="156" stroke="var(--text-muted)" strokeWidth="1.6" />
@@ -35,13 +35,13 @@ export function AgOrganigramm() {
         Aufsichtsrat
       </text>
       <text x="320" y="216" fill="var(--text)" fontFamily={diagramFont} fontSize="12" textAnchor="middle">
-        Kontrolle · § 95 AktG
+        Überwachung · § 111 AktG
       </text>
 
       <line x1="320" y1="232" x2="320" y2="260" stroke="var(--text-muted)" strokeWidth="1.6" />
       <polygon points="320,268 314,258 326,258" fill="var(--text-muted)" />
       <text x="332" y="254" fill="var(--text-muted)" fontFamily={diagramFont} fontSize="11">
-        bestellt & überwacht
+        bestellt · § 84 AktG
       </text>
 
       <rect x="170" y="272" width="300" height="64" rx="10" fill="var(--bg-muted)" stroke="var(--border-strong)" strokeWidth="1.6" />

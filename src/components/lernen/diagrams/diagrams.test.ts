@@ -71,6 +71,25 @@ describe('Lernzettel-Diagramme', () => {
     expect(html).toContain('Tilgung')
   })
 
+  it('zeigt im AG-Organigramm die korrekten AktG-Paragraphen', () => {
+    const html = renderDiagram('ag-organigramm')
+    expect(html).toContain('§ 101 AktG')
+    expect(html).toContain('§ 111 AktG')
+    expect(html).toContain('§ 84 AktG')
+    expect(html).toContain('§ 76 AktG')
+    expect(html).toContain('Überwachung · § 111 AktG')
+    expect(html).toContain('wählt Aufsichtsrat · § 101 AktG')
+    expect(html).toContain('bestellt · § 84 AktG')
+    expect(html).toContain('Leitung · § 76 AktG')
+    expect(html).not.toContain('§ 95 AktG')
+    expect(html).not.toContain('Kontrolle · § 95')
+    expect(DIAGRAM_CAPTIONS['ag-organigramm']).toMatch(/§ 101 AktG/)
+    expect(DIAGRAM_CAPTIONS['ag-organigramm']).toMatch(/§ 84 AktG/)
+    expect(DIAGRAM_CAPTIONS['ag-organigramm']).toMatch(/§ 111 AktG/)
+    expect(DIAGRAM_CAPTIONS['ag-organigramm']).toMatch(/§ 76 AktG/)
+    expect(DIAGRAM_CAPTIONS['ag-organigramm']).not.toMatch(/§ 95 AktG/)
+  })
+
   it('zeigt Diagramme im Lernzettel nach dem Merksatz', () => {
     const sheet = getLernzettel('klr-kostenanalyse')!
     const html = renderToStaticMarkup(
