@@ -52,6 +52,8 @@ export function kennzahlenHint(task: KennzahlenExercise): string {
       'Diese Strukturkennzahl zeigt den Anteil kurzfristig gebundenen Vermögens. Vergleiche den kurzfristigen Vermögensblock mit der Bilanzsumme und runde auf eine Nachkommastelle.',
     leverage:
       'Beim Leverage vergleichst du die Verzinsung des gesamten Kapitals mit dem Kreditzins. Liegt die Gesamtrentabilität über dem Zinssatz, verstärkt Fremdkapital die Rendite der Eigentümer.',
+    max_darlehen:
+      'Gesucht ist der zusätzliche Kreditspielraum, bis die Eigenkapitalquote auf den Zielwert sinkt. Halte das Eigenkapital fest, lies die heutige Bilanzsumme und rechne in Euro mit zwei Nachkommastellen.',
   }
   return conceptual[task.kennzahl]
 }
@@ -74,6 +76,7 @@ export type KennzahlId =
   | 'anlagenintensitaet'
   | 'umlaufintensitaet'
   | 'leverage'
+  | 'max_darlehen'
 
 export type KennzahlUnit = 'prozent' | 'euro'
 
@@ -227,6 +230,14 @@ export const KENNZAHL_FORMULAS: Record<KennzahlId, KennzahlFormula> = {
     expression:
       'Positiver Leverage, wenn Gesamtkapitalrentabilität > Fremdkapitalzinssatz; dann steigt die Eigenkapitalrentabilität mit dem Verschuldungsgrad',
   },
+  max_darlehen: {
+    id: 'max_darlehen',
+    title: 'Maximale zusätzliche Darlehensaufnahme',
+    numerator: 'Eigenkapital / Ziel-Eigenkapitalquote − Gesamtkapital',
+    denominator: 'kein Quotient',
+    unit: 'euro',
+    expression: 'D = EK / Ziel-EK-Quote − Gesamtkapital',
+  },
 }
 
 export interface KennzahlenExercise {
@@ -361,6 +372,7 @@ function formulaChoicesFor(id: KennzahlId): { id: KennzahlId; label: string }[] 
     anlagenintensitaet: ['umlaufintensitaet', 'eigenkapitalquote'],
     umlaufintensitaet: ['anlagenintensitaet', 'liquiditaet_3'],
     leverage: ['gesamtkapitalrentabilitaet', 'eigenkapitalrentabilitaet'],
+    max_darlehen: ['eigenkapitalquote', 'verschuldungsgrad'],
   }
   const ordered = [distractors[id][0]!, id, distractors[id][1]!]
   return ordered.map((choice) => ({
@@ -925,6 +937,161 @@ export const KENNZAHLEN_EXERCISES: KennzahlenExercise[] = [
     numeratorCents: 1_200_000,
     denominatorCents: 8_000_000,
   }),
+  buildExercise({
+    id: 'kz-17',
+    title: 'Anlagendeckungsgrad I und II',
+    difficulty: 'mittel',
+    kennzahl: 'deckungsgrad_b',
+    prompt:
+      'Rhein GmbH: Anlagevermögen 50.000,00 €, Eigenkapital 30.000,00 €, langfristiges Fremdkapital 42 = 40.000,00 €. Berechne den Anlagendeckungsgrad II in Prozent. Zur Einordnung: Anlagendeckung I nutzt nur das Eigenkapital, Anlagendeckung II zusätzlich das langfristige Fremdkapital.',
+    explanation:
+      'Anlagendeckungsgrad II = (Eigenkapital + langfristiges Fremdkapital) / Anlagevermögen × 100 = (30.000,00 + 40.000,00) / 50.000,00 × 100 = 140,0 %. Anlagendeckung I wäre 30.000 / 50.000 × 100 = 60,0 % und läge unter 100 %.',
+    interpretation:
+      '140 % Anlagendeckung II: Anlagevermögen ist durch Eigenkapital und langfristiges Fremdkapital gedeckt. Die enge goldene Bilanzregel (nur Eigenkapital) ist mit 60 % Anlagendeckung I nicht erfüllt.',
+    interpretationChoices: [
+      {
+        id: 'weit',
+        label:
+          'Anlagendeckung II über 100 %: langfristiges Kapital deckt das Anlagevermögen; Anlagendeckung I allein reicht nicht.',
+      },
+      {
+        id: 'eng',
+        label: 'Schon das Eigenkapital allein deckt das Anlagevermögen vollständig.',
+      },
+      {
+        id: 'kurz',
+        label: 'Das Anlagevermögen wird überwiegend mit kurzfristigen Schulden finanziert.',
+      },
+    ],
+    expectedInterpretationId: 'weit',
+    bilanz: {
+      aktiva: [
+        line('071', 5_000_000),
+        line('221', 1_500_000),
+        line('240', 1_000_000),
+        line('280', 1_200_000),
+        line('282', 300_000),
+      ],
+      passiva: [line('300', 3_000_000), line('42', 4_000_000), line('44', 2_000_000)],
+      anlagevermoegenCents: 5_000_000,
+      umlaufvermoegenCents: 4_000_000,
+      eigenkapitalCents: 3_000_000,
+      fremdkapitalCents: 6_000_000,
+      langfristigesFremdkapitalCents: 4_000_000,
+      kurzfristigeVerbindlichkeitenCents: 2_000_000,
+      fluessigeMittelCents: 1_500_000,
+      forderungenCents: 1_000_000,
+    },
+    numeratorCents: 7_000_000,
+    denominatorCents: 5_000_000,
+  }),
+  buildExercise({
+    id: 'kz-18',
+    title: 'Umsatzrentabilität der Main AG',
+    difficulty: 'leicht',
+    kennzahl: 'umsatzrentabilitaet',
+    prompt:
+      'Main AG: Jahresüberschuss 18.400,00 €, Umsatzerlöse 501 = 230.000,00 €. Berechne die Umsatzrentabilität in Prozent. Eine Nachkommastelle.',
+    explanation:
+      'Umsatzrentabilität = Jahresüberschuss / Umsatzerlöse × 100 = 18.400,00 / 230.000,00 × 100 = 8,0 %. Von 1 € Umsatz bleiben 8 Cent Jahresüberschuss.',
+    interpretation:
+      '8 % Umsatzrendite heißt: Nach allen Aufwendungen bleiben 8 Cent je Euro Umsatz als Jahresüberschuss.',
+    interpretationChoices: [
+      {
+        id: 'marge',
+        label: '8 Cent Gewinn je Euro Umsatz.',
+      },
+      {
+        id: 'ek',
+        label: 'Die Kennzahl teilt den Gewinn durch das Eigenkapital.',
+      },
+      {
+        id: 'liq',
+        label: 'Die Kennzahl misst die Barliquidität.',
+      },
+    ],
+    expectedInterpretationId: 'marge',
+    bilanz: {
+      aktiva: [
+        line('087', 6_000_000),
+        line('221', 2_400_000),
+        line('240', 1_600_000),
+        line('280', 1_500_000),
+        line('282', 500_000),
+      ],
+      passiva: [line('300', 7_200_000), line('42', 2_800_000), line('44', 2_000_000)],
+      anlagevermoegenCents: 6_000_000,
+      umlaufvermoegenCents: 6_000_000,
+      eigenkapitalCents: 7_200_000,
+      fremdkapitalCents: 4_800_000,
+      langfristigesFremdkapitalCents: 2_800_000,
+      kurzfristigeVerbindlichkeitenCents: 2_000_000,
+      fluessigeMittelCents: 2_000_000,
+      forderungenCents: 1_600_000,
+    },
+    guv: {
+      ertraege: [line('501', 23_000_000)],
+      aufwendungen: [
+        line('608', 14_000_000),
+        line('670', 3_160_000),
+        line('63', 4_000_000),
+      ],
+      umsatzCents: 23_000_000,
+      zinsaufwandCents: 0,
+      jahresueberschussCents: 1_840_000,
+    },
+    numeratorCents: 1_840_000,
+    denominatorCents: 23_000_000,
+  }),
+  buildExercise({
+    id: 'kz-19',
+    title: 'Maximale zusätzliche Darlehensaufnahme',
+    difficulty: 'schwer',
+    kennzahl: 'max_darlehen',
+    prompt:
+      'Donau AG: Eigenkapital 80.000,00 €, Gesamtkapital 200.000,00 €. Die Eigenkapitalquote soll nicht unter 30 % fallen. Ermittle die maximale zusätzliche Darlehensaufnahme in Euro (zwei Nachkommastellen, Toleranz ±0,01). Das Eigenkapital bleibt unverändert.',
+    explanation:
+      'D = EK / Ziel-EK-Quote − Gesamtkapital = 80.000,00 / 0,30 − 200.000,00 = 266.666,67 − 200.000,00 = 66.666,67 €. Mehr zusätzliches Fremdkapital würde die Eigenkapitalquote unter 30 % drücken.',
+    interpretation:
+      'Höchstens 66.666,67 € zusätzliches Darlehen sind möglich, wenn die Eigenkapitalquote 30 % nicht unterschreiten soll. Darüber sinkt die Quote, weil nur das Gesamtkapital steigt.',
+    interpretationChoices: [
+      {
+        id: 'spielraum',
+        label:
+          'Bis zu diesem Betrag darf zusätzlich Fremdkapital aufgenommen werden, ohne die Ziel-EK-Quote zu unterschreiten.',
+      },
+      {
+        id: 'tilgung',
+        label: 'Der Betrag ist die notwendige Tilgung, um die Quote zu erreichen.',
+      },
+      {
+        id: 'gewinn',
+        label: 'Der Betrag entspricht dem Jahresüberschuss, der thesauriert werden muss.',
+      },
+    ],
+    expectedInterpretationId: 'spielraum',
+    bilanz: {
+      aktiva: [
+        line('071', 12_000_000),
+        line('221', 3_000_000),
+        line('240', 2_500_000),
+        line('280', 2_000_000),
+        line('282', 500_000),
+      ],
+      passiva: [line('300', 8_000_000), line('42', 7_000_000), line('44', 5_000_000)],
+      anlagevermoegenCents: 12_000_000,
+      umlaufvermoegenCents: 8_000_000,
+      eigenkapitalCents: 8_000_000,
+      fremdkapitalCents: 12_000_000,
+      langfristigesFremdkapitalCents: 7_000_000,
+      kurzfristigeVerbindlichkeitenCents: 5_000_000,
+      fluessigeMittelCents: 2_500_000,
+      forderungenCents: 2_500_000,
+    },
+    numeratorCents: 6_666_667,
+    denominatorCents: 100,
+    expectedEuro: 80_000 / 0.3 - 200_000,
+  }),
 ]
 
 export function getKennzahlenExercise(id: string): KennzahlenExercise | undefined {
@@ -975,7 +1142,7 @@ export function evaluateKennzahlenExercise(
     return checkResult(
       false,
       isEuro
-        ? 'Noch nicht richtig. Prüfe Jahresüberschuss, Abschreibungen und Rückstellungsveränderung (Toleranz ±0,01 €).'
+        ? 'Noch nicht richtig. Prüfe die eingesetzten Bilanz- und GuV-Größen und runde auf zwei Nachkommastellen (Toleranz ±0,01 €).'
         : 'Noch nicht richtig. Prüfe Zähler und Nenner in der Mini-Bilanz bzw. GuV und runde auf eine Nachkommastelle (Toleranz ±0,1).',
       '',
       [],

@@ -1,9 +1,11 @@
 import type { LearningState } from '../types/learning'
 import { ABSCHLUSS_EXERCISES } from './abschlussExercises'
 import {
+  ABITUR_THEME_IDS,
   BESCHAFFUNG_MARKETING_THEME_IDS,
   buildPracticeCatalog,
   INV_FIN_THEME_IDS,
+  isAbiturThemeId,
   isBeschaffungMarketingThemeId,
   isInvFinThemeId,
   isKlrThemeId,
@@ -19,6 +21,7 @@ export const UEBEN_KENNZAHLEN_PATH = '/ueben/kennzahlen'
 export const UEBEN_KLR_PATH = '/ueben/klr'
 export const UEBEN_INVESTITION_FINANZIERUNG_PATH = '/ueben/investition-finanzierung'
 export const UEBEN_BESCHAFFUNG_MARKETING_PATH = '/ueben/beschaffung-marketing'
+export const UEBEN_ABITUR_PATH = '/ueben/abitur'
 export const UEBEN_THEMA_VORSCHLAGEN_PATH = '/ueben/thema-vorschlagen'
 export const UEBEN_GENERATOR_PATH = '/ueben/generator'
 
@@ -44,6 +47,7 @@ export type UebenHubCategoryId =
   | 'klr'
   | 'investition-finanzierung'
   | 'beschaffung-marketing'
+  | 'abitur'
   | 'thema-vorschlagen'
 
 export interface UebenHubCategory {
@@ -111,6 +115,15 @@ export const UEBEN_HUB_CATEGORIES: UebenHubCategory[] = [
     statusLabel: 'Aufgaben bereit',
   },
   {
+    id: 'abitur',
+    title: 'Original-Abituraufgaben (BWL BW)',
+    description:
+      'Ausgewählte Teilaufgaben aus schriftlichen Abiturprüfungen im Fach BWL am Wirtschaftsgymnasium Baden-Württemberg (Profil Wirtschaft).',
+    path: UEBEN_ABITUR_PATH,
+    status: 'ready',
+    statusLabel: 'Aufgaben bereit',
+  },
+  {
     id: 'thema-vorschlagen',
     title: 'Thema vorschlagen',
     description:
@@ -141,6 +154,10 @@ export function isBeschaffungMarketingPracticeTask(task: PracticeTask): boolean 
   return isBeschaffungMarketingThemeId(task.themeId)
 }
 
+export function isAbiturPracticeTask(task: PracticeTask): boolean {
+  return isAbiturThemeId(task.themeId)
+}
+
 export function listAbschlussPracticeTasks(): PracticeTask[] {
   return buildPracticeCatalog().filter(isAbschlussPracticeTask)
 }
@@ -167,6 +184,14 @@ export function listBeschaffungMarketingPracticeTasks(): PracticeTask[] {
 
 export function listBeschaffungMarketingTaskIds(): string[] {
   return listBeschaffungMarketingPracticeTasks().map((task) => task.id)
+}
+
+export function listAbiturPracticeTasks(): PracticeTask[] {
+  return buildPracticeCatalog().filter(isAbiturPracticeTask)
+}
+
+export function listAbiturTaskIds(): string[] {
+  return listAbiturPracticeTasks().map((task) => task.id)
 }
 
 export function countCompleted(
@@ -253,6 +278,19 @@ export function beschaffungMarketingHubCounts(learning: LearningState): {
   }
 }
 
+export function abiturHubCounts(learning: LearningState): {
+  total: number
+  completed: number
+  themeCount: number
+} {
+  const ids = listAbiturTaskIds()
+  return {
+    total: ids.length,
+    completed: countCompletedIds(ids, learning),
+    themeCount: ABITUR_THEME_IDS.length,
+  }
+}
+
 export function hubCategoriesWithProgress(
   learning: LearningState,
 ): UebenHubCategory[] {
@@ -261,6 +299,7 @@ export function hubCategoriesWithProgress(
   const klr = klrHubCounts(learning)
   const invFin = invFinHubCounts(learning)
   const beschaffungMarketing = beschaffungMarketingHubCounts(learning)
+  const abitur = abiturHubCounts(learning)
   return UEBEN_HUB_CATEGORIES.map((category) => {
     if (category.id === 'abschluss') {
       return {
@@ -292,6 +331,12 @@ export function hubCategoriesWithProgress(
         statusLabel: `${beschaffungMarketing.completed}/${beschaffungMarketing.total} abgeschlossen`,
       }
     }
+    if (category.id === 'abitur') {
+      return {
+        ...category,
+        statusLabel: `${abitur.completed}/${abitur.total} abgeschlossen`,
+      }
+    }
     return category
   })
 }
@@ -318,6 +363,10 @@ export function practiceProgressTarget(taskId: string): { title?: string; path: 
   )
   if (beschaffungMarketing) {
     return { title: beschaffungMarketing.title, path: practiceTaskPath(beschaffungMarketing) }
+  }
+  const abitur = listAbiturPracticeTasks().find((task) => task.id === taskId)
+  if (abitur) {
+    return { title: abitur.title, path: practiceTaskPath(abitur) }
   }
   return { path: `/ueben/aufgaben/${taskId}` }
 }

@@ -237,6 +237,14 @@ export const EXERCISE_THEMES: ExerciseTheme[] = [
     targetRange: '5-8',
     order: 30,
   },
+  {
+    id: 'abitur-bwl-bw',
+    title: 'Original-Abituraufgaben (BWL BW)',
+    description:
+      'Ausgewählte BWL-Teilaufgaben schriftlicher Abiturprüfungen am Wirtschaftsgymnasium Baden-Württemberg: KLR, Investition, Finanzierung, AG, Bewertung und Kennzahlen.',
+    targetRange: '18-22',
+    order: 31,
+  },
 ]
 
 /** Themen-IDs des Kapitels B (Kosten- und Leistungsrechnung). */
@@ -288,12 +296,22 @@ export function isBeschaffungMarketingThemeId(
   return (BESCHAFFUNG_MARKETING_THEME_IDS as readonly string[]).includes(themeId)
 }
 
+/** Themen-ID der Original-Abituraufgaben BWL (Wirtschaftsgymnasium BW). */
+export const ABITUR_THEME_IDS = ['abitur-bwl-bw'] as const
+
+export type AbiturThemeId = (typeof ABITUR_THEME_IDS)[number]
+
+export function isAbiturThemeId(themeId: string): themeId is AbiturThemeId {
+  return (ABITUR_THEME_IDS as readonly string[]).includes(themeId)
+}
+
 /** Themen, die nicht unter „Buchungssätze“ erscheinen (eigene Hub-Bereiche). */
 export function isNonBookingHubThemeId(themeId: string): boolean {
   return (
     isKlrThemeId(themeId) ||
     isInvFinThemeId(themeId) ||
-    isBeschaffungMarketingThemeId(themeId)
+    isBeschaffungMarketingThemeId(themeId) ||
+    isAbiturThemeId(themeId)
   )
 }
 
