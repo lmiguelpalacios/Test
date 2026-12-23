@@ -53,8 +53,9 @@ export function UebenAbiturHub() {
         <p className="learn-prose">
           Die Aufgaben greifen Teilaufgaben aus schriftlichen Abiturprüfungen im Fach
           Betriebswirtschaftslehre am Wirtschaftsgymnasium Baden-Württemberg auf. Die
-          Sachverhalte sind neu formuliert und decken Kosten- und Leistungsrechnung,
-          Investition, Finanzierung, die Aktiengesellschaft, Bewertung und Kennzahlen ab.
+          Sachverhalte nutzen die geprüften Originalzahlen und decken Kosten- und
+          Leistungsrechnung, Investition, Finanzierung, die Aktiengesellschaft,
+          Bewertung und Kennzahlen ab.
         </p>
         <ul className="unit-list">
           {ABITUR_THEME_IDS.map((themeId) => (

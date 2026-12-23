@@ -18,25 +18,48 @@ function choice(
 
 const THEME = 'abitur-bwl-bw'
 
+const CARTECH =
+  'Die CarTech KG plant für das zweite Quartal 2019: Deluxe 6.000 Stück (Kapazität 6.800), Verkaufspreis 290,00 €, variable Stückkosten 180,00 €; Standard 11.000 Stück (Kapazität 12.500), Verkaufspreis 145,00 €, variable Stückkosten 99,50 €. Fixkosten der Periode: 975.500,00 €.'
+
+const WEISS =
+  'Die Weiß KG in Wertheim hat 2.700 Fertigungsstunden je Quartal und Fixkosten von 750.000,00 €. EM-50: Fertigungsmaterial 350,00 €, Fertigungslohn 130,00 €, sonstige variable Kosten 20,00 €, Preis 1.600,00 €, 5 Fertigungsstunden je Stück. EM-80: Fertigungsmaterial 380,00 €, Fertigungslohn 156,00 €, sonstige variable Kosten 64,00 €, Preis 2.700,00 €, 6 Stunden je Stück. EM-100: Fertigungsmaterial 480,00 €, Fertigungslohn 182,00 €, sonstige variable Kosten 92,00 €, Preis 3.050,00 €, 7 Stunden je Stück.'
+
+const BATTERIES_A =
+  'Die Innovative Batteries GmbH plant 30.000 Stück im Jahr. Anlage A: Anschaffungskosten 1.850.000,00 €, Nutzungsdauer 6 Jahre, Restwert 50.000,00 €, Fertigungslöhne 200.000,00 €, Fertigungsmaterial 400.000,00 €, Gehälter 144.500,00 €, sonstige variable Kosten 300.000,00 €, sonstige fixe Kosten 220.000,00 €. Lineare Abschreibung, Kalkulationszins 6 %.'
+
+const AMORT =
+  'Investition: Anschaffungskosten 300.000,00 €, Nutzungsdauer 6 Jahre, Restwert 0,00 €, sonstige Fixkosten 125.000,00 €, variable Kosten 125,00 € je Stunde bei 2.400 Stunden, Umsatz 510.000,00 €. Lineare Abschreibung.'
+
+const FEST =
+  'Kapitalbedarf 1.632.000,00 €. Angebot: Festdarlehen, Nominalzins 4 % p. a., Laufzeit 5 Jahre, Auszahlungskurs 96 %.'
+
+const LEASING =
+  'Ein E-Transporter kostet 220.800,00 €. Variante Darlehen: Auszahlung 96 %, Zinssatz 4 % p. a., Laufzeit 4 Jahre, jährliche Ratentilgung. Variante Leasing: Jahresrate 30 % der Anschaffungskosten über 4 Jahre.'
+
+const FINANZ =
+  'Eine AG erwirbt 2.000 Aktien à 82,10 € zuzüglich 0,5 % Erwerbsspesen als Finanzanlage. Kurs am 31.12.2018: 72,50 €. Die Wertminderung gilt als vorübergehend. Ziel ist ein möglichst hoher Jahresüberschuss.'
+
+const LKW =
+  'LKW: Listenpreis 88.000,00 € netto, 10 % Rabatt, Zulassung 200,00 €, Kfz-Versicherung 1.600,00 €, Anhängerkupplung 2.380,00 € brutto (19 % USt), Tankfüllung 476,00 € brutto, Kfz-Steuer 300,00 €, Kühlaggregat 2.600,00 € netto. Betriebsbereit am 24.04.2019, Nutzungsdauer 9 Jahre, lineare AfA, Restwert 0.'
+
 /**
- * Originäre, schlüsselreife Übungen zu ausgewählten BWL-Teilaufgaben
- * schriftlicher Abiturprüfungen am Wirtschaftsgymnasium Baden-Württemberg.
- * Sachverhalte sind neu formuliert; die Zahlen führen zu den geprüften Lösungen.
+ * Ausgewählte BWL-Teilaufgaben schriftlicher Abiturprüfungen am
+ * Wirtschaftsgymnasium Baden-Württemberg. Sachverhalte sind neu formuliert;
+ * die Zahlen entsprechen den geprüften Originalfällen.
  */
 export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-01a',
     themeId: THEME,
-    title: 'CarTech KG: Betriebsergebnis vor Zusatzauftrag',
+    title: 'BW Abitur 2019: Betriebsergebnis vor Zusatzauftrag',
     difficulty: 'mittel',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Die CarTech KG fertigt die Anhängerkupplung AK-200. Für die laufende Periode gelten: Nettoverkaufspreis 85,00 €/Stück, variable Stückkosten 52,00 €/Stück, Absatz 10.000 Stück, Fixkosten 145.000,00 €. Die Kapazität liegt bei 11.500 Stück. Ermittle das Betriebsergebnis vor einem möglichen Zusatzauftrag. Ergebnis in Euro.',
+    prompt: `${CARTECH} Ermittle das Betriebsergebnis vor einem möglichen Zusatzauftrag. Ergebnis in Euro.`,
     explanation:
-      'Stückdeckungsbeitrag db = 85,00 € − 52,00 € = 33,00 €. Gesamtdeckungsbeitrag DB = 33,00 € · 10.000 = 330.000,00 €. Betriebsergebnis = 330.000,00 € − 145.000,00 € = 185.000,00 €.',
+      'Deluxe: Stück-DB = 290,00 − 180,00 = 110,00 €, DB = 6.000 · 110,00 = 660.000,00 €. Standard: Stück-DB = 145,00 − 99,50 = 45,50 €, DB = 11.000 · 45,50 = 500.500,00 €. Gesamtdeckungsbeitrag = 1.160.500,00 €. Betriebsergebnis = 1.160.500,00 − 975.500,00 = 185.000,00 €.',
     sourceRef: 'BW Abitur 2019 A1 TA 6 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 185_000, unit: '€', tolerance: 1, decimals: 2 },
@@ -44,16 +67,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   choice({
     id: 'ex-abi-01b',
     themeId: THEME,
-    title: 'CarTech KG: Zusatzauftrag annehmen?',
+    title: 'BW Abitur 2019: Zusatzauftrag annehmen?',
     difficulty: 'mittel',
     exerciseType: 'choice',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Dieselbe CarTech KG (Kapazität 11.500 Stück, bisheriger Absatz 10.000 Stück, variable Stückkosten 52,00 €) erhält einen Zusatzauftrag über 1.000 Stück zum Nettopreis 70,50 €/Stück. Die Fixkosten bleiben unverändert. Soll der Zusatzauftrag angenommen werden?',
+    prompt: `${CARTECH} Ein Zusatzauftrag über 1.000 Stück Standard zum Preis 118,00 €/Stück liegt vor. Die Fixkosten bleiben unverändert. Soll der Zusatzauftrag angenommen werden?`,
     explanation:
-      'Freie Kapazität = 11.500 − 10.000 = 1.500 Stück, der Auftrag über 1.000 Stück passt hinein. Stückdeckungsbeitrag des Zusatzauftrags = 70,50 € − 52,00 € = 18,50 € > 0. Bei freier Kapazität und positivem Stück-DB steigt das Betriebsergebnis; der Auftrag ist anzunehmen.',
+      'Freie Kapazität Standard = 12.500 − 11.000 = 1.500 Stück, der Auftrag über 1.000 Stück passt hinein. Stück-DB des Zusatzauftrags = 118,00 − 99,50 = 18,50 € > 0. Bei freier Kapazität und positivem Stück-DB steigt das Betriebsergebnis; der Auftrag ist anzunehmen.',
     sourceRef: 'BW Abitur 2019 A1 TA 6 · FibuFlow originär',
     relevantAccounts: [],
     expectedChoice: {
@@ -66,7 +88,7 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
         },
         {
           id: 'b',
-          label: 'Nein – der Preis 70,50 € liegt unter dem bisherigen Listenpreis von 85,00 €.',
+          label: 'Nein – der Preis 118,00 € liegt unter dem bisherigen Verkaufspreis von 145,00 €.',
         },
         {
           id: 'c',
@@ -82,16 +104,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-01c',
     themeId: THEME,
-    title: 'CarTech KG: Steigerung des Betriebsergebnisses',
+    title: 'BW Abitur 2019: Steigerung des Betriebsergebnisses',
     difficulty: 'mittel',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Nach Annahme des Zusatzauftrags steigt das Betriebsergebnis der CarTech KG von 185.000,00 € auf 203.500,00 €. Um wie viel Prozent steigt das Betriebsergebnis? Ergebnis in Prozent.',
+    prompt: `${CARTECH} Nach Annahme des Zusatzauftrags über 1.000 Standard à 118,00 € steigt das Betriebsergebnis. Um wie viel Prozent steigt es gegenüber dem Ergebnis ohne Zusatzauftrag? Ergebnis in Prozent.`,
     explanation:
-      'Absoluter Zuwachs = 203.500,00 € − 185.000,00 € = 18.500,00 €. Das entspricht 1.000 Stück · 18,50 €/Stück. Prozentuale Steigerung = 18.500,00 / 185.000,00 · 100 = 10 %.',
+      'Betriebsergebnis ohne Zusatzauftrag = 185.000,00 €. Zusatz-DB = 1.000 · (118,00 − 99,50) = 18.500,00 €. Neues Betriebsergebnis = 203.500,00 €. Steigerung = 18.500,00 / 185.000,00 · 100 = 10 %.',
     sourceRef: 'BW Abitur 2019 A1 TA 6 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 10, unit: '%', tolerance: 0.05, decimals: 2 },
@@ -100,16 +121,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-02a',
     themeId: THEME,
-    title: 'Weiß KG: Betriebsergebnis bei 150 Stück je Typ',
+    title: 'BW Abitur 2023: Betriebsergebnis bei gleicher Stückzahl',
     difficulty: 'mittel',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Die Weiß KG fertigt die Elektromotoren EM-80, EM-100 und EM-50. Stückdeckungsbeiträge: EM-80 = 350,00 €, EM-100 = 410,00 €, EM-50 = 220,00 €. Fixkosten der Periode: 72.600,00 €. Bei gleicher Stückzahl werden je Typ 150 Stück gefertigt und abgesetzt. Ermittle das maximale Betriebsergebnis bei dieser gleichen Stückzahl. Ergebnis in Euro.',
+    prompt: `${WEISS} Bei gleicher Stückzahl werden je Typ 150 Stück gefertigt und abgesetzt; der Stundenbedarf liegt dann genau bei 2.700 Stunden. Ermittle das maximale Betriebsergebnis bei dieser gleichen Stückzahl. Ergebnis in Euro.`,
     explanation:
-      'Gesamtdeckungsbeitrag = 150 · (350,00 + 410,00 + 220,00) = 150 · 980,00 = 147.000,00 €. Betriebsergebnis = 147.000,00 € − 72.600,00 € = 74.400,00 €.',
+      'Stück-DB EM-50 = 1.600 − 500 = 1.100 €, EM-80 = 2.700 − 600 = 2.100 €, EM-100 = 3.050 − 754 = 2.296 €. Gesamtdeckungsbeitrag = 150 · (1.100 + 2.100 + 2.296) = 824.400,00 €. Betriebsergebnis = 824.400,00 − 750.000,00 = 74.400,00 €.',
     sourceRef: 'BW Abitur 2023 A1 TA 6 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 74_400, unit: '€', tolerance: 1, decimals: 2 },
@@ -117,16 +137,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   choice({
     id: 'ex-abi-02b',
     themeId: THEME,
-    title: 'Weiß KG: Rangfolge am Engpass',
+    title: 'BW Abitur 2023: Produktionsrangfolge am Engpass',
     difficulty: 'schwer',
     exerciseType: 'choice',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Am Engpass der Weiß KG gelten dieselben Stückdeckungsbeiträge: EM-80 = 350,00 € bei 1,00 Fertigungsstunde, EM-100 = 410,00 € bei 1,25 Stunden, EM-50 = 220,00 € bei 1,00 Stunde. Welche Rangfolge nach dem relativen Deckungsbeitrag je Engpassstunde ist richtig?',
+    prompt: `${WEISS} Aufträge: 200 Stück EM-50, 250 Stück EM-80 und 100 Stück EM-100. Der Stundenbedarf liegt bei 3.200 Stunden und übersteigt die 2.700 Stunden. Welche Produktionsrangfolge nach relativem Deckungsbeitrag ist richtig?`,
     explanation:
-      'Relativer DB = Stück-DB / Engpassstunden. EM-80: 350,00 / 1,00 = 350 €/h. EM-100: 410,00 / 1,25 = 328 €/h. EM-50: 220,00 / 1,00 = 220 €/h. Rangfolge: EM-80 → EM-100 → EM-50.',
+      'Stück-DB: EM-50 = 1.100 €, EM-80 = 2.100 €, EM-100 = 2.296 €. Relativer DB je Stunde: EM-80 = 2.100 / 6 = 350 €/h, EM-100 = 2.296 / 7 = 328 €/h, EM-50 = 1.100 / 5 = 220 €/h. Rangfolge: EM-80 → EM-100 → EM-50.',
     sourceRef: 'BW Abitur 2023 A1 TA 6 · FibuFlow originär',
     relevantAccounts: [],
     expectedChoice: {
@@ -134,7 +153,7 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
       options: [
         {
           id: 'a',
-          label: 'EM-100 (410 €/Stk.) → EM-80 (350 €/Stk.) → EM-50 (220 €/Stk.)',
+          label: 'EM-100 (2.296 €/Stk.) → EM-80 (2.100 €/Stk.) → EM-50 (1.100 €/Stk.)',
         },
         {
           id: 'b',
@@ -154,16 +173,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-02c',
     themeId: THEME,
-    title: 'Weiß KG: optimales Betriebsergebnis am Engpass',
+    title: 'BW Abitur 2023: optimales Betriebsergebnis am Engpass',
     difficulty: 'schwer',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Die Weiß KG hat am Engpass 610 Fertigungsstunden. Höchstmengen: EM-80 = 200 Stück (1,00 h, db 350,00 €), EM-100 = 200 Stück (1,25 h, db 410,00 €), EM-50 = 160 Stück (1,00 h, db 220,00 €). Fixkosten 72.600,00 €. Die Rangfolge lautet EM-80 → EM-100 → EM-50. Ermittle das optimale Betriebsergebnis. Ergebnis in Euro.',
+    prompt: `${WEISS} Am Engpass werden nach relativem Deckungsbeitrag 250 Stück EM-80, 100 Stück EM-100 und 100 Stück EM-50 gefertigt. Ermittle das optimale Betriebsergebnis. Ergebnis in Euro.`,
     explanation:
-      'Zuerst EM-80: 200 · 1,00 h = 200 h, Rest 410 h. Dann EM-100: 200 · 1,25 h = 250 h, Rest 160 h. EM-50: 160 Stück. DB = 200 · 350,00 + 200 · 410,00 + 160 · 220,00 = 70.000 + 82.000 + 35.200 = 187.200,00 €. Betriebsergebnis = 187.200,00 − 72.600,00 = 114.600,00 €.',
+      'Stunden: 250 · 6 + 100 · 7 + 100 · 5 = 1.500 + 700 + 500 = 2.700. DB = 250 · 2.100 + 100 · 2.296 + 100 · 1.100 = 525.000 + 229.600 + 110.000 = 864.600,00 €. Betriebsergebnis = 864.600,00 − 750.000,00 = 114.600,00 €.',
     sourceRef: 'BW Abitur 2023 A1 TA 6 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 114_600, unit: '€', tolerance: 1, decimals: 2 },
@@ -172,16 +190,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-03a',
     themeId: THEME,
-    title: 'Kostenvergleich: Gesamtkosten Anlage A',
+    title: 'BW Abitur 2021: Gesamtkosten Anlage A',
     difficulty: 'mittel',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Für eine Ersatzinvestition stehen zwei Anlagen zur Wahl. Anlage A: kalkulatorische Abschreibung 280.000,00 €/Jahr, kalkulatorische Zinsen 90.000,00 €/Jahr, sonstige Fixkosten 151.500,00 €/Jahr, variable Kosten 44,00 €/Stück. Geplant sind 25.000 Stück im Jahr. Ermittle die Gesamtkosten von Anlage A pro Jahr. Ergebnis in Euro.',
+    prompt: `${BATTERIES_A} Ermittle die Gesamtkosten von Anlage A pro Jahr. Ergebnis in Euro.`,
     explanation:
-      'Fixkosten A = 280.000,00 + 90.000,00 + 151.500,00 = 521.500,00 €. Variable Kosten = 44,00 · 25.000 = 1.100.000,00 €. Gesamtkosten A = 521.500,00 + 1.100.000,00 = 1.621.500,00 €.',
+      'Kalk. AfA = (1.850.000 − 50.000) / 6 = 300.000,00 €. Kalk. Zinsen = (1.850.000 + 50.000) / 2 · 0,06 = 57.000,00 €. Fixkosten = 300.000 + 57.000 + 144.500 + 220.000 = 721.500,00 €. Variable Kosten = 200.000 + 400.000 + 300.000 = 900.000,00 €. Gesamtkosten = 1.621.500,00 €.',
     sourceRef: 'BW Abitur 2021 A3 TA 1.1–1.2 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 1_621_500, unit: '€', tolerance: 1, decimals: 2 },
@@ -189,16 +206,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-03b',
     themeId: THEME,
-    title: 'Kostenvergleich: kritische Auslastungsmenge',
+    title: 'BW Abitur 2021: kritische Auslastungsmenge',
     difficulty: 'schwer',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Anlage A hat Fixkosten 521.500,00 €/Jahr und variable Kosten 44,00 €/Stück. Anlage B hat Fixkosten 416.500,00 €/Jahr und variable Kosten 50,00 €/Stück. Bei welcher Stückzahl sind die Gesamtkosten beider Anlagen gleich hoch (kritische Auslastungsmenge)? Ergebnis in Stück.',
+    prompt: `${BATTERIES_A} Anlage B hat Fixkosten 651.500,00 €/Jahr und variable Stückkosten 34,00 €. Bei welcher Stückzahl sind die Gesamtkosten beider Anlagen gleich hoch? Ergebnis in Stück.`,
     explanation:
-      'Kritische Menge = (Fixkosten A − Fixkosten B) / (kv B − kv A) = (521.500,00 − 416.500,00) / (50,00 − 44,00) = 105.000,00 / 6,00 = 17.500 Stück. Probe: 521.500 + 44 · 17.500 = 1.291.500 und 416.500 + 50 · 17.500 = 1.291.500.',
+      'Anlage A: Fixkosten 721.500,00 €, variable Stückkosten 900.000 / 30.000 = 30,00 €. Kritische Menge = (651.500 − 721.500) / (30,00 − 34,00) = 70.000 / 4 = 17.500 Stück.',
     sourceRef: 'BW Abitur 2021 A3 TA 1.1–1.2 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 17_500, unit: 'Stk', tolerance: 1, decimals: 0 },
@@ -207,16 +223,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-04a',
     themeId: THEME,
-    title: 'Amortisationszeit Alternative A',
+    title: 'BW Abitur 2015: Amortisationszeit',
     difficulty: 'mittel',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Zwei Investitionsalternativen werden nach der Durchschnittsmethode verglichen. Alternative A: Anschaffungswert 120.000,00 €, Restwert 0,00 €, durchschnittlicher Jahresgewinn 14.000,00 €, kalkulatorische Abschreibung 20.000,00 €/Jahr. Berechne die Amortisationszeit von A. Ergebnis in Jahren, auf 2 Nachkommastellen.',
+    prompt: `${AMORT} Berechne die Amortisationszeit nach der Durchschnittsmethode. Ergebnis in Jahren, auf 2 Nachkommastellen.`,
     explanation:
-      'Rückfluss A = Gewinn + Abschreibung = 14.000,00 + 20.000,00 = 34.000,00 €. Amortisationszeit = (120.000,00 − 0,00) / 34.000,00 = 3,529… ≈ 3,53 Jahre.',
+      'Variable Kosten = 125,00 · 2.400 = 300.000,00 €. AfA = 300.000 / 6 = 50.000,00 €. Gewinn = 510.000 − 125.000 − 300.000 − 50.000 = 35.000,00 €. Rückfluss = 35.000 + 50.000 = 85.000,00 €. Amortisationszeit = 300.000 / 85.000 ≈ 3,53 Jahre.',
     sourceRef: 'BW Abitur 2015 A2 TA 6 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 3.53, unit: 'Jahre', tolerance: 0.02, decimals: 2 },
@@ -224,16 +239,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   choice({
     id: 'ex-abi-04b',
     themeId: THEME,
-    title: 'Amortisation: Risikobeurteilung',
+    title: 'BW Abitur 2015: Risikobeurteilung der Amortisationszeit',
     difficulty: 'mittel',
     exerciseType: 'choice',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Alternative A amortisiert sich nach 3,53 Jahren, Alternative B nach 4,21 Jahren. Beide Nutzungsdauern liegen darüber. Welche Risikobeurteilung trifft zu?',
+    prompt: `${AMORT} Die Amortisationszeit liegt bei etwa 3,53 Jahren und damit unter der Nutzungsdauer. Welche Risikobeurteilung der Amortisationszeit trifft zu?`,
     explanation:
-      'Die Amortisationszeit misst, wie schnell das eingesetzte Kapital zurückfließt. Eine kürzere Amortisationszeit bedeutet ein geringeres Risiko, weil Unsicherheiten späterer Jahre weniger Gewicht haben. A ist unter diesem Risikomaß vorzuziehen.',
+      'Die Amortisationszeit misst, wie schnell das eingesetzte Kapital zurückfließt. Eine kürzere Amortisationszeit bedeutet ein geringeres Risiko, weil Unsicherheiten späterer Jahre weniger Gewicht haben.',
     sourceRef: 'BW Abitur 2015 A2 TA 6 · FibuFlow originär',
     relevantAccounts: [],
     expectedChoice: {
@@ -263,16 +277,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-05a',
     themeId: THEME,
-    title: 'Festdarlehen: Darlehenssumme bei Disagio',
+    title: 'BW Abitur 2021: erforderliche Darlehenssumme',
     difficulty: 'mittel',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Ein Unternehmen benötigt für eine Investition 1.615.000,00 € Auszahlung. Die Bank bietet ein Festdarlehen mit 95 % Auszahlung (5 % Disagio) an. Welche Darlehenssumme (Nennbetrag) muss vereinbart werden, damit 1.615.000,00 € zufließen? Ergebnis in Euro.',
+    prompt: `${FEST} Welche Darlehenssumme (Nennbetrag) ist erforderlich, damit der Kapitalbedarf zufließt? Ergebnis in Euro.`,
     explanation:
-      'Nennbetrag = benötigter Betrag / Auszahlungskurs = 1.615.000,00 / 0,95 = 1.700.000,00 €. Das Disagio beträgt 85.000,00 €, die Auszahlung bleibt 1.615.000,00 €.',
+      'Darlehenssumme = Auszahlungsbetrag / Auszahlungskurs = 1.632.000,00 / 0,96 = 1.700.000,00 €.',
     sourceRef: 'BW Abitur 2021 A3 TA 2.2 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 1_700_000, unit: '€', tolerance: 1, decimals: 2 },
@@ -280,16 +293,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-05b',
     themeId: THEME,
-    title: 'Festdarlehen: effektiver Jahreszins',
+    title: 'BW Abitur 2021: effektiver Jahreszins',
     difficulty: 'schwer',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Festdarlehen über 1.700.000,00 €, Auszahlung 95 %, Nominalzins 3,75 % p. a., Laufzeit 5 Jahre, Tilgung am Ende der Laufzeit. Berechne den effektiven Jahreszins nach der Näherungsformel (Nominalzins + Disagio/Laufzeit) / Auszahlungskurs. Ergebnis in Prozent.',
+    prompt: `${FEST} Die Darlehenssumme beträgt 1.700.000,00 €. Berechne den effektiven Jahreszins nach der BW-Näherungsformel (Nominalzins + Disagio% / Laufzeit) / Auszahlungskurs × 100. Ergebnis in Prozent.`,
     explanation:
-      'Disagio = 5 %. Jährlicher Disagioanteil = 5 % / 5 = 1 %. Effektiver Jahreszins = (3,75 % + 1 %) / 0,95 = 4,75 % / 0,95 = 5 %.',
+      'Disagio = 4 %. Jährlicher Disagioanteil = 4 % / 5 = 0,8 %. Effektiver Jahreszins = (4 + 0,8) / 96 · 100 = 5 %.',
     sourceRef: 'BW Abitur 2021 A3 TA 2.2 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 5, unit: '%', tolerance: 0.05, decimals: 2 },
@@ -298,16 +310,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-06a',
     themeId: THEME,
-    title: 'Darlehen vs. Leasing: Darlehensbetrag',
+    title: 'BW Abitur 2023: erforderlicher Darlehensbetrag',
     difficulty: 'leicht',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Eine Maschine kostet 230.000,00 € netto und soll vollständig über ein Bankdarlehen finanziert werden. Es gibt keine Anzahlung und kein Disagio. Wie hoch ist der Darlehensbetrag? Ergebnis in Euro.',
+    prompt: `${LEASING} Wie hoch ist der erforderliche Darlehensbetrag (Nennbetrag), damit 220.800,00 € zufließen? Ergebnis in Euro.`,
     explanation:
-      'Ohne Anzahlung und ohne Disagio entspricht der Darlehensbetrag dem Kaufpreis: 230.000,00 €.',
+      'Darlehensbetrag = Anschaffungskosten / Auszahlungskurs = 220.800,00 / 0,96 = 230.000,00 €.',
     sourceRef: 'BW Abitur 2023 A2 TA 4.4 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 230_000, unit: '€', tolerance: 1, decimals: 2 },
@@ -315,16 +326,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-06b',
     themeId: THEME,
-    title: 'Darlehen: gesamte Liquiditätsbelastung über 4 Jahre',
+    title: 'BW Abitur 2023: Liquiditätsbelastung des Darlehens',
     difficulty: 'schwer',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Abzahlungsdarlehen 230.000,00 €, Laufzeit 4 Jahre, jährliche Tilgung 57.500,00 €, Zinssatz 4 % p. a. auf die Restschuld zu Jahresbeginn. Ermittle die gesamte Liquiditätsbelastung (Tilgung + Zinsen) über 4 Jahre. Ergebnis in Euro.',
+    prompt: `${LEASING} Der Darlehensbetrag beträgt 230.000,00 €, die jährliche Tilgung 57.500,00 €. Ermittle die gesamte Liquiditätsbelastung des Darlehens (Tilgung + Zinsen) über 4 Jahre. Ergebnis in Euro.`,
     explanation:
-      'Zinsen: Jahr 1: 230.000 · 0,04 = 9.200; Jahr 2: 172.500 · 0,04 = 6.900; Jahr 3: 115.000 · 0,04 = 4.600; Jahr 4: 57.500 · 0,04 = 2.300. Summe Zinsen = 23.000,00 €. Liquiditätsbelastung = 230.000,00 + 23.000,00 = 253.000,00 €.',
+      'Jahr 1: 57.500 + 9.200 = 66.700. Jahr 2: 57.500 + 6.900 = 64.400. Jahr 3: 57.500 + 4.600 = 62.100. Jahr 4: 57.500 + 2.300 = 59.800. Summe = 253.000,00 €. Leasing wäre 4 · 0,30 · 220.800 = 264.960,00 €.',
     sourceRef: 'BW Abitur 2023 A2 TA 4.4 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 253_000, unit: '€', tolerance: 1, decimals: 2 },
@@ -333,16 +343,16 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   choice({
     id: 'ex-abi-07',
     themeId: THEME,
-    title: 'AG-Organe bei Grundkapital über 3 Mio. €',
+    title: 'BW Abitur 2018: Mindestbesetzung der AG-Organe',
     difficulty: 'mittel',
     exerciseType: 'choice',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
     prompt:
-      'Eine AG hat ein Grundkapital von 4,2 Mio. € und 320 Arbeitnehmer. Die Satzung trifft keine abweichende Bestimmung zur Größe des Vorstands. Welche Aussage zu Vorstand, Aufsichtsrat und Mitbestimmung trifft zu?',
+      'Die AirTec AG hat ein Grundkapital von 20 Mio. € und derzeit 135 Arbeitnehmer; künftig sind etwa 270 Arbeitnehmer geplant. Die Satzung trifft keine abweichende Bestimmung zur Vorstandsgröße. Welche Aussage zur gesetzlichen Mindestbesetzung von Vorstand und Aufsichtsrat trifft zu?',
     explanation:
-      'Übersteigt das Grundkapital 3 Mio. €, muss der Vorstand aus mindestens zwei Personen bestehen, sofern die Satzung nicht eine Person bestimmt (§ 76 Abs. 2 AktG). Der Aufsichtsrat hat mindestens drei Mitglieder (§ 95 AktG). Arbeitnehmer-Mitbestimmung im Aufsichtsrat greift erst ab 500 Arbeitnehmern; bei 320 AN entfällt sie.',
+      'Bei Grundkapital über 3 Mio. € muss der Vorstand aus mindestens zwei Personen bestehen, sofern die Satzung nicht eine Person bestimmt (§ 76 Abs. 2 AktG). Der Aufsichtsrat hat mindestens drei Mitglieder (§ 95 AktG). Arbeitnehmer-Mitbestimmung im Aufsichtsrat greift erst ab 500 Arbeitnehmern; 135 bzw. etwa 270 AN liegen darunter.',
     sourceRef: 'BW Abitur 2018 A3 TA 3.1 · FibuFlow originär',
     relevantAccounts: [],
     expectedChoice: {
@@ -356,12 +366,12 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
         {
           id: 'b',
           label:
-            'Vorstand immer genau 1 Person, Aufsichtsrat mind. 3 Personen, Drittelbeteiligung ab 320 AN',
+            'Vorstand immer genau 1 Person, Aufsichtsrat mind. 3 Personen, Drittelbeteiligung bereits ab 270 AN',
         },
         {
           id: 'c',
           label:
-            'Vorstand mind. 2 Personen, Aufsichtsrat genau 1 Person, paritätische Mitbestimmung ab 4,2 Mio. € Grundkapital',
+            'Vorstand mind. 2 Personen, Aufsichtsrat genau 1 Person, paritätische Mitbestimmung ab 20 Mio. € Grundkapital',
         },
         {
           id: 'd',
@@ -375,16 +385,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-08a',
     themeId: THEME,
-    title: 'Finanzanlagen: optimaler Bilanzansatz',
+    title: 'BW Abitur 2019: optimaler Bilanzansatz der Finanzanlagen',
     difficulty: 'schwer',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Eine AG erwirbt 1.500 Aktien als Finanzanlage. Kaufkurs 108,00 €/Stück, Bankspesen 3.021,00 €. Am Bilanzstichtag liegt der Kurs bei 99,00 €/Stück. Die Wertminderung gilt als voraussichtlich nicht dauernd. Die AG möchte einen möglichst hohen Jahresüberschuss ausweisen. Mit welchem Betrag sind die Aktien anzusetzen? Ergebnis in Euro.',
+    prompt: `${FINANZ} Mit welchem Betrag sind die Aktien zum 31.12.2018 anzusetzen? Ergebnis in Euro.`,
     explanation:
-      'Anschaffungskosten = 1.500 · 108,00 + 3.021,00 = 162.000,00 + 3.021,00 = 165.021,00 €. Bei nur vorübergehender Wertminderung besteht für Finanzanlagen ein Abwertungswahlrecht (§ 253 Abs. 3 S. 6 HGB). Für den höchstmöglichen Gewinn bleiben die Anschaffungskosten stehen: Bilanzansatz 165.021,00 €.',
+      'Anschaffungskosten = 2.000 · 82,10 = 164.200,00 €. Erwerbsspesen 0,5 % = 821,00 €. AK = 165.021,00 €. Bei nur vorübergehender Wertminderung besteht für Finanzanlagen ein Abwertungswahlrecht (§ 253 Abs. 3 S. 6 HGB). Für den höchstmöglichen Gewinn bleiben die Anschaffungskosten stehen: Bilanzansatz 165.021,00 €.',
     sourceRef: 'BW Abitur 2019 A3 TA 3.2 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 165_021, unit: '€', tolerance: 1, decimals: 2 },
@@ -392,16 +401,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   choice({
     id: 'ex-abi-08b',
     themeId: THEME,
-    title: 'Finanzanlagen: Niederstwertprinzip und Wahlrecht',
+    title: 'BW Abitur 2019: Bewertungsprinzip der Finanzanlagen',
     difficulty: 'mittel',
     exerciseType: 'choice',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Dieselben Finanzanlagen: Anschaffungskosten 165.021,00 €, Kurswert darunter, Wertminderung voraussichtlich nicht dauernd, Ziel ist ein möglichst hoher Gewinn. Welche Bewertung trifft zu?',
+    prompt: `${FINANZ} Die Anschaffungskosten betragen 165.021,00 €. Welches Bewertungsprinzip liegt dem optimalen Ansatz zugrunde?`,
     explanation:
-      'Finanzanlagen unterliegen dem gemilderten Niederstwertprinzip. Bei voraussichtlich dauernder Wertminderung besteht Abschreibungspflicht. Bei nur vorübergehender Wertminderung dürfen Finanzanlagen nach § 253 Abs. 3 S. 6 HGB abgewertet werden, müssen es aber nicht. Für den höheren Gewinn werden die Anschaffungskosten beibehalten.',
+      'Finanzanlagen unterliegen dem gemilderten Niederstwertprinzip. Bei nur vorübergehender Wertminderung dürfen sie nach § 253 Abs. 3 S. 6 HGB abgewertet werden, müssen es aber nicht. Für den höheren Gewinn werden die Anschaffungskosten beibehalten.',
     sourceRef: 'BW Abitur 2019 A3 TA 3.2 · FibuFlow originär',
     relevantAccounts: [],
     expectedChoice: {
@@ -432,16 +440,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-09a',
     themeId: THEME,
-    title: 'Aktivierungspflichtige Anschaffungskosten',
+    title: 'BW Abitur 2020: Anschaffungskosten des LKW',
     difficulty: 'mittel',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Eine Maschine wird 2019 angeschafft. Listenpreis netto 90.000,00 €, Liefererrabatt 10 %, Skonto 2 % auf den Betrag nach Rabatt (gezogen), Transport netto 3.120,00 €, Montage netto 1.500,00 €. Abziehbare Vorsteuer und ein Wartungsvertrag gehören nicht zu den Anschaffungskosten. Ermittle die aktivierungspflichtigen Anschaffungskosten. Ergebnis in Euro.',
+    prompt: `${LKW} Ermittle die aktivierungspflichtigen Anschaffungskosten nach § 255 HGB. Ergebnis in Euro.`,
     explanation:
-      'Nach Rabatt: 90.000,00 · 0,90 = 81.000,00 €. Nach Skonto: 81.000,00 · 0,98 = 79.380,00 €. Zuzüglich Nebenkosten: 79.380,00 + 3.120,00 + 1.500,00 = 84.000,00 €.',
+      'Nach Rabatt: 88.000,00 · 0,90 = 79.200,00 €. Zulassung 200,00 €. Anhängerkupplung netto 2.380,00 / 1,19 = 2.000,00 €. Kühlaggregat 2.600,00 €. Versicherung, Tankfüllung und Kfz-Steuer gehören nicht zu den Anschaffungskosten. AK = 79.200 + 200 + 2.000 + 2.600 = 84.000,00 €.',
     sourceRef: 'BW Abitur 2020 A3 TA 2.2 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 84_000, unit: '€', tolerance: 1, decimals: 2 },
@@ -449,16 +456,15 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-09b',
     themeId: THEME,
-    title: 'Bilanzansatz der Maschine am 31.12.2019',
+    title: 'BW Abitur 2020: Bilanzansatz des LKW am 31.12.2019',
     difficulty: 'mittel',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
-    prompt:
-      'Dieselbe Maschine: Anschaffungskosten 84.000,00 €, betriebsbereit am 12.03.2019, Nutzungsdauer 10 Jahre, lineare Abschreibung, Restwert 0. Der Monat der Betriebsbereitschaft zählt voll. Ermittle den Bilanzansatz am 31.12.2019. Ergebnis in Euro.',
+    prompt: `${LKW} Die Anschaffungskosten betragen 84.000,00 €. Der Monat der Betriebsbereitschaft zählt voll. Ermittle den Bilanzansatz zum 31.12.2019. Ergebnis in Euro.`,
     explanation:
-      'Jahres-AfA = 84.000,00 / 10 = 8.400,00 €. März bis Dezember = 10 Monate. AfA 2019 = 8.400,00 · 10/12 = 7.000,00 €. Bilanzansatz = 84.000,00 − 7.000,00 = 77.000,00 €.',
+      'April bis Dezember = 9 Monate. Zeitanteilige AfA = 84.000,00 / 9 · 9/12 = 7.000,00 €. Bilanzansatz = 84.000,00 − 7.000,00 = 77.000,00 €.',
     sourceRef: 'BW Abitur 2020 A3 TA 2.2 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 77_000, unit: '€', tolerance: 1, decimals: 2 },
@@ -467,16 +473,16 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   numeric({
     id: 'ex-abi-10a',
     themeId: THEME,
-    title: 'Umsatzrentabilität berechnen',
+    title: 'BW Abitur 2016: Umsatzrentabilität',
     difficulty: 'leicht',
     exerciseType: 'numeric',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
     prompt:
-      'Aus dem Jahresabschluss ergeben sich Umsatzerlöse von 1.250.000,00 € und ein Jahresüberschuss von 100.000,00 €. Berechne die Umsatzrentabilität. Ergebnis in Prozent.',
+      'Jahresüberschuss 32 Mio. €, Umsatzerlöse 400 Mio. €. Der Branchendurchschnitt der Umsatzrentabilität liegt bei 5 %. Berechne die Umsatzrentabilität. Ergebnis in Prozent.',
     explanation:
-      'Umsatzrentabilität = Jahresüberschuss / Umsatzerlöse · 100 = 100.000,00 / 1.250.000,00 · 100 = 8 %.',
+      'Umsatzrentabilität = Jahresüberschuss / Umsatzerlöse · 100 = 32 / 400 · 100 = 8 %. Von 100 € Umsatz bleiben 8 € Jahresüberschuss.',
     sourceRef: 'BW Abitur 2016 A3 TA 2.4 · FibuFlow originär',
     relevantAccounts: [],
     expectedNumeric: { value: 8, unit: '%', tolerance: 0.05, decimals: 2 },
@@ -484,14 +490,14 @@ export const ABITUR_CATALOG_EXERCISES: CatalogExercise[] = [
   choice({
     id: 'ex-abi-10b',
     themeId: THEME,
-    title: 'Umsatzrentabilität im Branchenvergleich',
+    title: 'BW Abitur 2016: Umsatzrentabilität im Branchenvergleich',
     difficulty: 'leicht',
     exerciseType: 'choice',
     vatMode: 'ohne',
     amountKind: 'ohne USt',
     validationStatus: 'key-ready',
     prompt:
-      'Die Umsatzrentabilität beträgt 8 %. Der Branchendurchschnitt liegt bei 5 %. Wie ist die Kennzahl zu beurteilen?',
+      'Die Umsatzrentabilität beträgt 8 %. Der Branchendurchschnitt liegt bei 5 %. Wie ist die Kennzahl gegenüber dem Branchendurchschnitt einzuordnen?',
     explanation:
       '8 % Umsatzrentabilität heißt: Von 100 € Umsatz bleiben 8 € Gewinn. Die Branche kommt auf 5 € je 100 € Umsatz. Das Unternehmen liegt damit über dem Branchendurchschnitt.',
     sourceRef: 'BW Abitur 2016 A3 TA 2.4 · FibuFlow originär',
