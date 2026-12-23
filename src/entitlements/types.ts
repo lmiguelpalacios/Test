@@ -5,6 +5,7 @@ export type EntitlementSource =
   | 'stripe'
   | 'referral'
   | 'test_group'
+  | 'admin_grant'
   | 'manual'
 
 export interface EntitlementGrant {

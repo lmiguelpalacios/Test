@@ -74,3 +74,23 @@ export function buildTestGroupUltraGrant(options: {
     userId: options.userId,
   }
 }
+
+/** Build a personal Ultra grant row for an individual admin unlock. */
+export function buildAdminUltraGrant(options: {
+  id: string
+  userId: string
+  grantedAt: string
+  ultraEndsAt: string
+}): EntitlementGrant {
+  return {
+    id: options.id,
+    planId: 'ultra',
+    source: 'admin_grant',
+    sourceRef: options.userId,
+    organizationId: null,
+    startsAt: options.grantedAt,
+    endsAt: options.ultraEndsAt,
+    revokedAt: null,
+    userId: options.userId,
+  }
+}

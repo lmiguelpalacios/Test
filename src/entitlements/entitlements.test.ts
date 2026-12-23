@@ -125,7 +125,13 @@ describe('entitlement resolve', () => {
   })
 
   it('supports all entitlement sources in the model', () => {
-    for (const source of ['stripe', 'referral', 'test_group', 'manual'] as const) {
+    for (const source of [
+      'stripe',
+      'referral',
+      'test_group',
+      'admin_grant',
+      'manual',
+    ] as const) {
       expect(
         resolveEffectivePlan(
           [grant({ planId: 'flow', source })],
@@ -240,6 +246,7 @@ describe('demo grants stay local-only', () => {
       testGroupId: group.id,
       userId: 'demo-student-1',
       assignedBy: 'demo-admin',
+      grantUltra: true,
     })
     activateDemoTestGroup(group.id, new Date('2026-03-01T00:00:00.000Z'))
 
@@ -261,6 +268,7 @@ describe('demo grants stay local-only', () => {
       testGroupId: group.id,
       userId: 'demo-student-1',
       assignedBy: 'demo-admin',
+      grantUltra: true,
     })
     activateDemoTestGroup(group.id, new Date('2026-03-01T00:00:00.000Z'))
 

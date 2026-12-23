@@ -3468,6 +3468,31 @@ button.text-link {
   opacity: 0.7;
 }
 
+.test-groups-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+@media (max-width: 640px) {
+  .test-groups-members li {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .test-groups-choice,
+  .test-groups-assign,
+  .test-groups-form {
+    width: 100%;
+  }
+
+  .test-groups-choice .btn,
+  .test-groups-assign .btn,
+  .test-groups-form .btn {
+    flex: 1 1 auto;
+  }
+}
+
 /* School contact form + admin pipeline */
 .school-contact-honeypot {
   position: absolute;

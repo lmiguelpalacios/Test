@@ -42,6 +42,7 @@ function isEntitlementSource(value: unknown): value is EntitlementSource {
     value === 'stripe' ||
     value === 'referral' ||
     value === 'test_group' ||
+    value === 'admin_grant' ||
     value === 'manual'
   )
 }

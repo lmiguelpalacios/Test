@@ -4,14 +4,20 @@ export {
   assignMember,
   assignMemberByEmail,
   createTestGroup,
+  grantAdminUltra,
+  grantAdminUltraByEmail,
+  listAdminUltraGrants,
   listTestGroupMembers,
   listTestGroups,
+  revokeAdminUltra,
   searchPlatformUsers,
+  setMemberUltra,
   unassignMember,
 } from './api'
 export {
   TEST_GROUP_ULTRA_MONTHS,
   addMonthsUtc,
+  buildAdminUltraGrant,
   buildTestGroupUltraGrant,
   resolveTestGroupStatus,
   statusLabel,
@@ -20,6 +26,8 @@ export {
 export { readDemoEntitlementGrants } from './localStore'
 export type {
   ActivateResult,
+  AdminUltraGrant,
+  AdminUltraStatus,
   OrgRosterEntry,
   PlatformUser,
   TestGroup,
