@@ -124,6 +124,7 @@ describe('test groups API supabase fail-closed', () => {
         testGroupId: 'g1',
         email: 'a@example.test',
         assignedBy: 'admin',
+        grantUltra: true,
       }),
     ).toEqual({ ok: false, message: 'Nur für Plattform-Admins.' })
     expect(
@@ -191,6 +192,7 @@ describe('test groups API supabase fail-closed', () => {
         testGroupId: 'g1',
         email: '  Missing@Example.Test ',
         assignedBy: 'admin',
+        grantUltra: false,
       }),
     ).toEqual({
       ok: false,

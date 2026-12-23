@@ -17,9 +17,25 @@ export interface TestGroupMember {
   userId: string
   assignedBy: string
   assignedAt: string
+  /** Explicit admin intent that this member should receive cohort Ultra. */
+  grantUltra: boolean
+  /** True when this cohort currently has an active test_group Ultra row. */
+  ultraActive?: boolean
   displayName?: string | null
   email?: string | null
   role?: string | null
+}
+
+export type AdminUltraStatus = 'active' | 'expired' | 'revoked'
+
+export interface AdminUltraGrant {
+  userId: string
+  email: string
+  startsAt: string
+  endsAt: string | null
+  revokedAt: string | null
+  status: AdminUltraStatus
+  grantedBy: string | null
 }
 
 export interface PlatformUser {

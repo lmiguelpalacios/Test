@@ -12,8 +12,14 @@ import {
   assignDemoMember,
   assignDemoMemberByEmail,
   createDemoTestGroup,
+  grantDemoAdminUltra,
+  listDemoAdminUltraGrants,
   readDemoEntitlementGrants,
+  readDemoTestGroupMembers,
+  readDemoTestGroups,
+  revokeDemoAdminUltra,
   searchDemoPlatformUsers,
+  setDemoMemberUltra,
   setDemoTestGroupStorage,
   unassignDemoMember,
   writeDemoEntitlementGrants,
@@ -212,6 +218,7 @@ describe('demo local activation', () => {
       testGroupId: group.id,
       userId: 'demo-student-1',
       assignedBy: 'demo-admin',
+      grantUltra: true,
     })
 
     const activatedAt = new Date('2026-03-10T08:00:00.000Z')
@@ -237,6 +244,7 @@ describe('demo local activation', () => {
       testGroupId: group.id,
       userId: 'demo-student-1',
       assignedBy: 'demo-admin',
+      grantUltra: true,
     })
     activateDemoTestGroup(group.id, new Date('2026-03-01T00:00:00.000Z'))
     unassignDemoMember(group.id, 'demo-student-1')
@@ -261,11 +269,13 @@ describe('demo local activation', () => {
       testGroupId: group.id,
       userId: 'demo-student-1',
       assignedBy: 'demo-admin',
+      grantUltra: true,
     })
     assignDemoMember({
       testGroupId: group.id,
       userId: 'demo-student-2',
       assignedBy: 'demo-admin',
+      grantUltra: true,
     })
     activateDemoTestGroup(group.id, new Date('2026-03-01T00:00:00.000Z'))
 
@@ -298,6 +308,7 @@ describe('demo local activation', () => {
       testGroupId: group.id,
       email: '  ALEX@demo.fibuflow ',
       assignedBy: 'demo-admin',
+      grantUltra: false,
     })
     expect(member.userId).toBe('demo-student-1')
     expect(searchDemoPlatformUsers('sam@demo').map((item) => item.email)).toEqual([
@@ -308,7 +319,249 @@ describe('demo local activation', () => {
         testGroupId: group.id,
         email: 'missing@demo.fibuflow',
         assignedBy: 'demo-admin',
+        grantUltra: true,
       }),
     ).toThrow('user_not_found')
+  })
+})
+
+describe('per-member Ultra choice and individual unlock', () => {
+  beforeEach(() => {
+    setDemoTestGroupStorage(createMemoryStorage())
+  })
+
+  afterEach(() => {
+    writeDemoTestGroups([])
+    writeDemoTestGroupMembers([])
+    writeDemoEntitlementGrants([])
+    setDemoTestGroupStorage(null)
+  })
+
+  it('activates Ultra only for members flagged for Ultra', () => {
+    const group = createDemoTestGroup({
+      organizationId: null,
+      name: 'Gemischt',
+      createdBy: 'demo-admin',
+    })
+    assignDemoMember({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      assignedBy: 'demo-admin',
+      grantUltra: true,
+    })
+    assignDemoMember({
+      testGroupId: group.id,
+      userId: 'demo-student-2',
+      assignedBy: 'demo-admin',
+      grantUltra: false,
+    })
+
+    const result = activateDemoTestGroup(
+      group.id,
+      new Date('2026-03-01T00:00:00.000Z'),
+    )
+    expect(result.membersGranted).toBe(1)
+    const grants = readDemoEntitlementGrants().filter(
+      (item) => item.planId === 'ultra' && !item.revokedAt,
+    )
+    expect(grants).toHaveLength(1)
+    expect(grants[0]?.userId).toBe('demo-student-1')
+    expect(grants[0]?.source).toBe('test_group')
+  })
+
+  it('refuses activation when nobody is flagged for Ultra', () => {
+    const group = createDemoTestGroup({
+      organizationId: null,
+      name: 'Ohne Ultra',
+      createdBy: 'demo-admin',
+    })
+    assignDemoMember({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      assignedBy: 'demo-admin',
+      grantUltra: false,
+    })
+    expect(() => activateDemoTestGroup(group.id)).toThrow('no_ultra_members')
+  })
+
+  it('does not change Ultra choice when re-adding an existing member', () => {
+    const group = createDemoTestGroup({
+      organizationId: null,
+      name: 'Readd',
+      createdBy: 'demo-admin',
+    })
+    assignDemoMember({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      assignedBy: 'demo-admin',
+      grantUltra: false,
+    })
+    const again = assignDemoMember({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      assignedBy: 'demo-admin',
+      grantUltra: true,
+    })
+    expect(again.grantUltra).toBe(false)
+    expect(readDemoTestGroupMembers()[0]?.grantUltra).toBe(false)
+  })
+
+  it('toggles Ultra before and after activation', () => {
+    const group = createDemoTestGroup({
+      organizationId: null,
+      name: 'Toggle',
+      createdBy: 'demo-admin',
+    })
+    assignDemoMember({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      assignedBy: 'demo-admin',
+      grantUltra: false,
+    })
+    setDemoMemberUltra({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      grantUltra: true,
+    })
+    activateDemoTestGroup(group.id, new Date())
+    expect(
+      readDemoEntitlementGrants().some(
+        (item) => item.userId === 'demo-student-1' && !item.revokedAt,
+      ),
+    ).toBe(true)
+
+    setDemoMemberUltra({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      grantUltra: false,
+    })
+    const afterOff = readDemoEntitlementGrants().find(
+      (item) => item.source === 'test_group' && item.userId === 'demo-student-1',
+    )
+    expect(afterOff?.revokedAt).toBeTruthy()
+
+    setDemoMemberUltra({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      grantUltra: true,
+    })
+    const afterOn = readDemoEntitlementGrants().filter(
+      (item) =>
+        item.source === 'test_group' &&
+        item.userId === 'demo-student-1' &&
+        !item.revokedAt,
+    )
+    expect(afterOn).toHaveLength(1)
+    expect(afterOn[0]?.endsAt).toBe(
+      readDemoTestGroups().find((item) => item.id === group.id)?.ultraEndsAt,
+    )
+  })
+
+  it('grants individual Ultra without extending an active window', () => {
+    const first = grantDemoAdminUltra({
+      userId: 'demo-student-1',
+      grantedBy: 'demo-admin',
+      now: new Date('2026-03-01T00:00:00.000Z'),
+    })
+    expect(first.alreadyActive).toBe(false)
+    expect(first.grant.source).toBe('admin_grant')
+    expect(first.grant.endsAt).toBe('2026-06-01T00:00:00.000Z')
+
+    const second = grantDemoAdminUltra({
+      userId: 'demo-student-1',
+      grantedBy: 'demo-admin',
+      now: new Date('2026-03-10T00:00:00.000Z'),
+    })
+    expect(second.alreadyActive).toBe(true)
+    expect(second.grant.endsAt).toBe('2026-06-01T00:00:00.000Z')
+    expect(
+      readDemoEntitlementGrants().filter(
+        (item) => item.source === 'admin_grant' && !item.revokedAt,
+      ),
+    ).toHaveLength(1)
+  })
+
+  it('re-grants individual Ultra after revoke and after expiry', () => {
+    grantDemoAdminUltra({
+      userId: 'demo-student-1',
+      grantedBy: 'demo-admin',
+      now: new Date('2026-03-01T00:00:00.000Z'),
+    })
+    expect(revokeDemoAdminUltra('demo-student-1')).toBe(true)
+    const afterRevoke = grantDemoAdminUltra({
+      userId: 'demo-student-1',
+      grantedBy: 'demo-admin',
+      now: new Date('2026-03-15T00:00:00.000Z'),
+    })
+    expect(afterRevoke.alreadyActive).toBe(false)
+    expect(afterRevoke.grant.endsAt).toBe('2026-06-15T00:00:00.000Z')
+
+    const expired = grantDemoAdminUltra({
+      userId: 'demo-student-2',
+      grantedBy: 'demo-admin',
+      now: new Date('2026-01-01T00:00:00.000Z'),
+    })
+    expect(expired.grant.endsAt).toBe('2026-04-01T00:00:00.000Z')
+    const listedExpired = listDemoAdminUltraGrants().find(
+      (item) => item.userId === 'demo-student-2',
+    )
+    expect(listedExpired?.status).toBe('expired')
+
+    const afterExpiry = grantDemoAdminUltra({
+      userId: 'demo-student-2',
+      grantedBy: 'demo-admin',
+      now: new Date('2026-05-01T00:00:00.000Z'),
+    })
+    expect(afterExpiry.alreadyActive).toBe(false)
+    expect(afterExpiry.grant.startsAt).toBe('2026-05-01T00:00:00.000Z')
+    expect(afterExpiry.grant.endsAt).toBe('2026-08-01T00:00:00.000Z')
+  })
+
+  it('keeps Stripe and other sources when revoking group or individual Ultra', () => {
+    writeDemoEntitlementGrants([
+      {
+        id: 'stripe-ultra',
+        planId: 'ultra',
+        source: 'stripe',
+        sourceRef: 'sub_keep',
+        organizationId: null,
+        startsAt: '2026-03-01T00:00:00.000Z',
+        endsAt: '2026-04-01T00:00:00.000Z',
+        revokedAt: null,
+        userId: 'demo-student-1',
+      },
+    ])
+    grantDemoAdminUltra({
+      userId: 'demo-student-1',
+      grantedBy: 'demo-admin',
+      now: new Date('2026-03-01T00:00:00.000Z'),
+    })
+    const group = createDemoTestGroup({
+      organizationId: null,
+      name: 'Isolation',
+      createdBy: 'demo-admin',
+    })
+    assignDemoMember({
+      testGroupId: group.id,
+      userId: 'demo-student-1',
+      assignedBy: 'demo-admin',
+      grantUltra: true,
+    })
+    activateDemoTestGroup(group.id, new Date('2026-03-01T00:00:00.000Z'))
+
+    unassignDemoMember(group.id, 'demo-student-1')
+    revokeDemoAdminUltra('demo-student-1')
+
+    const grants = readDemoEntitlementGrants()
+    expect(grants.find((item) => item.source === 'stripe')?.revokedAt).toBeNull()
+    expect(
+      grants.find((item) => item.source === 'test_group')?.revokedAt,
+    ).toBeTruthy()
+    expect(
+      grants.find((item) => item.source === 'admin_grant')?.revokedAt,
+    ).toBeTruthy()
+    expect(
+      resolveEffectivePlan(grants, null, new Date('2026-03-15T00:00:00.000Z')),
+    ).toBe('ultra')
   })
 })

@@ -67,8 +67,8 @@ declare
   v_config text[];
   v_admin_fns text[] := array[
     'public.create_test_group(text, text)',
-    'public.assign_test_group_member(uuid, uuid)',
-    'public.assign_test_group_member_by_email(uuid, text)',
+    'public.assign_test_group_member(uuid, uuid, boolean)',
+    'public.assign_test_group_member_by_email(uuid, text, boolean)',
     'public.unassign_test_group_member(uuid, uuid)',
     'public.activate_test_group(uuid)',
     'public.search_platform_users(text, integer)',
@@ -85,8 +85,8 @@ declare
     'public._grant_test_group_ultra(uuid, uuid, uuid, timestamp with time zone, timestamp with time zone)',
     'public.can_manage_test_groups(uuid)',
     'public.create_test_group(text, text)',
-    'public.assign_test_group_member(uuid, uuid)',
-    'public.assign_test_group_member_by_email(uuid, text)',
+    'public.assign_test_group_member(uuid, uuid, boolean)',
+    'public.assign_test_group_member_by_email(uuid, text, boolean)',
     'public.unassign_test_group_member(uuid, uuid)',
     'public.activate_test_group(uuid)',
     'public.search_platform_users(text, integer)',
@@ -197,7 +197,8 @@ begin
   begin
     perform public.assign_test_group_member_by_email(
       '00000000-0000-0000-0000-000000000001',
-      'learner@example.test'
+      'learner@example.test',
+      true
     );
   exception
     when insufficient_privilege then v_denied := true;
@@ -334,7 +335,8 @@ begin
   begin
     perform public.assign_test_group_member_by_email(
       '00000000-0000-0000-0000-000000000001',
-      'learner@example.test'
+      'learner@example.test',
+      true
     );
   exception
     when others then
@@ -423,7 +425,7 @@ begin
 
   v_denied := false;
   begin
-    perform public.assign_test_group_member_by_email(v_group, '  missing@example.test  ');
+    perform public.assign_test_group_member_by_email(v_group, '  missing@example.test  ', true);
   exception
     when others then
       v_denied := sqlerrm ilike '%user_not_found%';
@@ -434,7 +436,7 @@ begin
     format('denied=%s', v_denied)
   );
 
-  v_result := public.assign_test_group_member_by_email(v_group, '  LEARNER@example.test  ');
+  v_result := public.assign_test_group_member_by_email(v_group, '  LEARNER@example.test  ', true);
   perform public.admin_test_groups_expect(
     'admin_assign_by_email_trimmed_ci',
     (v_result->>'ok') = 'true' and (v_result->>'user_id') = v_learner::text,
@@ -466,7 +468,7 @@ begin
     format('members=%s', v_count)
   );
 
-  perform public.assign_test_group_member_by_email(v_group, 'learner@example.test');
+  perform public.assign_test_group_member_by_email(v_group, 'learner@example.test', true);
   v_result := public.activate_test_group(v_group);
   perform public.admin_test_groups_expect(
     'admin_activate_group',
@@ -588,7 +590,7 @@ begin
 
   v_denied := false;
   begin
-    perform public.assign_test_group_member_by_email(v_group, 'other-user@example.test');
+    perform public.assign_test_group_member_by_email(v_group, 'other-user@example.test', true);
   exception
     when others then
       v_denied := sqlerrm ilike '%forbidden%' or sqlstate = '42501';

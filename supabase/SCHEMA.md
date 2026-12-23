@@ -22,6 +22,8 @@
 | `tests/60_private_referral.sql` | Local-only: attribution, no self-referral, duplicate attribution idempotency, `source=referral` reward isolation, refund revoke + re-reward block, RLS/permission checks — **never handels** |
 | `migrations/20261221020000_topic_suggestions.sql` | Paket 5: `topic_suggestions` + `submit_topic_suggestion` / admin list+triage RPCs; RLS own-read; **repo only; no handels apply without Miguel OK** |
 | `tests/96_topic_suggestions.sql` | Local-only: anon/authenticated/admin privilege matrix, rate limits, RLS isolation — **never handels** |
+| `migrations/20261223160000_admin_ultra_unlock.sql` | Individual Ultra (`source=admin_grant`) plus per-member `grant_ultra` on test groups. Existing members backfilled true. Old assign overloads dropped. **repo only; no handels apply without Miguel OK** |
+| `tests/97_admin_ultra_unlock.sql` | Local-only: individual grant/revoke/re-grant, mixed group Ultra choice, backfill, source independence — **never handels** |
 | `sql/rpc_booking_stubs.sql` | Rest-Stubs (goods/learning/import); Kern-RPCs in Migration |
 | `sql/security_checks.sql` | Prüfabfragen für isolierte Review-DB |
 | Store-Spiegel | `/cursor/stores/self/docs/supabase-schema-v1.md` |

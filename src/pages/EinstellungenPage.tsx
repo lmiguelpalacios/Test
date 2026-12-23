@@ -73,8 +73,9 @@ export function EinstellungenPage() {
         {showTestGroups ? (
           <>
             <p className="panel-meta" role="status">
-              Testgruppen: Kohorte anlegen, Nutzer per E-Mail zuweisen, Ultra für
-              3 Monate freischalten (ohne Stripe). Nur für Plattform-Admins.
+              Testgruppen: Kohorte anlegen, Ultra pro Mitglied wählen oder
+              einzeln freischalten (3 Monate, ohne Stripe). Nur für
+              Plattform-Admins.
             </p>
             <Link to="/testgruppen" className="btn btn-secondary">
               Testgruppen öffnen

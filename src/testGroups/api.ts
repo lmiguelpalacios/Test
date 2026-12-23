@@ -4,14 +4,22 @@ import {
   assignDemoMember,
   assignDemoMemberByEmail,
   createDemoTestGroup,
+  grantDemoAdminUltra,
+  grantDemoAdminUltraByEmail,
+  listDemoAdminUltraGrants,
+  readDemoEntitlementGrants,
   readDemoOrgRoster,
   readDemoTestGroupMembers,
   readDemoTestGroups,
+  revokeDemoAdminUltra,
   searchDemoPlatformUsers,
+  setDemoMemberUltra,
   unassignDemoMember,
 } from './localStore'
 import type {
   ActivateResult,
+  AdminUltraGrant,
+  AdminUltraStatus,
   PlatformUser,
   TestGroup,
   TestGroupApiResult,
@@ -51,6 +59,8 @@ function mapMemberRow(row: Record<string, unknown>): TestGroupMember | null {
     userId: row.user_id,
     assignedBy: typeof row.assigned_by === 'string' ? row.assigned_by : '',
     assignedAt: typeof row.assigned_at === 'string' ? row.assigned_at : '',
+    grantUltra: row.grant_ultra === true,
+    ultraActive: row.ultra_active === true,
     email: typeof row.email === 'string' ? row.email : null,
     displayName:
       typeof row.email === 'string' ? row.email.split('@')[0] ?? null : null,
@@ -80,6 +90,9 @@ function mapRpcError(message: string | undefined, fallback: string): string {
   }
   if (/already_activated/i.test(raw)) {
     return 'Gruppe ist bereits aktiviert.'
+  }
+  if (/no_ultra_members/i.test(raw)) {
+    return 'Mindestens ein Mitglied muss für Ultra markiert sein.'
   }
   if (/no_members/i.test(raw)) {
     return 'Zuerst Mitglieder zuweisen.'
@@ -130,6 +143,16 @@ export async function listTestGroupMembers(options: {
           const person = roster.find((r) => r.userId === item.userId)
           return {
             ...item,
+            grantUltra: item.grantUltra !== false,
+            ultraActive: readDemoEntitlementGrants().some(
+              (grant) =>
+                grant.source === 'test_group' &&
+                grant.sourceRef === options.testGroupId &&
+                grant.planId === 'ultra' &&
+                grant.userId === item.userId &&
+                !grant.revokedAt &&
+                (!grant.endsAt || Date.parse(grant.endsAt) > Date.now()),
+            ),
             displayName: person?.displayName ?? item.displayName ?? null,
             email: person?.email ?? item.email ?? null,
             role: person?.role ?? item.role ?? null,
@@ -233,9 +256,13 @@ export async function assignMemberByEmail(options: {
   testGroupId: string
   email: string
   assignedBy: string
+  grantUltra: boolean
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   const email = options.email.trim()
   if (!email) return { ok: false, message: 'E-Mail fehlt.' }
+  if (typeof options.grantUltra !== 'boolean') {
+    return { ok: false, message: 'Ultra-Auswahl fehlt.' }
+  }
 
   if (options.mode === 'local') {
     try {
@@ -243,6 +270,7 @@ export async function assignMemberByEmail(options: {
         testGroupId: options.testGroupId,
         email,
         assignedBy: options.assignedBy,
+        grantUltra: options.grantUltra,
       })
       return { ok: true }
     } catch (error) {
@@ -260,6 +288,7 @@ export async function assignMemberByEmail(options: {
   const { error } = await client.rpc('assign_test_group_member_by_email', {
     p_test_group_id: options.testGroupId,
     p_email: email,
+    p_grant_ultra: options.grantUltra,
   })
   if (error) {
     return { ok: false, message: mapRpcError(error.message, 'Zuweisen fehlgeschlagen.') }
@@ -272,12 +301,18 @@ export async function assignMember(options: {
   testGroupId: string
   userId: string
   assignedBy: string
+  grantUltra: boolean
 }): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (typeof options.grantUltra !== 'boolean') {
+    return { ok: false, message: 'Ultra-Auswahl fehlt.' }
+  }
+
   if (options.mode === 'local') {
     assignDemoMember({
       testGroupId: options.testGroupId,
       userId: options.userId,
       assignedBy: options.assignedBy,
+      grantUltra: options.grantUltra,
     })
     return { ok: true }
   }
@@ -288,6 +323,7 @@ export async function assignMember(options: {
   const { error } = await client.rpc('assign_test_group_member', {
     p_test_group_id: options.testGroupId,
     p_user_id: options.userId,
+    p_grant_ultra: options.grantUltra,
   })
   if (error) {
     return { ok: false, message: mapRpcError(error.message, 'Zuweisen fehlgeschlagen.') }
@@ -334,6 +370,12 @@ export async function activateTestGroup(options: {
       if (code === 'no_members') {
         return { ok: false, message: 'Zuerst Mitglieder zuweisen.' }
       }
+      if (code === 'no_ultra_members') {
+        return {
+          ok: false,
+          message: 'Mindestens ein Mitglied muss für Ultra markiert sein.',
+        }
+      }
       return { ok: false, message: 'Aktivierung fehlgeschlagen.' }
     }
   }
@@ -364,4 +406,193 @@ export async function activateTestGroup(options: {
       membersGranted: Number(payload.members_granted ?? 0),
     },
   }
+}
+
+export async function setMemberUltra(options: {
+  mode: 'local' | 'supabase'
+  testGroupId: string
+  userId: string
+  grantUltra: boolean
+}): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (typeof options.grantUltra !== 'boolean') {
+    return { ok: false, message: 'Ultra-Auswahl fehlt.' }
+  }
+
+  if (options.mode === 'local') {
+    try {
+      setDemoMemberUltra({
+        testGroupId: options.testGroupId,
+        userId: options.userId,
+        grantUltra: options.grantUltra,
+      })
+      return { ok: true }
+    } catch {
+      return { ok: false, message: 'Ultra-Status konnte nicht geändert werden.' }
+    }
+  }
+
+  const client = getSupabaseClient()
+  if (!client) return { ok: false, message: 'Supabase nicht verfügbar.' }
+
+  const { error } = await client.rpc('set_test_group_member_ultra', {
+    p_test_group_id: options.testGroupId,
+    p_user_id: options.userId,
+    p_grant_ultra: options.grantUltra,
+  })
+  if (error) {
+    return {
+      ok: false,
+      message: mapRpcError(error.message, 'Ultra-Status konnte nicht geändert werden.'),
+    }
+  }
+  return { ok: true }
+}
+
+function parseAdminUltraStatus(value: unknown): AdminUltraStatus | null {
+  if (value === 'active' || value === 'expired' || value === 'revoked') return value
+  return null
+}
+
+function mapAdminUltraRow(row: Record<string, unknown>): AdminUltraGrant | null {
+  if (typeof row.user_id !== 'string') return null
+  if (typeof row.email !== 'string') return null
+  if (typeof row.starts_at !== 'string') return null
+  const status = parseAdminUltraStatus(row.status)
+  if (!status) return null
+  return {
+    userId: row.user_id,
+    email: row.email,
+    startsAt: row.starts_at,
+    endsAt: typeof row.ends_at === 'string' ? row.ends_at : null,
+    revokedAt: typeof row.revoked_at === 'string' ? row.revoked_at : null,
+    status,
+    grantedBy: typeof row.granted_by === 'string' ? row.granted_by : null,
+  }
+}
+
+export async function listAdminUltraGrants(options: {
+  mode: 'local' | 'supabase'
+}): Promise<TestGroupApiResult<AdminUltraGrant[]>> {
+  if (options.mode === 'local') {
+    return { ok: true, data: listDemoAdminUltraGrants() }
+  }
+
+  const client = getSupabaseClient()
+  if (!client) return fail('Supabase nicht verfügbar.')
+
+  const { data, error } = await client.rpc('list_admin_ultra_grants')
+  if (error || !Array.isArray(data)) {
+    return fail(
+      mapRpcError(error?.message, 'Individuelle Ultra-Freischaltungen konnten nicht geladen werden.'),
+    )
+  }
+  const out: AdminUltraGrant[] = []
+  for (const row of data as Record<string, unknown>[]) {
+    const mapped = mapAdminUltraRow(row)
+    if (mapped) out.push(mapped)
+  }
+  return { ok: true, data: out }
+}
+
+export async function grantAdminUltra(options: {
+  mode: 'local' | 'supabase'
+  userId: string
+  grantedBy: string
+}): Promise<
+  | { ok: true; alreadyActive: boolean }
+  | { ok: false; message: string }
+> {
+  if (options.mode === 'local') {
+    try {
+      const result = grantDemoAdminUltra({
+        userId: options.userId,
+        grantedBy: options.grantedBy,
+      })
+      return { ok: true, alreadyActive: result.alreadyActive }
+    } catch {
+      return { ok: false, message: 'Ultra konnte nicht freigeschaltet werden.' }
+    }
+  }
+
+  const client = getSupabaseClient()
+  if (!client) return { ok: false, message: 'Supabase nicht verfügbar.' }
+
+  const { data, error } = await client.rpc('grant_admin_ultra', {
+    p_user_id: options.userId,
+  })
+  if (error) {
+    return {
+      ok: false,
+      message: mapRpcError(error.message, 'Ultra konnte nicht freigeschaltet werden.'),
+    }
+  }
+  const payload = data as Record<string, unknown> | null
+  return { ok: true, alreadyActive: payload?.already_active === true }
+}
+
+export async function grantAdminUltraByEmail(options: {
+  mode: 'local' | 'supabase'
+  email: string
+  grantedBy: string
+}): Promise<
+  | { ok: true; alreadyActive: boolean }
+  | { ok: false; message: string }
+> {
+  const email = options.email.trim()
+  if (!email) return { ok: false, message: 'E-Mail fehlt.' }
+
+  if (options.mode === 'local') {
+    try {
+      const result = grantDemoAdminUltraByEmail({
+        email,
+        grantedBy: options.grantedBy,
+      })
+      return { ok: true, alreadyActive: result.alreadyActive }
+    } catch (error) {
+      const code = error instanceof Error ? error.message : 'error'
+      if (code === 'user_not_found') {
+        return { ok: false, message: 'Kein registrierter Nutzer mit dieser E-Mail.' }
+      }
+      return { ok: false, message: 'Ultra konnte nicht freigeschaltet werden.' }
+    }
+  }
+
+  const client = getSupabaseClient()
+  if (!client) return { ok: false, message: 'Supabase nicht verfügbar.' }
+
+  const { data, error } = await client.rpc('grant_admin_ultra_by_email', {
+    p_email: email,
+  })
+  if (error) {
+    return {
+      ok: false,
+      message: mapRpcError(error.message, 'Ultra konnte nicht freigeschaltet werden.'),
+    }
+  }
+  const payload = data as Record<string, unknown> | null
+  return { ok: true, alreadyActive: payload?.already_active === true }
+}
+
+export async function revokeAdminUltra(options: {
+  mode: 'local' | 'supabase'
+  userId: string
+}): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (options.mode === 'local') {
+    revokeDemoAdminUltra(options.userId)
+    return { ok: true }
+  }
+
+  const client = getSupabaseClient()
+  if (!client) return { ok: false, message: 'Supabase nicht verfügbar.' }
+
+  const { error } = await client.rpc('revoke_admin_ultra', {
+    p_user_id: options.userId,
+  })
+  if (error) {
+    return {
+      ok: false,
+      message: mapRpcError(error.message, 'Widerruf fehlgeschlagen.'),
+    }
+  }
+  return { ok: true }
 }
