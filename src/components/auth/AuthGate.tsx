@@ -334,6 +334,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             Passwort vergessen?
           </button>
         </p>
+        <p className="auth-switch">
+          <a href="/feedback" className="auth-text-link">
+            Feedback senden
+          </a>
+        </p>
       </AuthShell>
     )
   }

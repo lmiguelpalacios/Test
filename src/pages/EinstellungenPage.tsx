@@ -89,6 +89,13 @@ export function EinstellungenPage() {
           Empfehlungen öffnen
         </Link>
         <p className="panel-meta" role="status">
+          Feedback: Kontaktformular oder WhatsApp Business — Fehler, Ideen und
+          Hinweise zu Aufgaben.
+        </p>
+        <Link to="/feedback" className="btn btn-secondary">
+          Feedback senden
+        </Link>
+        <p className="panel-meta" role="status">
           Schul-Kontakt: Anfrageformular für Schulen. Kein LMS — Verträge
           manuell außerhalb der Plattform. Plattform-Admins pflegen den Status.
           Schul-Empfehlung: 100 € brutto nach Vermittlung, Vertrag und Zahlung —

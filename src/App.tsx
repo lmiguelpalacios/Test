@@ -1,10 +1,11 @@
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
 import { AccountingProvider } from './accounting/AccountingContext'
 import { AuthProvider } from './auth/AuthContext'
 import { OrgProvider } from './auth/OrgContext'
 import { AuthGate } from './components/auth/AuthGate'
 import { EntitlementProvider } from './entitlements'
 import { AppLayout } from './layout/AppLayout'
+import { PublicShell } from './layout/PublicShell'
 import { DataBackendProvider } from './persistence/DataBackendContext'
 import {
   AbschlussPage,
@@ -39,6 +40,7 @@ import {
 } from './pages/EinkaufPage'
 import { EmpfehlungPage } from './pages/EmpfehlungPage'
 import { EinstellungenPage } from './pages/EinstellungenPage'
+import { FeedbackPage } from './pages/FeedbackPage'
 import { SchuleAdminPage } from './pages/SchuleAdminPage'
 import { SchulePage } from './pages/SchulePage'
 import { FortschrittPage } from './pages/FortschrittPage'
@@ -83,6 +85,16 @@ function LernmodusTaskRedirect() {
   return <Navigate to={`/ueben/aufgaben/${taskId ?? ''}`} replace />
 }
 
+function AuthenticatedApp() {
+  return (
+    <AuthGate>
+      <AccountingProvider>
+        <Outlet />
+      </AccountingProvider>
+    </AuthGate>
+  )
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -91,9 +103,13 @@ export default function App() {
           <EntitlementProvider>
             <DataBackendProvider>
               <ReferralCapture />
-              <AuthGate>
-                <AccountingProvider>
-                  <Routes>
+              <Routes>
+                {/* Public — reachable logged-in and logged-out */}
+                <Route element={<PublicShell />}>
+                  <Route path="feedback" element={<FeedbackPage />} />
+                </Route>
+
+                <Route element={<AuthenticatedApp />}>
                   <Route element={<AppLayout />}>
                     <Route index element={<DashboardPage />} />
                     <Route path="lernen" element={<LernenOverviewPage />} />
@@ -200,9 +216,8 @@ export default function App() {
                     />
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Route>
-                  </Routes>
-                </AccountingProvider>
-              </AuthGate>
+                </Route>
+              </Routes>
             </DataBackendProvider>
           </EntitlementProvider>
         </OrgProvider>
