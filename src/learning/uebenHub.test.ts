@@ -7,11 +7,13 @@ import { UebenHubGrid } from '../components/ueben/UebenHub'
 import { createEmptyLearningState } from '../data/learning-tasks'
 import {
   BESCHAFFUNG_MARKETING_THEME_IDS,
+  ABITUR_THEME_IDS,
   EXERCISE_THEMES,
   INV_FIN_THEME_IDS,
   KLR_THEME_IDS,
 } from './catalog'
 import {
+  UEBEN_ABITUR_PATH,
   UEBEN_ABSCHLUSS_PATH,
   UEBEN_BESCHAFFUNG_MARKETING_PATH,
   UEBEN_BUCHUNGSSAETZE_PATH,
@@ -21,6 +23,7 @@ import {
   UEBEN_KLR_PATH,
   UEBEN_PRESERVED_PATHS,
   UEBEN_THEMA_VORSCHLAGEN_PATH,
+  abiturHubCounts,
   abschlussHubCounts,
   beschaffungMarketingHubCounts,
   categoryByPath,
@@ -29,9 +32,11 @@ import {
   kennzahlenHubCounts,
   klrHubCounts,
   listAbschlussPracticeTasks,
+  listAbiturPracticeTasks,
   listBeschaffungMarketingPracticeTasks,
   listInvFinPracticeTasks,
   listKlrPracticeTasks,
+  practiceProgressTarget,
   practiceTaskPath,
 } from './uebenHub'
 
@@ -44,6 +49,7 @@ describe('Üben-Kategorie-Hub', () => {
       UEBEN_KLR_PATH,
       UEBEN_INVESTITION_FINANZIERUNG_PATH,
       UEBEN_BESCHAFFUNG_MARKETING_PATH,
+      UEBEN_ABITUR_PATH,
       UEBEN_THEMA_VORSCHLAGEN_PATH,
     ])
     expect(categoryByPath('/ueben/buchungssaetze')?.title).toBe('Buchungssätze')
@@ -59,6 +65,8 @@ describe('Üben-Kategorie-Hub', () => {
     expect(categoryByPath('/ueben/beschaffung-marketing')?.title).toMatch(
       /Beschaffung & Marketing/,
     )
+    expect(categoryByPath('/ueben/abitur')?.status).toBe('ready')
+    expect(categoryByPath('/ueben/abitur')?.title).toMatch(/Original-Abituraufgaben/)
     expect(categoryByPath('/ueben/thema-vorschlagen')?.status).toBe('ready')
     expect(categoryByPath('/ueben/thema-vorschlagen')?.statusLabel).toBe(
       'Vorschläge möglich',
@@ -75,6 +83,7 @@ describe('Üben-Kategorie-Hub', () => {
     expect(html).toContain('Kosten- und Leistungsrechnung')
     expect(html).toContain('Investition &amp; Finanzierung')
     expect(html).toContain('Beschaffung &amp; Marketing')
+    expect(html).toContain('Original-Abituraufgaben (BWL BW)')
     expect(html).toContain('Thema vorschlagen')
     expect(html).toContain('href="/ueben/buchungssaetze"')
     expect(html).toContain('href="/ueben/abschluss"')
@@ -82,6 +91,7 @@ describe('Üben-Kategorie-Hub', () => {
     expect(html).toContain('href="/ueben/klr"')
     expect(html).toContain('href="/ueben/investition-finanzierung"')
     expect(html).toContain('href="/ueben/beschaffung-marketing"')
+    expect(html).toContain('href="/ueben/abitur"')
     expect(html).toContain('href="/ueben/thema-vorschlagen"')
     expect(html).not.toContain('href="/ueben/themen/grundlagen"')
   })
@@ -100,6 +110,7 @@ describe('Üben-Kategorie-Hub', () => {
     expect(html).toContain(`0/${klrHubCounts(learning).total} abgeschlossen`)
     expect(html).toContain(`0/${invFinHubCounts(learning).total} abgeschlossen`)
     expect(html).toContain(`0/${beschaffungMarketingHubCounts(learning).total} abgeschlossen`)
+    expect(html).toContain(`0/${abiturHubCounts(learning).total} abgeschlossen`)
   })
 
   it('sammelt vorhandene Abschlussaufgaben und behält ihre Katalog-URLs', () => {
@@ -151,6 +162,22 @@ describe('Üben-Kategorie-Hub', () => {
     }
   })
 
+  it('listet Original-Abituraufgaben über die erhaltenen Themen-URLs', () => {
+    const tasks = listAbiturPracticeTasks()
+    expect(abiturHubCounts(createEmptyLearningState()).themeCount).toBe(ABITUR_THEME_IDS.length)
+    expect(tasks.length).toBeGreaterThanOrEqual(18)
+    expect(tasks.length).toBeLessThanOrEqual(22)
+    for (const themeId of ABITUR_THEME_IDS) {
+      expect(tasks.some((task) => task.themeId === themeId), themeId).toBe(true)
+    }
+    for (const task of tasks) {
+      expect(practiceTaskPath(task)).toBe(`/ueben/themen/${task.themeId}/${task.id}`)
+    }
+    expect(practiceProgressTarget('ex-abi-01a').path).toBe(
+      '/ueben/themen/abitur-bwl-bw/ex-abi-01a',
+    )
+  })
+
   it('lässt Buchungsthemen und Generator-Route unangetastet', () => {
     expect(EXERCISE_THEMES.length).toBeGreaterThanOrEqual(11)
     expect(EXERCISE_THEMES.map((theme) => `/ueben/themen/${theme.id}`)).toContain(
@@ -180,6 +207,7 @@ describe('Üben-Kategorie-Hub', () => {
     expect(app).toContain('path="klr"')
     expect(app).toContain('path="investition-finanzierung"')
     expect(app).toContain('path="beschaffung-marketing"')
+    expect(app).toContain('path="abitur"')
     expect(app).toContain('path="thema-vorschlagen"')
     expect(app).toContain('path="schule"')
   })

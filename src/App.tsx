@@ -65,6 +65,7 @@ import {
   UebenKlrPage,
   UebenInvestitionFinanzierungPage,
   UebenBeschaffungMarketingPage,
+  UebenAbiturPage,
   UebenThemaVorschlagenPage,
   UebenThemeOverviewPage,
   UebenCatalogTaskPage,
@@ -134,6 +135,7 @@ export default function App() {
                         path="beschaffung-marketing"
                         element={<UebenBeschaffungMarketingPage />}
                       />
+                      <Route path="abitur" element={<UebenAbiturPage />} />
                       <Route
                         path="thema-vorschlagen"
                         element={<UebenThemaVorschlagenPage />}

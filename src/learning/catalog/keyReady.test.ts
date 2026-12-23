@@ -173,7 +173,7 @@ describe('expectedNumeric / expectedChoice Bewertung', () => {
 describe('Welle-1 Katalogthemen', () => {
   it('liefert die erweiterte Themenanzahl dynamisch', () => {
     expect(EXERCISE_THEMES).toHaveLength(EXERCISE_THEME_COUNT)
-    expect(EXERCISE_THEME_COUNT).toBe(30)
+    expect(EXERCISE_THEME_COUNT).toBe(31)
     expect(EXERCISE_THEMES.map((theme) => theme.id)).toEqual(
       expect.arrayContaining([
         ...WAVE1_THEMES,
