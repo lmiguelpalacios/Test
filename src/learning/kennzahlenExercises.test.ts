@@ -117,6 +117,26 @@ describe('Kennzahlen-Übungskatalog', () => {
     expect(kennzahlenHint(byId['kz-16']!)).toMatch(/Leverage|Kreditzins|Gesamtrentabilität/i)
   })
 
+  it('deckt Anlagendeckung, frische Umsatzrendite und maximalen Kreditspielraum ab', () => {
+    const byId = Object.fromEntries(KENNZAHLEN_EXERCISES.map((task) => [task.id, task]))
+    expect(byId['kz-17']?.kennzahl).toBe('deckungsgrad_b')
+    expect(byId['kz-17']?.roundedPercent).toBe(140)
+    expect(byId['kz-17']?.title).toMatch(/Anlagendeckungsgrad I\/II|Anlagendeckungsgrad I und II/)
+    expect(byId['kz-18']?.kennzahl).toBe('umsatzrentabilitaet')
+    expect(byId['kz-18']?.roundedPercent).toBe(8)
+    expect(byId['kz-11']?.roundedPercent).toBe(15)
+    expect(byId['kz-19']?.kennzahl).toBe('max_darlehen')
+    expect(byId['kz-19']?.roundedPercent).toBe(66_666.67)
+    expect(KENNZAHL_FORMULAS.max_darlehen.unit).toBe('euro')
+    expect(KENNZAHL_FORMULAS.max_darlehen.expression).toBe(
+      'D = EK / Ziel-EK-Quote − Gesamtkapital',
+    )
+    expect(kennzahlenHint(byId['kz-19']!)).toMatch(/Kreditspielraum|Eigenkapitalquote|Bilanzsumme/i)
+    expect(byId['kz-19']?.formulaChoices.map((choice) => choice.id)).toEqual(
+      expect.arrayContaining(['max_darlehen', 'eigenkapitalquote', 'verschuldungsgrad']),
+    )
+  })
+
   it('verrät bei falscher Antwort weder Prozentlösung noch Erklärung', () => {
     const task = KENNZAHLEN_EXERCISES.find((item) => item.id === 'kz-01')!
     const wrong = evaluateKennzahlenExercise(task, {

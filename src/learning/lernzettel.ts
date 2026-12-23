@@ -24,6 +24,18 @@ export interface LernzettelFormulaRule {
 
 export type LernzettelRule = LernzettelBookingRule | LernzettelFormulaRule
 
+export type LernzettelDiagramId =
+  | 'klr-break-even'
+  | 'klr-relativer-db'
+  | 'inv-kritische-menge'
+  | 'marketing-plz'
+  | 'marketing-bcg'
+  | 'fin-darlehensarten'
+  | 'fin-leasing-korridor'
+  | 'ag-organigramm'
+  | 'ja-strukturbilanz'
+  | 'beschaffung-abc'
+
 export interface LernzettelBookingEntry {
   title?: string
   lines: LernzettelBookingLine[]
@@ -46,6 +58,7 @@ export interface Lernzettel {
   practiceLabel: string
   accountNumbers: string[]
   upcoming?: boolean
+  diagrams?: LernzettelDiagramId[]
 }
 
 export const LERNZETTEL: Lernzettel[] = [
@@ -727,14 +740,28 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Fremdwährungsverbindlichkeiten',
     kicker: 'Jahresabschluss',
     merksatz:
-      'Zugang zum Devisenkurs des Geschäftstags. Nach § 256a HGB ist bei Restlaufzeit ≤ 1 Jahr der Devisenkassamittelkurs am Bilanzstichtag maßgebend; bei > 1 Jahr begrenzt das Anschaffungskosten-/Höchstwertprinzip unrealisierte Gewinne. Der Schulkontenrahmen kennt kein Devisenkonto — Kursverlust über 699, Kursgewinn über 543.',
+      'Zugang zum Devisenkurs des Geschäftstags. Verbindlichkeiten folgen dem Höchstwertprinzip: der höhere Erfüllungsbetrag bleibt stehen. Nach § 256a HGB gilt bei Restlaufzeit ≤ 1 Jahr der Devisenkassamittelkurs am Bilanzstichtag, auch wenn der Euro-Betrag dadurch sinkt. Bei Restlaufzeit > 1 Jahr begrenzt das Anschaffungskostenprinzip unrealisierte Kursgewinne. Der Schulkontenrahmen kennt kein Devisenkonto — Kursverlust über 699, Kursgewinn über 543.',
     rules: [
       {
         kind: 'booking',
         title: 'Zugang auf Ziel',
         soll: '608 Aufwendungen für Handelswaren',
         haben: '44 Verbindlichkeiten a. LL.',
-        note: 'Fremdwährungsbetrag × Zugangskurs.',
+        note: 'Fremdwährungsbetrag × Zugangskurs. Dieser Euro-Wert ist der Ausgangsbuchwert der Verbindlichkeit.',
+      },
+      {
+        kind: 'booking',
+        title: 'Höchstwertprinzip bei Verbindlichkeiten',
+        soll: 'Aufwand bei gestiegenem Erfüllungsbetrag',
+        haben: 'Verbindlichkeit aufstocken',
+        note: 'Schulden werden mit dem höheren von Zugangswert und Stichtagswert angesetzt. Ein gestiegener Kurs erhöht 44 und erzeugt Aufwand. Ein gefallener Kurs darf den Buchwert grundsätzlich nicht unter den Zugangswert senken — das wäre ein unrealisierter Gewinn.',
+      },
+      {
+        kind: 'formula',
+        title: '§ 256a HGB: Restlaufzeit ≤ 1 Jahr',
+        numerator: 'Fremdwährungsbetrag × Devisenkassamittelkurs am Stichtag',
+        denominator: '1',
+        note: 'Bei Restlaufzeit von höchstens einem Jahr ist der Stichtagskurs maßgebend. Steigt der Euro-Gegenwert, wird aufgestockt. Sinkt er, wird die Verbindlichkeit auch unter den Zugangswert abgeschrieben; der Kursgewinn ist dann auszuweisen. Bei Restlaufzeit > 1 Jahr bleibt die Abwertung unter den Zugangswert in der Regel aus.',
       },
       {
         kind: 'booking',
@@ -765,7 +792,8 @@ export const LERNZETTEL: Lernzettel[] = [
     },
     pitfalls: [
       'Niederstwertprinzip auf Verbindlichkeiten anwenden — hier gilt Höchstwert.',
-      'Unrealisierte Kursgewinne bei Verbindlichkeiten ausweisen, obwohl der Kurs gefallen ist und das Realisationsprinzip greift.',
+      'Unrealisierte Kursgewinne bei Restlaufzeit über einem Jahr ausweisen, obwohl das Anschaffungskostenprinzip den Zugangswert als Untergrenze hält.',
+      '§ 256a HGB übersehen: Bei Restlaufzeit ≤ 1 Jahr ist der Stichtagskurs auch dann anzusetzen, wenn der Euro-Betrag unter den Zugangswert fällt.',
       'Zugangskurs und Stichtagskurs vertauschen.',
     ],
     practicePath: '/ueben/themen/fremdwaehrung',
@@ -777,8 +805,23 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'GoB und Bewertungsprinzipien',
     kicker: 'Jahresabschluss',
     merksatz:
-      'Vorsicht, Realisation und Imparität steuern den Gewinnausweis. Niederstwert schützt das Vermögen, Höchstwert die Schuldenbewertung. Das Stichtagsprinzip fixiert den Blick auf den Abschlussstichtag; die Maßgeblichkeit verknüpft Handels- und Steuerbilanz.',
+      'Vorsicht, Realisation und Imparität steuern den Gewinnausweis. Anschaffungskosten nach § 255 HGB sind die Obergrenze der Zugangsbewertung. Niederstwert schützt das Vermögen, Höchstwert die Schulden. Abschreibung beginnt monatsgenau mit der Betriebsbereitschaft. Das Stichtagsprinzip fixiert den Blick auf den Abschlussstichtag; die Maßgeblichkeit verknüpft Handels- und Steuerbilanz.',
     rules: [
+      {
+        kind: 'formula',
+        title: 'Anschaffungskosten (§ 255 Abs. 1 HGB)',
+        numerator:
+          'Anschaffungspreis − Minderungen + Anschaffungsnebenkosten + nachträgliche Anschaffungskosten',
+        denominator: '1',
+        note: 'Minderungen sind Rabatte, Boni und Skonti. Nebenkosten sind etwa Fracht, Montage und Grunderwerbsteuer, soweit sie den Gegenstand in einen betriebsbereiten Zustand versetzen. Versicherung, Kfz-Steuer und Betriebsstoffe gehören nicht zu den Anschaffungskosten; sie sind laufender Aufwand.',
+      },
+      {
+        kind: 'formula',
+        title: 'Monatsgenaue zeitanteilige AfA',
+        numerator: 'Jahres-AfA × Nutzungsmonate im Anschaffungsjahr',
+        denominator: '12',
+        note: 'Abgeschrieben wird ab dem Monat der Betriebsbereitschaft, nicht erst ab dem Folgemonat und nicht erst ab Jahresbeginn. Beispiel: betriebsbereit im April, Jahres-AfA 12.000 € → 9/12 × 12.000 = 9.000 € im Zugangsjahr.',
+      },
       {
         kind: 'booking',
         title: 'Vorsichts- und Imparitätsprinzip',
@@ -788,17 +831,24 @@ export const LERNZETTEL: Lernzettel[] = [
       },
       {
         kind: 'booking',
-        title: 'Niederstwert (UV)',
+        title: 'Strenges Niederstwertprinzip (Umlaufvermögen)',
         soll: '653 Abschreibungen auf UV',
         haben: 'Vorrats- oder Forderungskonto',
-        note: 'Streng im Umlaufvermögen.',
+        note: 'Im Umlaufvermögen ist auf den niedrigeren beizulegenden Wert abzuschreiben, auch wenn die Wertminderung voraussichtlich nicht dauerhaft ist (§ 253 Abs. 4 HGB).',
+      },
+      {
+        kind: 'formula',
+        title: 'Gemildertes Niederstwertprinzip (Anlagevermögen)',
+        numerator: 'außerplanmäßige Abschreibung nur bei voraussichtlich dauernder Wertminderung',
+        denominator: '1',
+        note: 'Im Anlagevermögen darf bei vorübergehender Wertminderung der höhere Buchwert bleiben. Bei Finanzanlagen besteht nach § 253 Abs. 3 Satz 6 HGB ein Wahlrecht: Auch bei voraussichtlich nicht dauernder Wertminderung darf außerplanmäßig abgeschrieben werden. Sachanlagen haben dieses Wahlrecht nicht.',
       },
       {
         kind: 'booking',
         title: 'Höchstwert (Schulden)',
         soll: 'Aufwand (z. B. 699)',
         haben: 'Verbindlichkeit 44',
-        note: 'Höherer Erfüllungsbetrag am Stichtag.',
+        note: 'Höherer Erfüllungsbetrag am Stichtag. Verbindlichkeiten werden nicht nach dem Niederstwert, sondern nach dem Höchstwert bewertet.',
       },
     ],
     example: {
@@ -814,6 +864,9 @@ export const LERNZETTEL: Lernzettel[] = [
       ],
     },
     pitfalls: [
+      'Versicherung, Kfz-Steuer oder Betriebsstoffe in die Anschaffungskosten nach § 255 HGB einrechnen.',
+      'AfA erst ab dem Folgemonat oder nur mit einem vollen Jahresbetrag ansetzen, obwohl monatsgenau ab Betriebsbereitschaft zu rechnen ist.',
+      'Strenges und gemildertes Niederstwertprinzip vertauschen oder das Wahlrecht nach § 253 Abs. 3 Satz 6 HGB auf Sachanlagen übertragen.',
       'Realisations- und Imparitätsprinzip vertauschen.',
       'Wertbegründende Ereignisse nach dem Stichtag in die Bewertung ziehen.',
       'Maßgeblichkeit mit „Steuerbilanz steuert immer die Handelsbilanz“ verwechseln.',
@@ -879,8 +932,44 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Vertiefte Jahresabschlussanalyse',
     kicker: 'Auswertung',
     merksatz:
-      'Neben klassischen Quoten gehören Cashflow, Anlagen- und Umlaufintensität sowie der Leverage-Effekt zur Jahresabschlussanalyse. Der indirekte Cashflow startet beim Jahresüberschuss; der Leverage ist positiv, wenn die Gesamtkapitalrentabilität über dem Fremdkapitalzins liegt.',
+      'Die Strukturbilanz ordnet Vermögen und Kapital nach Fristigkeit. Anlagendeckung I und II prüfen die goldene Bilanzregel, die Umsatzrentabilität den Gewinn je Umsatzeuro. Cashflow, Intensitäten und Leverage ergänzen die Analyse. Für eine Ziel-Eigenkapitalquote zeigt D = EK / Zielquote − GK, wie viel zusätzliches Fremdkapital höchstens aufgenommen werden darf.',
+    diagrams: ['ja-strukturbilanz'],
     rules: [
+      {
+        kind: 'formula',
+        title: 'Strukturbilanz',
+        numerator: 'langfristiges Vermögen und langfristiges Kapital',
+        denominator: 'kurzfristiges Vermögen und kurzfristiges Kapital',
+        note: 'Langfristig auf der Aktivseite: Anlagevermögen. Kurzfristig: Umlaufvermögen. Passivseite langfristig: Eigenkapital und langfristiges Fremdkapital. Kurzfristig: kurzfristige Verbindlichkeiten und kurzfristige Rückstellungen. Die Strukturbilanz macht sichtbar, ob langfristig gebundenes Vermögen auch langfristig finanziert ist.',
+      },
+      {
+        kind: 'formula',
+        title: 'Anlagendeckungsgrad I',
+        numerator: 'Eigenkapital',
+        denominator: 'Anlagevermögen',
+        note: 'Anlagendeckung I = EK / AV × 100. Mindestens 100 % erfüllt die goldene Bilanzregel im engen Sinn: Das Anlagevermögen ist vollständig mit Eigenkapital finanziert.',
+      },
+      {
+        kind: 'formula',
+        title: 'Anlagendeckungsgrad II',
+        numerator: 'Eigenkapital + langfristiges Fremdkapital',
+        denominator: 'Anlagevermögen',
+        note: 'Anlagendeckung II = (EK + langfristiges FK) / AV × 100. Mindestens 100 % erfüllt die goldene Bilanzregel im weiten Sinn: Langfristiges Vermögen ist langfristig finanziert.',
+      },
+      {
+        kind: 'formula',
+        title: 'Umsatzrentabilität',
+        numerator: 'Jahresüberschuss',
+        denominator: 'Umsatzerlöse',
+        note: 'Umsatzrentabilität = Jahresüberschuss / Umsatzerlöse × 100. Sie zeigt, wie viel Gewinn von einem Euro Umsatz übrig bleibt.',
+      },
+      {
+        kind: 'formula',
+        title: 'Maximale zusätzliche Darlehensaufnahme',
+        numerator: 'EK / Ziel-EK-Quote − Gesamtkapital',
+        denominator: '1',
+        note: 'D = EK / Zielquote − GK. Beispiel: EK 80.000 €, GK 200.000 €, Zielquote 30 % → D = 80.000 / 0,30 − 200.000 = 66.666,67 €. Das Eigenkapital bleibt unverändert; nur zusätzliches Fremdkapital senkt die Quote auf das Ziel.',
+      },
       {
         kind: 'formula',
         title: 'Cashflow (indirekt)',
@@ -916,6 +1005,9 @@ export const LERNZETTEL: Lernzettel[] = [
       ],
     },
     pitfalls: [
+      'Anlagendeckung I und II vertauschen: I nimmt nur Eigenkapital, II nimmt Eigenkapital plus langfristiges Fremdkapital.',
+      'In der Strukturbilanz kurzfristige Verbindlichkeiten zum langfristigen Kapital zählen.',
+      'Bei der maximalen Darlehensaufnahme die Zielquote als Prozentzahl statt als Dezimalzahl einsetzen oder das bestehende Gesamtkapital nicht abziehen.',
       'Cashflow mit Jahresüberschuss gleichsetzen und Abschreibungen vergessen.',
       'Anlagen- und Umlaufintensität nicht zu 100 % ergänzen.',
       'Leverage nur am Verschuldungsgrad festmachen, ohne GKR und Zinssatz zu vergleichen.',
@@ -1046,7 +1138,8 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Kostenanalyse, Break-even und Preisuntergrenzen',
     kicker: 'KLR · B 3',
     merksatz:
-      'Die lineare Gesamtkostenfunktion lautet K(x) = Kf + kv · x. Der Break-even liegt, wo der Stückdeckungsbeitrag die Fixkosten trägt. Kurzfristig darf der Preis bis auf kv sinken, langfristig muss er die vollen Stückkosten k decken.',
+      'Die lineare Gesamtkostenfunktion lautet K(x) = Kf + kv · x. Die Break-even-Menge ist Fixkosten geteilt durch den Stückdeckungsbeitrag; dort liegt die Gewinn- bzw. Nutzenschwelle. Das Betriebsoptimum liegt bei den minimalen Stückkosten, das Gewinnmaximum bei der gewinnstärksten Menge. Der Sicherheitsabstand misst, wie weit die Ist-Menge über der Schwelle liegt.',
+    diagrams: ['klr-break-even'],
     rules: [
       {
         kind: 'formula',
@@ -1057,10 +1150,24 @@ export const LERNZETTEL: Lernzettel[] = [
       },
       {
         kind: 'formula',
-        title: 'Break-even-Menge',
-        numerator: 'Kf',
-        denominator: 'p − kv',
-        note: 'xBEP = Kf / (p − kv). Der Nenner ist der Stückdeckungsbeitrag. Beispiel: Kf 24.000 €, p 40 €, kv 25 € → xBEP = 24.000 / 15 = 1.600 Stück.',
+        title: 'Break-even-Menge (Gewinnschwelle)',
+        numerator: 'Fixkosten Kf',
+        denominator: 'Stückdeckungsbeitrag (p − kv)',
+        note: 'xBEP = Kf / Stückdeckungsbeitrag = Kf / (p − kv). An der Gewinnschwelle ist der Gewinn null: Die Deckungsbeiträge tragen genau die Fixkosten. Dieselbe Menge heißt auch Nutzenschwelle, weil darunter ein Verlust und darüber ein Nutzen entsteht. Beispiel: Kf 24.000 €, p 40 €, kv 25 € → Stück-DB 15 € → xBEP = 24.000 / 15 = 1.600 Stück.',
+      },
+      {
+        kind: 'formula',
+        title: 'Betriebsoptimum und Gewinnmaximum',
+        numerator: 'Betriebsoptimum: minimale Stückkosten k(x)',
+        denominator: 'Gewinnmaximum: höchster Periodengewinn G(x)',
+        note: 'Das Betriebsoptimum ist die Menge mit den niedrigsten Stückkosten; dort arbeitet der Betrieb am wirtschaftlichsten je Einheit. Das Gewinnmaximum ist die Menge mit dem höchsten Gewinn. Bei linearen Kosten und konstantem Preis fallen beide Größen nicht automatisch zusammen: Sinkende Stückkosten allein bedeuten noch nicht den höchsten Gewinn.',
+      },
+      {
+        kind: 'formula',
+        title: 'Sicherheitsabstand',
+        numerator: 'Ist-Menge − Break-even-Menge',
+        denominator: 'Ist-Menge',
+        note: 'Absoluter Sicherheitsabstand = xIst − xBEP. Relativ: (xIst − xBEP) / xIst × 100. Beispiel: xIst 2.000, xBEP 1.600 → 400 Stück bzw. 20 %. Je größer der Abstand, desto stärker darf die Menge sinken, bevor die Gewinnzone verlassen wird.',
       },
       {
         kind: 'formula',
@@ -1099,6 +1206,8 @@ export const LERNZETTEL: Lernzettel[] = [
     },
     pitfalls: [
       'Break-even mit Kf / p rechnen und den Stückdeckungsbeitrag p − kv vergessen.',
+      'Betriebsoptimum (minimale Stückkosten) mit dem Gewinnmaximum gleichsetzen.',
+      'Den Sicherheitsabstand als Menge unter der Gewinnschwelle lesen statt als Abstand darüber.',
       'Kurzfristige und langfristige Preisuntergrenze vertauschen. Kurzfristig reicht kv, langfristig braucht es die vollen Stückkosten k.',
       'Sprungfixe Kosten wie durchgehend variabel behandeln. Innerhalb einer Stufe bleiben sie fix, erst die nächste Kapazitätsstufe hebt Kf an.',
     ],
@@ -1170,14 +1279,36 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Vollkostenkalkulation',
     kicker: 'KLR · B 6.1',
     merksatz:
-      'Die Zuschlagskalkulation baut vom Fertigungsmaterial über Herstell- und Selbstkosten bis zum Listenpreis. Skonto, Provision und Rabatt werden im Hundert vom jeweils höheren Preis gerechnet. Vorwärts geht von den Kosten zum Preis, rückwärts vom Preis zum Gewinn.',
+      'Die Zuschlagskalkulation baut vom Fertigungsmaterial über Herstell- und Selbstkosten bis zum Listenpreis. Maschinenintensive Fertigung rechnet den Maschinenstundensatz plus Rest-FGK-Zuschlag. Herstellkosten des Umsatzes berücksichtigen Bestandsveränderungen. Skonto, Provision und Rabatt werden im Hundert vom jeweils höheren Preis gerechnet.',
     rules: [
       {
         kind: 'formula',
-        title: 'Kalkulationsschema vorwärts',
-        numerator: 'FM + MGK + FL + FGK + SEKF + VwGK + VtGK + SEKV + Gewinnzuschlag',
+        title: 'Maschinenstundensatz',
+        numerator: 'maschinenabhängige Fertigungsgemeinkosten',
+        denominator: 'Maschinenlaufstunden',
+        note: 'Maschinenstundensatz = maschinenabhängige FGK / Maschinenlaufstunden. Die maschinenabhängigen Kosten (AfA, Energie, Instandhaltung der Maschine) werden über die Laufzeit verrechnet. Die übrigen Fertigungsgemeinkosten bleiben Rest-FGK und erhalten einen eigenen Zuschlag, oft auf die Fertigungslöhne oder die Restfertigungszeit.',
+      },
+      {
+        kind: 'formula',
+        title: 'Restfertigungsgemeinkosten-Zuschlag',
+        numerator: 'Rest-FGK',
+        denominator: 'Zuschlagsgrundlage der Restfertigung (z. B. FL)',
+        note: 'Rest-FGK-Zuschlag % = Rest-FGK / Zuschlagsgrundlage × 100. Fertigungskosten = FL + Maschinenkosten (Stunden × Satz) + Rest-FGK + SEKF. So werden maschinenabhängige und lohnabhängige Gemeinkosten getrennt verrechnet.',
+      },
+      {
+        kind: 'formula',
+        title: 'Vollständiges BW-Kalkulationsschema vorwärts',
+        numerator:
+          'FM + MGK = Materialkosten; FL + FGK + SEKF = Fertigungskosten; Material- + Fertigungskosten = Herstellkosten der Erzeugung',
         denominator: '1',
-        note: 'Stufen: Materialkosten → Fertigungskosten → Herstellkosten → Selbstkosten → Barverkaufspreis. Danach folgen Skonto, Provision und Rabatt bis zum Listenverkaufspreis.',
+        note: 'Weiter: Herstellkosten der Erzeugung − Bestandsmehrung + Bestandsminderung = Herstellkosten des Umsatzes. HKU + Verwaltungsgemeinkosten + Vertriebsgemeinkosten + SEKV = Selbstkosten. Selbstkosten + Gewinnzuschlag = Barverkaufspreis. Danach Skonto, Provision und Rabatt bis zum Listenverkaufspreis. SEKF und SEKV werden dem Träger direkt zugerechnet und nicht in die Gemeinkostenzuschläge gemischt.',
+      },
+      {
+        kind: 'formula',
+        title: 'Herstellkosten des Umsatzes inkl. Bestandsveränderung',
+        numerator: 'Herstellkosten der Erzeugung − Bestandsmehrung + Bestandsminderung',
+        denominator: '1',
+        note: 'HKU bezieht sich auf die verkaufte Menge. Lageraufbau an unfertigen oder fertigen Erzeugnissen senkt HKU gegenüber HKE, Lagerabbau erhöht HKU. Ohne Bestandsänderung gilt HKE = HKU.',
       },
       {
         kind: 'formula',
@@ -1217,7 +1348,9 @@ export const LERNZETTEL: Lernzettel[] = [
     },
     pitfalls: [
       'Skonto, Provision oder Rabatt vom niedrigeren Preis aufschlagen statt im Hundert vom höheren Preis herunterzurechnen.',
-      'Sondereinzelkosten der Fertigung in den FGK-Zuschlag mischen. SEKF werden dem Träger direkt zugerechnet.',
+      'Sondereinzelkosten der Fertigung oder des Vertriebs in die Gemeinkostenzuschläge mischen. SEKF und SEKV werden dem Träger direkt zugerechnet.',
+      'Maschinenstundensatz auf die gesamte FGK statt nur auf die maschinenabhängigen FGK beziehen und den Rest-FGK-Zuschlag vergessen.',
+      'Herstellkosten der Erzeugung und des Umsatzes gleichsetzen, obwohl sich der Bestand an unfertigen oder fertigen Erzeugnissen geändert hat.',
       'Vor- und Nachkalkulation vertauschen. Vorkalkulation plant mit Normalzuschlägen, Nachkalkulation prüft mit Istwerten.',
     ],
     practicePath: '/ueben/themen/klr-vollkosten',
@@ -1229,7 +1362,8 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Deckungsbeitragsrechnung',
     kicker: 'KLR · B 6.2',
     merksatz:
-      'Der Stückdeckungsbeitrag ist db = p − kv und zeigt, was eine Einheit zur Deckung der Fixkosten beiträgt. Am Engpass zählt db je Engpasseinheit. Ein Zusatzauftrag bei freier Kapazität lohnt, sobald db positiv ist. Make-or-Buy vergleicht Eigenfertigung und Fremdbezug über die kritische Menge.',
+      'Der Stückdeckungsbeitrag ist db = p − kv. Am Engpass zählt der relative Deckungsbeitrag: Stück-DB geteilt durch die Engpasseinheit. Mindestmengen kommen zuerst, danach die Rangfolge nach relativem DB. Kurzfristige Preisuntergrenze sind die variablen Stückkosten, langfristige die Selbstkosten. Zusatzaufträge und Make-or-Buy folgen eigenen Prüfregeln.',
+    diagrams: ['klr-relativer-db'],
     rules: [
       {
         kind: 'formula',
@@ -1240,24 +1374,38 @@ export const LERNZETTEL: Lernzettel[] = [
       },
       {
         kind: 'formula',
-        title: 'Engpassbezogener Deckungsbeitrag',
+        title: 'Relativer Deckungsbeitrag',
         numerator: 'Stückdeckungsbeitrag db',
-        denominator: 'Engpassverbrauch je Stück',
-        note: 'Engpassrang = db / Engpasseinheit, etwa Maschinenminuten. Zuerst fertigen, was je knapper Minute den höchsten Deckungsbeitrag bringt.',
+        denominator: 'Engpasseinheit je Stück',
+        note: 'Relativer DB = Stück-DB ÷ Engpasseinheit, etwa Maschinenminuten oder Kilogramm. Beispiel: db 18 €, 3 Engpassminuten → 6 € je Minute. Am Engpass zählt dieser Wert, nicht der absolute Stück-DB.',
       },
       {
         kind: 'formula',
-        title: 'Zusatzauftrag bei freier Kapazität',
+        title: 'Rangfolge am Engpass',
+        numerator: 'zuerst Mindestmengen, danach absteigend nach relativem DB',
+        denominator: '1',
+        note: 'Vertraglich oder technisch geforderte Mindestmengen werden zuerst eingeplant und verbrauchen Engpasskapazität. Die Restkapazität geht an die Produkte mit dem höchsten relativen Deckungsbeitrag, bis der Engpass erschöpft ist.',
+      },
+      {
+        kind: 'formula',
+        title: 'Kurzfristige und langfristige Preisuntergrenze',
+        numerator: 'kurzfristig: variable Stückkosten kv',
+        denominator: 'langfristig: Selbstkosten',
+        note: 'Kurzfristige PUG = var. Stückkosten. Langfristige PUG = Selbstkosten. Kurzfristig darf ein Preis über kv noch Fixkosten mittragen; dauerhaft muss der Preis die vollen Selbstkosten decken.',
+      },
+      {
+        kind: 'formula',
+        title: 'Zusatzauftrag prüfen',
         numerator: 'Preis des Zusatzauftrags − kv',
         denominator: '1',
-        note: 'Liegt freie Kapazität vor und ist db > 0, erhöht der Zusatzauftrag das Betriebsergebnis. Fixkosten fallen ohnehin an und bleiben in der Entscheidung außen vor.',
+        note: 'Drei Prüfungen: (1) freie Kapazität vorhanden, (2) positiver Deckungsbeitrag, (3) Folgewirkungen wie Preisverfall beim Stammgeschäft, Kapazitätsbindung oder verärgerte Stammkunden. Nur wenn Kapazität frei ist, db > 0 und die Folgewirkungen tragbar sind, lohnt der Zusatzauftrag. Fixkosten fallen ohnehin an.',
       },
       {
         kind: 'formula',
         title: 'Make-or-Buy: kritische Menge',
-        numerator: 'Kf der Eigenfertigung',
-        denominator: 'Fremdbezugspreis − kv der Eigenfertigung',
-        note: 'x_krit = Kf / (p_fremd − kv). Unterhalb der kritischen Menge ist Fremdbezug günstiger, oberhalb die Eigenfertigung, sofern p_fremd > kv.',
+        numerator: 'Fixkosten der Eigenfertigung',
+        denominator: 'Bezugspreis − variable Stückkosten der Eigenfertigung',
+        note: 'x_krit = Fixkosten Eigenfertigung / (Bezugspreis − var. Stückkosten). Unterhalb der kritischen Menge ist Fremdbezug günstiger, oberhalb die Eigenfertigung, sofern der Bezugspreis über den variablen Stückkosten liegt.',
       },
     ],
     example: {
@@ -1275,9 +1423,11 @@ export const LERNZETTEL: Lernzettel[] = [
       ],
     },
     pitfalls: [
-      'Produkte am Engpass nach dem höchsten Stückdeckungsbeitrag reihen statt nach db je Engpasseinheit.',
-      'Beim Zusatzauftrag mit freien Kapazitäten die Fixkosten anteilig abziehen und so einen positiven Deckungsbeitrag verwerfen.',
-      'Make-or-Buy nur über kv vergleichen und die sprungfixen Kosten der Eigenfertigung in der kritischen Menge vergessen.',
+      'Produkte am Engpass nach dem höchsten Stückdeckungsbeitrag reihen statt nach relativem DB je Engpasseinheit.',
+      'Mindestmengen in der Engpassplanung übergehen und sofort nach relativem DB sortieren.',
+      'Kurzfristige Preisuntergrenze (variable Stückkosten) mit der langfristigen (Selbstkosten) vertauschen.',
+      'Beim Zusatzauftrag mit freien Kapazitäten die Fixkosten anteilig abziehen oder Folgewirkungen auf das Stammgeschäft ignorieren.',
+      'Make-or-Buy nur über kv vergleichen und die Fixkosten der Eigenfertigung in der kritischen Menge vergessen.',
     ],
     practicePath: '/ueben/themen/klr-deckungsbeitrag',
     practiceLabel: 'Deckungsbeitragsrechnung üben',
@@ -1288,35 +1438,36 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Statische Investitionsrechnung',
     kicker: 'Investition · D 1–D 3',
     merksatz:
-      'Statische Verfahren vergleichen Durchschnittswerte einer Periode ohne Zeitwert des Geldes. In der Kostenvergleichsrechnung zählen kalkulatorische AfA (AK − RW) / n und kalkulatorische Zinsen ((AK + RW) / 2) · i. Die Amortisationsdauer misst, wann das eingesetzte Kapital zurückfließt.',
+      'Statische Verfahren vergleichen Durchschnittswerte einer Periode ohne Zeitwert des Geldes. Kalkulatorische AfA = (AK − Restwert) / n, kalkulatorische Zinsen = (AK + Restwert) / 2 × i. Die kritische Menge setzt Fixkostenunterschied und Unterschied der variablen Stückkosten ins Verhältnis. Die Amortisationszeit nach der Durchschnittsmethode nutzt (AK − Restwert) im Zähler.',
+    diagrams: ['inv-kritische-menge'],
     rules: [
       {
         kind: 'formula',
         title: 'Kalkulatorische Abschreibung',
-        numerator: 'AK − RW',
+        numerator: 'AK − Restwert',
         denominator: 'n',
-        note: 'Lineare Verteilung der Anschaffungskosten abzüglich Restwert über die Nutzungsdauer.',
+        note: 'kalk. AfA = (AK − Restwert) / n. Lineare Verteilung des abnutzbaren Betrags über die Nutzungsdauer. Beispiel: AK 96.000 €, Restwert 6.000 €, n = 6 → AfA 15.000 €.',
       },
       {
         kind: 'formula',
         title: 'Kalkulatorische Zinsen (Durchschnitt)',
-        numerator: '(AK + RW) / 2',
-        denominator: '1 / i',
-        note: 'Durchschnittlich gebundenes Kapital mal Kalkulationszinssatz i. Beispiel: AK 96.000 €, RW 6.000 €, i = 10 % → Zinsen 5.100 €.',
+        numerator: '(AK + Restwert) / 2 × i',
+        denominator: '1',
+        note: 'kalk. Zinsen = (AK + Restwert) / 2 × i. Durchschnittlich gebundenes Kapital mal Kalkulationszinssatz. Beispiel: AK 96.000 €, Restwert 6.000 €, i = 10 % → (102.000 / 2) × 0,10 = 5.100 €.',
       },
       {
         kind: 'formula',
         title: 'Kritische Menge',
-        numerator: 'Fixkosten_B − Fixkosten_A',
-        denominator: 'kv_A − kv_B',
-        note: 'Menge, bei der zwei Anlagen dieselben Gesamtkosten haben. Darunter die anlagenärmere Fixkostenalternative, darüber die mit niedrigeren variablen Kosten.',
+        numerator: 'Δ Fixkosten',
+        denominator: 'Δ variable Stückkosten',
+        note: 'kritische Menge = ΔFixkosten / Δvar. Stückkosten. Menge, bei der zwei Anlagen dieselben Gesamtkosten haben. Darunter die Alternative mit niedrigeren Fixkosten, darüber die mit niedrigeren variablen Stückkosten.',
       },
       {
         kind: 'formula',
-        title: 'Amortisation (Durchschnitt)',
-        numerator: 'AK',
-        denominator: 'Gewinn + kalk. AfA',
-        note: 'Durchschnittlicher Jahresrückfluss im Nenner. Die Kumulationsmethode addiert die tatsächlichen Periodenrückflüsse, bis AK erreicht ist.',
+        title: 'Amortisation (Durchschnittsmethode)',
+        numerator: 'AK − Restwert',
+        denominator: 'Gewinn + AfA',
+        note: 'Amortisationszeit = (AK − Restwert) / (Gewinn + AfA). Der Restwert fließt am Ende zurück und mindert deshalb den zu verdienenden Kapitaleinsatz. Die Kumulationsmethode addiert die tatsächlichen Periodenrückflüsse, bis der Kapitaleinsatz gedeckt ist.',
       },
     ],
     example: {
@@ -1335,6 +1486,7 @@ export const LERNZETTEL: Lernzettel[] = [
     },
     pitfalls: [
       'Restwert in der AfA-Formel vergessen oder bei den Zinsen weglassen.',
+      'In der Amortisationszeit den Restwert im Zähler weglassen und nur AK durch (Gewinn + AfA) teilen.',
       'Statische und dynamische Verfahren verwechseln: Kostenvergleich diskontiert nicht.',
       'Bei der kritischen Menge Zähler und Nenner vertauschen (Fix- vs. variable Kosten).',
     ],
@@ -1347,21 +1499,35 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Kapitalwertmethode',
     kicker: 'Investition · D 4',
     merksatz:
-      'Der Kapitalwert C₀ diskontiert alle Einzahlungsüberschüsse und den Liquidationserlös auf t = 0 und zieht I₀ ab. C₀ ≥ 0 bedeutet Vorteilhaftigkeit bei gegebenem Kalkulationszinssatz. Höhere Zinssätze senken typischerweise C₀.',
+      'Der Kapitalwert C₀ diskontiert alle Einzahlungsüberschüsse auf t = 0 und zieht I₀ ab. Bei konstanten Rückflüssen hilft der Rentenbarwertfaktor. Restwert oder Liquidationserlös wird separat mit (1 + i)^−n abgezinst. C₀ > 0 heißt: Kapitalrückfluss, Kalkulationsverzinsung i und ein Überschuss sind verdient.',
     rules: [
       {
         kind: 'formula',
         title: 'Kapitalwert',
-        numerator: '−I₀ + Σ (Eₜ − Aₜ) / (1 + i)^t + Lₙ / (1 + i)^n',
+        numerator: '−I₀ + Σ (Eₜ − Aₜ) / (1 + i)^t + Restwert / (1 + i)^n',
         denominator: '1',
-        note: 'Perioden t = 1…n. Alle Beträge explizit angeben; fehlende Liquidationserlöse als Lₙ = 0 setzen.',
+        note: 'Perioden t = 1…n. Laufende Rückflüsse und der Restwert bzw. Liquidationserlös werden getrennt behandelt. Fehlt ein Restwert, gilt Lₙ = 0.',
       },
       {
         kind: 'formula',
-        title: 'Entscheidungsregel',
+        title: 'Rentenbarwertfaktor bei konstanten Rückflüssen',
+        numerator: '(1 + i)^n − 1',
+        denominator: 'i · (1 + i)^n',
+        note: 'RBF = [(1 + i)^n − 1] / [i · (1 + i)^n]. Bei gleich hohen jährlichen Rückflüssen R gilt Barwert der Rente = R × RBF. Der Faktor ersetzt die Summe der einzelnen Abzinsungen.',
+      },
+      {
+        kind: 'formula',
+        title: 'Restwert / Liquidationserlös separat abzinsen',
+        numerator: 'Restwert bzw. Liquidationserlös',
+        denominator: '(1 + i)^n',
+        note: 'Der Restwert fällt einmalig am Ende der Nutzungsdauer an und wird mit dem Abzinsungsfaktor (1 + i)^−n auf t = 0 gebracht. Er gehört nicht in die Rente der laufenden Rückflüsse, außer die Aufgabe addiert ihn ausdrücklich zum letzten Rückfluss.',
+      },
+      {
+        kind: 'formula',
+        title: 'Entscheidungsregel und Interpretation',
         numerator: 'C₀',
         denominator: '≥ 0',
-        note: 'Bei Alternativenvergleich gewinnt die Alternative mit dem höheren Kapitalwert (bei gleichem i und vergleichbarem Risiko).',
+        note: 'C₀ > 0: Die Investition bringt den Kapitaleinsatz zurück, verzinst ihn zum Kalkulationszinssatz i und liefert zusätzlich einen Überschuss in Höhe des Kapitalwerts. C₀ = 0: Rückfluss und Verzinsung i sind genau erreicht. C₀ < 0: Die Mindestanforderung i wird verfehlt. Bei Alternativen gewinnt der höhere Kapitalwert.',
       },
       {
         kind: 'formula',
@@ -1386,7 +1552,9 @@ export const LERNZETTEL: Lernzettel[] = [
     },
     pitfalls: [
       'I₀ nicht in t = 0 ansetzen oder doppelt als Ausgabe in t = 1 zählen.',
+      'Restwert in die konstante Rente mischen statt ihn separat mit (1 + i)^−n abzuzinsen.',
       'Liquidationserlös vergessen oder undiskontiert addieren.',
+      'C₀ > 0 nur als „Gewinn“ lesen und vergessen, dass darin schon Kapitalrückfluss und die Verzinsung i stecken.',
       'Auf zu wenige Nachkommastellen runden und Alternativen falsch vergleichen.',
     ],
     practicePath: '/ueben/themen/inv-kapitalwert',
@@ -1398,28 +1566,57 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Finanzierung und Darlehensformen',
     kicker: 'Finanzierung · E 1–E 2',
     merksatz:
-      'Außen- vs. Innenfinanzierung und Eigen- vs. Fremdfinanzierung systematisieren jeden Mittelzufluss. Tilgungsdarlehen: konstante Tilgung, fallende Annuität. Annuitätendarlehen: konstante Annuität, steigende Tilgung. Festdarlehen: nur Zinsen während der Laufzeit, Tilgung am Ende. Disagio mindert die Auszahlung und erhöht den Effektivzins.',
+      'Abzahlungsdarlehen tilgen laufend mit konstanter Tilgung, Annuitätendarlehen mit konstanter Annuität. Fälligkeits- bzw. Festdarlehen zahlen während der Laufzeit nur Zinsen und tilgen am Ende. Die Darlehenssumme folgt aus Auszahlung und Auszahlungskurs. Disagio belastet Liquidität und Aufwand; der Effektivzins liegt über dem Nominalzins.',
+    diagrams: ['fin-darlehensarten'],
     rules: [
       {
         kind: 'formula',
-        title: 'Tilgungsdarlehen',
+        title: 'Abzahlungs- / Tilgungsdarlehen',
         numerator: 'Tilgung = K₀ / n',
         denominator: 'Zinsₜ = Restschuldₜ₋₁ · i',
-        note: 'Annuität = Tilgung + Zinsₜ fällt über die Laufzeit.',
+        note: 'Konstante Tilgung, fallende Zinsen, fallende Annuität = Tilgung + Zinsₜ.',
       },
       {
         kind: 'formula',
         title: 'Annuitätendarlehen',
         numerator: 'A = K₀ · i · (1 + i)^n',
         denominator: '(1 + i)^n − 1',
-        note: 'Konstante Annuität; Tilgungsanteil = A − Zinsₜ steigt.',
+        note: 'Konstante Annuität; Tilgungsanteil = A − Zinsₜ steigt, der Zinsanteil sinkt.',
       },
       {
         kind: 'formula',
-        title: 'Festdarlehen / Disagio',
+        title: 'Fälligkeits- / Festdarlehen',
         numerator: 'Jahreszins = Nennbetrag · i',
-        denominator: 'Auszahlung = Nennbetrag · (1 − Disagio)',
-        note: 'Tilgung erst am Laufzeitende. Disagio bezieht Zinsen weiter auf den Nennbetrag.',
+        denominator: 'Tilgung am Laufzeitende = Nennbetrag',
+        note: 'Während der Laufzeit fließen nur Zinsen. Die gesamte Tilgung erfolgt in einer Summe am Ende. Die Zinslast bleibt konstant, weil die Restschuld bis zur Fälligkeit dem Nennbetrag entspricht.',
+      },
+      {
+        kind: 'formula',
+        title: 'Darlehenssumme aus Auszahlung und Kurs',
+        numerator: 'Auszahlungsbetrag',
+        denominator: 'Auszahlungskurs',
+        note: 'Darlehenssumme = Auszahlungsbetrag / Auszahlungskurs. Beispiel: Auszahlung 97.000 € bei Kurs 97 % → Darlehenssumme 100.000 €. Der Kurs ist als Dezimalzahl einzusetzen (0,97), wenn der Betrag in Euro gerechnet wird.',
+      },
+      {
+        kind: 'formula',
+        title: 'Disagio: Aufwand und Liquidität',
+        numerator: 'Disagio = Darlehenssumme − Auszahlungsbetrag',
+        denominator: '1',
+        note: 'Das Disagio mindert sofort die Liquidität, weil weniger ausgezahlt wird als zurückzuzahlen ist. Als Aufwand darf es linear über die Laufzeit verteilt werden (aktiver RAP / Konto 291). Die Zinsen laufen weiter auf den Nennbetrag.',
+      },
+      {
+        kind: 'formula',
+        title: 'Näherungsformel Effektivzins',
+        numerator: '(Nominalzins + Disagio% / Laufzeit) / Auszahlungskurs × 100',
+        denominator: '1',
+        note: 'Effektivzins ≈ (Nominalzins + Disagio% / Laufzeit) / Auszahlungskurs × 100. Beispiel: 6 % nominal, 3 % Disagio, 6 Jahre, Kurs 97 % → (6 + 3/6) / 97 × 100 ≈ 6,70 %. Die Formel ist eine Näherung, kein exakter interner Zinsfuß.',
+      },
+      {
+        kind: 'formula',
+        title: 'Liquiditäts- vs. Aufwandsbelastung',
+        numerator: 'Liquidität: Zins + Tilgung + Disagio-Abfluss',
+        denominator: 'Aufwand: Zins + zeitanteiliges Disagio (steuerlich abzugsfähig)',
+        note: 'Tilgung belastet die Liquidität, nicht den Aufwand. Zinsen und das verrechnete Disagio sind Aufwand und mindern den steuerlichen Gewinn. Die Steuerersparnis senkt die tatsächliche Nettobelastung des Aufwands, nicht aber die Tilgungsauszahlung.',
       },
     ],
     example: {
@@ -1436,9 +1633,12 @@ export const LERNZETTEL: Lernzettel[] = [
       ],
     },
     pitfalls: [
-      'Bei Tilgungsdarlehen die Zinsen weiter auf den ursprünglichen Nennbetrag rechnen.',
+      'Fälligkeitsdarlehen wie ein Abzahlungsdarlehen behandeln und während der Laufzeit tilgen.',
+      'Darlehenssumme mit dem Auszahlungsbetrag gleichsetzen, obwohl ein Auszahlungskurs unter 100 % gilt.',
+      'Bei Abzahlungsdarlehen die Zinsen weiter auf den ursprünglichen Nennbetrag rechnen.',
       'Annuität und Tilgung verwechseln.',
       'Disagio als Zinsersparnis missverstehen — es erhöht den Effektivzins.',
+      'Tilgung als Aufwand buchen oder die Steuerwirkung der Zinsen auf die Liquiditätsrechnung übertragen.',
     ],
     practicePath: '/ueben/themen/fin-darlehen',
     practiceLabel: 'Darlehensfinanzierung üben',
@@ -1449,14 +1649,15 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Leasing und Innenfinanzierung',
     kicker: 'Finanzierung · E 3–E 5',
     merksatz:
-      'Operate-Leasing belässt typischerweise das Investitionsrisiko beim Geber; Finanzierungsleasing amortisiert weitgehend über die Grundmietzeit. Die 40-%–90-%-Regel grenzt das wirtschaftliche Eigentum ab. Abschreibungs- und Rückstellungsgegenwerte schaffen Innenfinanzierungsspielraum (Kapitalfreisetzung, Lohmann-Ruchti).',
+      'Nach dem Leasingerlass bleibt das wirtschaftliche Eigentum beim Leasinggeber, wenn die Grundmietzeit mindestens 40 % und höchstens 90 % der Nutzungsdauer beträgt; sonst liegt es beim Leasingnehmer. Abschreibungsgegenwerte können die Kapazität erweitern (Lohmann-Ruchti). Rückstellungsfinanzierung ist Innenfinanzierung, solange die Mittel im Unternehmen bleiben.',
+    diagrams: ['fin-leasing-korridor'],
     rules: [
       {
         kind: 'formula',
-        title: '40-%–90-%-Korridor',
+        title: 'Leasingerlass: Zurechnung nach Grundmietzeit',
         numerator: 'Grundmietzeit',
         denominator: 'betriebsgewöhnliche Nutzungsdauer',
-        note: 'Vollamortisation ohne besondere Kauf-/Verlängerungsoption: Im Korridor ≥ 40 % bis ≤ 90 % (auch bei genau 40 % und genau 90 %) bleibt das wirtschaftliche Eigentum typischerweise beim Leasinggeber. Bei < 40 % oder > 90 % bzw. Spezialleasing typischerweise beim Leasingnehmer.',
+        note: 'Vollamortisation ohne besondere Kauf- oder Verlängerungsoption: Liegt die Grundmietzeit bei ≥ 40 % und ≤ 90 % der Nutzungsdauer (Grenzen einschließlich), wird das Objekt dem Leasinggeber zugerechnet. Liegt sie unter 40 % oder über 90 %, erfolgt die Zurechnung beim Leasingnehmer. Spezialleasing folgt eigenen Regeln.',
       },
       {
         kind: 'formula',
@@ -1467,10 +1668,24 @@ export const LERNZETTEL: Lernzettel[] = [
       },
       {
         kind: 'formula',
-        title: 'Kapitalfreisetzung',
+        title: 'Lohmann-Ruchti: Kapazitätserweiterungseffekt',
+        numerator: 'freigesetzte AfA-Gegenwerte',
+        denominator: 'Anschaffungskosten einer weiteren Anlage',
+        note: 'Rechenschema: (1) Jahres-AfA je Anlage, (2) jährlich freigesetzte Mittel, (3) sobald die angesammelten Gegenwerte die AK einer weiteren Anlage erreichen, wird reinvestiert, (4) die neue Anlage setzt selbst AfA frei. Unter den Modellannahmen (konstante AK, lineare AfA, sofortige Reinvestition, keine Zinsen/Steuern) wächst die Kapazität über die Ausgangszahl der Anlagen hinaus.',
+      },
+      {
+        kind: 'formula',
+        title: 'Kapitalfreisetzung durch Abschreibung',
         numerator: 'AfA-Gegenwerte in den Erlösen',
         denominator: 'ohne Auszahlung der AfA selbst',
-        note: 'Die Mittel stehen bis zur Ersatzbeschaffung zur Verfügung. Rückstellungszuführungen wirken analog bis zur Auszahlung.',
+        note: 'Die Mittel stehen bis zur Ersatzbeschaffung zur Verfügung. Das ist Innenfinanzierung durch Vermögensumschichtung.',
+      },
+      {
+        kind: 'formula',
+        title: 'Rückstellungsfinanzierung',
+        numerator: 'Aufwand der Rückstellungszuführung ohne sofortigen Mittelabfluss',
+        denominator: '1',
+        note: 'Wird eine Rückstellung gebildet, mindert der Aufwand den Gewinn, die Mittel bleiben aber zunächst im Unternehmen. Bis zur späteren Auszahlung (z. B. Pension oder Prozess) steht dieser Betrag als Innenfinanzierung zur Verfügung. Rückstellungen sind Fremdkapital, kein Eigenkapital.',
       },
     ],
     example: {
@@ -1487,9 +1702,11 @@ export const LERNZETTEL: Lernzettel[] = [
       ],
     },
     pitfalls: [
+      'Die Grenzen 40 % und 90 % ausschließen: Genau 40 % und genau 90 % gehören noch zum Korridor mit Zurechnung beim Leasinggeber.',
       'Operate- und Finanzierungsleasing nur nach Vertragstitel statt nach Grundmietzeit und Amortisation unterscheiden.',
+      'Beim Lohmann-Ruchti-Effekt die Reinvestition erst nach vollständiger Abschreibung der ersten Anlage ansetzen statt schon bei ausreichenden angesammelten Gegenwerten.',
       'AfA mit Auszahlung gleichsetzen und den Freisetzungseffekt übersehen.',
-      'Rückstellungen als Eigenkapital behandeln.',
+      'Rückstellungen als Eigenkapital behandeln oder die Rückstellungsfinanzierung der Außenfinanzierung zuordnen.',
     ],
     practicePath: '/ueben/themen/fin-leasing-innen',
     practiceLabel: 'Leasing & Innenfinanzierung üben',
@@ -1500,8 +1717,30 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Aktiengesellschaft und offene Selbstfinanzierung',
     kicker: 'AG · F 1–F 2',
     merksatz:
-      'Vorstand leitet, Aufsichtsrat überwacht, Hauptversammlung entscheidet über Grundlagen und Gewinnverwendung. Offene Selbstfinanzierung thesauriert Gewinn in Rücklagen — Eigenkapital, Eigenkapitalquote und Bilanzkurs steigen.',
+      'Vorstand leitet, Aufsichtsrat überwacht, Hauptversammlung entscheidet über Grundlagen und Gewinnverwendung. Bei Grundkapital über 3 Mio. € hat der Vorstand mindestens zwei Personen, sofern die Satzung nicht eine bestimmt; der Aufsichtsrat hat mindestens drei Mitglieder. Offene Selbstfinanzierung thesauriert Gewinn in Rücklagen.',
+    diagrams: ['ag-organigramm'],
     rules: [
+      {
+        kind: 'formula',
+        title: 'Mindestbesetzung der Organe',
+        numerator: 'Vorstand: § 76 Abs. 2 AktG · Aufsichtsrat: § 95 AktG',
+        denominator: '1',
+        note: 'Vorstand: Leitung und Vertretung. Bei Grundkapital über 3.000.000 € muss der Vorstand aus mindestens zwei Personen bestehen, sofern die Satzung nicht bestimmt, dass er aus einer Person besteht. Aufsichtsrat: Bestellung und Kontrolle des Vorstands, mindestens drei Mitglieder. Hauptversammlung: Satzung, Entlastung, Gewinnverwendung, Kapitalmaßnahmen.',
+      },
+      {
+        kind: 'formula',
+        title: 'Mindesteinzahlung bei Gründung (§ 36a AktG)',
+        numerator: '¼ des Nennbetrags jeder Aktie + volles Agio',
+        denominator: '1',
+        note: 'Vor der Anmeldung muss auf jede Aktie mindestens ein Viertel des geringsten Ausgabebetrags eingezahlt sein. Ein Agio ist in voller Höhe zu leisten. Sacheinlagen sind vollständig zu bewirken.',
+      },
+      {
+        kind: 'formula',
+        title: 'Gewinnverwendungsschema (§ 58, § 150 AktG)',
+        numerator: 'Jahresüberschuss − Verlustvortrag → gesetzliche Rücklage → andere Gewinnrücklagen → Bilanzgewinn',
+        denominator: '1',
+        note: 'Zuerst 5 % des um einen Verlustvortrag geminderten Jahresüberschusses in die gesetzliche Rücklage, bis gesetzliche Rücklage und Kapitalrücklagen zusammen 10 % des Grundkapitals erreichen (§ 150 AktG). Vorstand und Aufsichtsrat dürfen nach § 58 AktG Teile des Jahresüberschusses in andere Gewinnrücklagen einstellen. Der Bilanzgewinn geht an die Hauptversammlung: weitere Rücklagen, Dividende, Gewinnvortrag.',
+      },
       {
         kind: 'formula',
         title: 'Bilanzkurs',
@@ -1511,17 +1750,10 @@ export const LERNZETTEL: Lernzettel[] = [
       },
       {
         kind: 'booking',
-        title: 'Thesaurierung in Gewinnrücklagen',
+        title: 'Offene Selbstfinanzierung',
         soll: '335 Bilanzergebnis / Gewinnverwendung',
         haben: '324 andere Gewinnrücklagen',
-        note: 'Offene Selbstfinanzierung: sichtbare Erhöhung der Rücklagen aus dem Jahresüberschuss.',
-      },
-      {
-        kind: 'formula',
-        title: 'Organe der AG',
-        numerator: 'Vorstand · Aufsichtsrat · Hauptversammlung',
-        denominator: '1',
-        note: 'Vorstand: Leitung und Vertretung. Aufsichtsrat: Bestellung und Kontrolle. HV: Satzung, Entlastung, Gewinnverwendung, Kapitalmaßnahmen.',
+        note: 'Offene Selbstfinanzierung thesauriert Gewinn sichtbar in Rücklagen. Eigenkapital, Eigenkapitalquote und Bilanzkurs steigen; die Mittel bleiben im Unternehmen.',
       },
     ],
     example: {
@@ -1538,7 +1770,9 @@ export const LERNZETTEL: Lernzettel[] = [
       ],
     },
     pitfalls: [
-      'Vorstand und Aufsichtsrat vertauschen (Leitung vs. Kontrolle).',
+      'Vorstand und Aufsichtsrat vertauschen (Leitung vs. Kontrolle) oder die Mindestzahlen nach § 76 Abs. 2 und § 95 AktG übersehen.',
+      'Bei der Gründung nur ein Viertel des Agios statt des vollen Agios einzahlen.',
+      'Die gesetzliche Rücklage vom Bilanzgewinn statt vom Jahresüberschuss rechnen oder die 10-%-Grenze ignorieren.',
       'Bilanzkurs mit Börsenkurs gleichsetzen.',
       'Thesaurierung als stille statt als offene Selbstfinanzierung bezeichnen.',
     ],
@@ -1551,21 +1785,35 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Kapitalerhöhung gegen Einlagen',
     kicker: 'AG · F 3',
     merksatz:
-      'Bei der ordentlichen Kapitalerhöhung erhalten Altaktionäre ein Bezugsrecht. BR = (Kₐ − Kₙ) / (a/n + 1), Mischkurs Kₘ = Kₐ − BR. Das Emissionsagio fließt in die Kapitalrücklage. Ausübung oder Verkauf der Bezugsrechte gleicht das Vermögen rechnerisch aus (Opération Blanche ohne zusätzlichen Mitteleinsatz).',
+      'Bei der ordentlichen Kapitalerhöhung erhalten Altaktionäre ein Bezugsrecht. Das Bezugsverhältnis a : n ergibt BR = (Ka − Kn) / (a/n + 1), der Mischkurs ist Km = Ka − BR. Ausübung oder Verkauf der Bezugsrechte hält das Vermögen rechnerisch gleich (Opération blanche). Das Emissionsagio fließt in die Kapitalrücklage.',
     rules: [
       {
         kind: 'formula',
+        title: 'Bezugsverhältnis',
+        numerator: 'alte Aktien a',
+        denominator: 'neue Aktien n',
+        note: 'Bezugsverhältnis a : n. Beispiel: 400.000 alte Aktien, 100.000 neue Aktien → 4 : 1. Dann ist a/n = 4. Für eine neue Aktie braucht der Altaktionär vier Bezugsrechte.',
+      },
+      {
+        kind: 'formula',
         title: 'Bezugsrecht',
-        numerator: 'Kₐ − Kₙ',
+        numerator: 'Ka − Kn',
         denominator: 'a/n + 1',
-        note: 'a = alte Aktien, n = neue Aktien im Bezugsverhältnis. Ohne Dividendenabschlag rechnen, sofern die Aufgabe das verlangt.',
+        note: 'BR = (Ka − Kn) / (a/n + 1). Ka = alter Kurs, Kn = Bezugskurs der jungen Aktien. Ohne Dividendenabschlag rechnen, sofern die Aufgabe das verlangt.',
       },
       {
         kind: 'formula',
         title: 'Mischkurs',
-        numerator: 'Kₘ = Kₐ − BR',
-        denominator: 'oder (a · Kₐ + n · Kₙ) / (a + n)',
-        note: 'Beide Wege müssen denselben Mischkurs liefern.',
+        numerator: 'Km = Ka − BR',
+        denominator: 'oder (a · Ka + n · Kn) / (a + n)',
+        note: 'Beide Wege müssen denselben Mischkurs liefern. Nach vollständiger Platzierung notiert die Aktie rechnerisch zum Mischkurs.',
+      },
+      {
+        kind: 'formula',
+        title: 'Opération blanche',
+        numerator: 'Verkaufserlös der Bezugsrechte = Wertverlust der behaltenen Aktien',
+        denominator: '1',
+        note: 'Wer die Bezugsrechte verkauft, nimmt BR je alter Aktie ein und hält danach Aktien zum Mischkurs. Wer ausübt, zahlt Kn und hält ebenfalls zum Mischkurs. In beiden Fällen bleibt das Vermögen ohne zusätzlichen wirtschaftlichen Verlust gleich.',
       },
       {
         kind: 'booking',
@@ -1577,7 +1825,7 @@ export const LERNZETTEL: Lernzettel[] = [
     ],
     example: {
       prompt:
-        'Kapitalerhöhung: Nennbetrag 200.000,00 €, Agio 80.000,00 €, Einzahlung auf Bank:',
+        'Rechenbeispiel: Ka = 120 €, Kn = 80 €, Bezugsverhältnis 4 : 1. BR = (120 − 80) / (4/1 + 1) = 40 / 5 = 8 €. Mischkurs Km = 120 − 8 = 112 €; Gegenprobe (4 · 120 + 1 · 80) / 5 = 112 €. Opération blanche mit 4 alten Aktien: vorher 4 · 120 = 480 €. Verkauf der 4 Bezugsrechte: 4 · 8 = 32 € plus 4 · 112 = 448 €, zusammen 480 €. Ausübung: 480 − 4 · 8 + 80 = 480 € für 5 Aktien à 112 €. Buchung der Kapitalerhöhung: Nennbetrag 200.000,00 €, Agio 80.000,00 €, Einzahlung auf Bank:',
       entries: [
         {
           title: 'Ordentliche Kapitalerhöhung gegen Einlagen',
@@ -1654,6 +1902,7 @@ export const LERNZETTEL: Lernzettel[] = [
     id: 'beschaffung-instrumente-lager',
     title: 'ABC/XYZ, Bestellmenge und Lagerkennzahlen',
     kicker: 'Beschaffung · A 2–A 3',
+    diagrams: ['beschaffung-abc'],
     merksatz:
       'ABC sortiert nach Verbrauchswert, XYZ nach Verbrauchsregelmäßigkeit. Der Meldebestand sichert die Versorgung bis zur Nachlieferung. Die Andler-Formel bestimmt die kostenminimale Bestellmenge. Lagerkennzahlen nutzen das kaufmännische Jahr mit 360 Tagen und den durchschnittlichen Lagerbestand (AB + EB) / 2.',
     rules: [
@@ -1759,21 +2008,29 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Produkt- und Preispolitik',
     kicker: 'Marketing · C 3–C 4',
     merksatz:
-      'Der Produktlebenszyklus und die BCG-Matrix steuern das Portfolio (Question Marks, Stars, Cash Cows, Poor Dogs). Produktpolitik umfasst Innovation, Variation, Differenzierung, Diversifikation und Elimination; Sortimentsbreite und -tiefe beschreiben das Angebot. Preisstrategien reichen von Skimming und Penetration bis zur Preisdifferenzierung. Die Preiselastizität misst die Mengenreaktion — oft als Betrag |ε|.',
+      'Der Produktlebenszyklus läuft über Einführung, Wachstum, Reife, Sättigung und Degeneration; Umsatz und Gewinn folgen typischen Verläufen. Die BCG-Matrix ordnet Question Marks, Stars, Cash Cows und Poor Dogs und gibt Normstrategien vor. Die Preiselastizität E = (Δx/x) / (Δp/p) misst die Mengenreaktion auf eine Preisänderung.',
+    diagrams: ['marketing-plz', 'marketing-bcg'],
     rules: [
       {
         kind: 'formula',
-        title: 'Preiselastizität (Betrag)',
-        numerator: '|% Mengenänderung|',
-        denominator: '|% Preisänderung|',
-        note: 'Bezogen auf den Ausgangswert. |ε| > 1 elastisch, |ε| < 1 unelastisch. In Aufgaben klar angeben, ob Betrag oder Vorzeichen gefordert ist.',
+        title: 'Produktlebenszyklus: fünf Phasen',
+        numerator: 'Einführung → Wachstum → Reife → Sättigung → Degeneration',
+        denominator: '1',
+        note: 'Einführung: Umsatz startet niedrig, Gewinn oft negativ wegen hoher Einführungs- und Entwicklungskosten. Wachstum: Umsatz steigt stark, Gewinn wird positiv und wächst. Reife: Umsatz wächst langsamer, Gewinn erreicht oft den Höhepunkt. Sättigung: Umsatz stagniert auf hohem Niveau, Gewinn beginnt zu sinken. Degeneration: Umsatz und Gewinn gehen zurück.',
       },
       {
         kind: 'formula',
-        title: 'BCG-Felder',
+        title: 'Preiselastizität',
+        numerator: 'Δx / x',
+        denominator: 'Δp / p',
+        note: 'E = (Δx/x) / (Δp/p), bezogen auf die Ausgangswerte. |E| > 1: elastisch, die Menge reagiert überproportional. |E| < 1: unelastisch, die Menge reagiert unterproportional. |E| = 1: proportional. Das Vorzeichen ist bei normaler Nachfrage negativ; viele Aufgaben werten den Betrag.',
+      },
+      {
+        kind: 'formula',
+        title: 'BCG-Felder und Normstrategien',
         numerator: 'relativer Marktanteil × Marktwachstum',
         denominator: 'hoch/niedrig',
-        note: 'Star: hoch/hoch. Cash Cow: hoch/niedrig. Question Mark: niedrig/hoch. Poor Dog: niedrig/niedrig.',
+        note: 'Question Mark (niedriger Anteil, hohes Wachstum): selektieren — investieren oder abstoßen. Star (hoch/hoch): investieren und Position halten. Cash Cow (hoch/niedrig): abschöpfen, wenig investieren, Mittel für Stars und Question Marks nutzen. Poor Dog (niedrig/niedrig): desinvestieren bzw. eliminieren.',
       },
       {
         kind: 'formula',
@@ -1798,8 +2055,9 @@ export const LERNZETTEL: Lernzettel[] = [
       ],
     },
     pitfalls: [
+      'Die fünf PLZ-Phasen verkürzen oder Sättigung mit Reife gleichsetzen; der Gewinn kippt oft schon in der Sättigung, während der Umsatz noch hoch ist.',
       'Bei der Elastizität Nenner und Zähler vertauschen oder auf den neuen statt auf den Ausgangswert beziehen.',
-      'Cash Cow und Star vertauschen (Wachstum vs. Marktanteil).',
+      'Cash Cow und Star vertauschen (Wachstum vs. Marktanteil) oder Poor Dogs weiter mit hohen Investitionen fördern.',
       'Differenzierung (Varianten) mit Diversifikation (neue Felder/Märkte) verwechseln.',
     ],
     practicePath: '/ueben/themen/marketing-produkt-preis',
