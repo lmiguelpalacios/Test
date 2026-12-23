@@ -211,6 +211,19 @@ describe('Lernzettel-Sammlung', () => {
     expect(html).toContain('href="/ueben/themen/umsatzsteuer?ust=mit"')
   })
 
+  it('beschreibt die BCG-Achsen nach BW-WGW im Lernzettel Produkt- und Preispolitik', () => {
+    const sheet = getLernzettel('marketing-produkt-preis')!
+    expect(sheet.merksatz).toMatch(/niedrig links nach hoch rechts/)
+    expect(sheet.merksatz).toMatch(/niedrig unten nach hoch oben/)
+    expect(sheet.merksatz).toMatch(/Question Marks oben links/)
+    expect(sheet.merksatz).toMatch(/Stars oben rechts/)
+    expect(sheet.merksatz).toMatch(/Poor Dogs unten links/)
+    expect(sheet.merksatz).toMatch(/Cash Cows unten rechts/)
+    const bcgRule = sheet.rules.find((rule) => rule.title.startsWith('BCG'))
+    expect(bcgRule?.note).toMatch(/relativer Marktanteil niedrig links/)
+    expect(bcgRule?.note).toMatch(/Marktwachstum niedrig unten/)
+  })
+
   it('bewahrt die bestehenden Lernen-Routen in App.tsx', () => {
     const app = appSource
     expect(app).toContain('path="lernen"')

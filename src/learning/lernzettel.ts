@@ -2008,7 +2008,7 @@ export const LERNZETTEL: Lernzettel[] = [
     title: 'Produkt- und Preispolitik',
     kicker: 'Marketing · C 3–C 4',
     merksatz:
-      'Der Produktlebenszyklus läuft über Einführung, Wachstum, Reife, Sättigung und Degeneration; Umsatz und Gewinn folgen typischen Verläufen. Die BCG-Matrix ordnet Question Marks, Stars, Cash Cows und Poor Dogs und gibt Normstrategien vor. Die Preiselastizität E = (Δx/x) / (Δp/p) misst die Mengenreaktion auf eine Preisänderung.',
+      'Der Produktlebenszyklus läuft über Einführung, Wachstum, Reife, Sättigung und Degeneration; Umsatz und Gewinn folgen typischen Verläufen. Die BCG-Matrix trägt den relativen Marktanteil von niedrig links nach hoch rechts und das Marktwachstum von niedrig unten nach hoch oben: Question Marks oben links, Stars oben rechts, Poor Dogs unten links, Cash Cows unten rechts. Die Preiselastizität E = (Δx/x) / (Δp/p) misst die Mengenreaktion auf eine Preisänderung.',
     diagrams: ['marketing-plz', 'marketing-bcg'],
     rules: [
       {
@@ -2030,7 +2030,7 @@ export const LERNZETTEL: Lernzettel[] = [
         title: 'BCG-Felder und Normstrategien',
         numerator: 'relativer Marktanteil × Marktwachstum',
         denominator: 'hoch/niedrig',
-        note: 'Question Mark (niedriger Anteil, hohes Wachstum): selektieren — investieren oder abstoßen. Star (hoch/hoch): investieren und Position halten. Cash Cow (hoch/niedrig): abschöpfen, wenig investieren, Mittel für Stars und Question Marks nutzen. Poor Dog (niedrig/niedrig): desinvestieren bzw. eliminieren.',
+        note: 'Achsen: relativer Marktanteil niedrig links → hoch rechts, Marktwachstum niedrig unten → hoch oben. Question Mark oben links (niedriger Anteil, hohes Wachstum): selektieren — investieren oder abstoßen. Star oben rechts (hoch/hoch): investieren und Position halten. Poor Dog unten links (niedrig/niedrig): desinvestieren bzw. eliminieren. Cash Cow unten rechts (hoch/niedrig): abschöpfen, wenig investieren, Mittel für Stars und Question Marks nutzen.',
       },
       {
         kind: 'formula',

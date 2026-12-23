@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom'
+import { UebenSearch } from '../components/search/UebenSearch'
 import { UebenHub } from '../components/ueben/UebenHub'
 import { UebenOverview } from '../components/ueben/UebenOverview'
 import { UebenAbschlussHub } from '../components/ueben/UebenAbschlussHub'
@@ -15,7 +16,14 @@ import { UebenTaskPage as CatalogTaskPage } from '../components/ueben/UebenTaskP
 import { LearningTaskDetail } from '../components/lernmodus/LearningTaskDetail'
 
 export function UebenLayout() {
-  return <Outlet />
+  return (
+    <>
+      <div className="ueben-search-slot">
+        <UebenSearch />
+      </div>
+      <Outlet />
+    </>
+  )
 }
 
 export function UebenOverviewPage() {
