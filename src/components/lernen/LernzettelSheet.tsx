@@ -9,6 +9,7 @@ import {
   type LernzettelBookingEntry,
   type LernzettelRule,
 } from '../../learning/lernzettel'
+import { DIAGRAM_CAPTIONS, DIAGRAMS } from './diagrams'
 
 function RuleSchema({ rule }: { rule: LernzettelRule }) {
   if (isFormulaRule(rule)) {
@@ -104,6 +105,21 @@ export function LernzettelSheet({
         <h3>Kernaussage / Merksatz</h3>
         <p>{sheet.merksatz}</p>
       </section>
+
+      {sheet.diagrams?.length ? (
+        <section className="lernzettel-block lernzettel-diagrams">
+          <h3>Schaubilder</h3>
+          {sheet.diagrams.map((diagramId) => {
+            const DiagramComponent = DIAGRAMS[diagramId]
+            return (
+              <figure key={diagramId} className="lernzettel-diagram">
+                <DiagramComponent />
+                <figcaption>{DIAGRAM_CAPTIONS[diagramId]}</figcaption>
+              </figure>
+            )
+          })}
+        </section>
+      ) : null}
 
       <section className="lernzettel-block">
         <h3>{formulaOnly ? 'Regeln und Formeln' : 'Regeln und Buchungsschema'}</h3>
