@@ -1654,10 +1654,10 @@ export const LERNZETTEL: Lernzettel[] = [
     rules: [
       {
         kind: 'formula',
-        title: 'Leasingerlass: Zurechnung nach Grundmietzeit',
+        title: '40-%–90-%-Korridor',
         numerator: 'Grundmietzeit',
         denominator: 'betriebsgewöhnliche Nutzungsdauer',
-        note: 'Vollamortisation ohne besondere Kauf- oder Verlängerungsoption: Liegt die Grundmietzeit bei ≥ 40 % und ≤ 90 % der Nutzungsdauer (Grenzen einschließlich), wird das Objekt dem Leasinggeber zugerechnet. Liegt sie unter 40 % oder über 90 %, erfolgt die Zurechnung beim Leasingnehmer. Spezialleasing folgt eigenen Regeln.',
+        note: 'Vollamortisation ohne besondere Kauf- oder Verlängerungsoption: Liegt die Grundmietzeit bei ≥ 40 % bis ≤ 90 % der Nutzungsdauer (auch bei genau 40 % und genau 90 %), wird das Objekt dem Leasinggeber zugerechnet. Liegt sie bei < 40 % oder > 90 %, erfolgt die Zurechnung beim Leasingnehmer. Spezialleasing folgt eigenen Regeln.',
       },
       {
         kind: 'formula',
