@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import appSource from '../App.tsx?raw'
+import themePageSource from '../components/ueben/UebenThemePage.tsx?raw'
 import { UebenHubGrid } from '../components/ueben/UebenHub'
 import { createEmptyLearningState } from '../data/learning-tasks'
 import {
@@ -210,5 +211,11 @@ describe('Üben-Kategorie-Hub', () => {
     expect(app).toContain('path="abitur"')
     expect(app).toContain('path="thema-vorschlagen"')
     expect(app).toContain('path="schule"')
+  })
+
+  it('führt KLR-Themenseiten zurück in die KLR-Übersicht ohne USt-Filter', () => {
+    expect(themePageSource).toContain('Zur KLR-Übersicht')
+    expect(themePageSource).toContain('UEBEN_KLR_PATH')
+    expect(themePageSource).toContain("isKlr ? 'alle' : vatMode")
   })
 })
