@@ -15,6 +15,12 @@
 -- the row is still claimed invalidates that claim. A revoke that lands only
 -- after the transition to sending does not cancel the mail; that mail counts
 -- as already sent. Revoke itself never fails because of mail status.
+--
+-- Lock order everywhere: user_entitlements row first, then the notice
+-- advisory lock, then the ultra_grant_notices row. The revoke trigger already
+-- holds the entitlement row from the UPDATE, then takes the advisory lock.
+-- mark_ultra_grant_notices_seen locks entitlements in entitlement_id order
+-- before the advisory lock, so it cannot deadlock with claim/begin.
 
 -- ---------------------------------------------------------------------------
 -- Notice + mail state, keyed by entitlement row + starts_at (a re-grant
@@ -29,6 +35,7 @@ create table if not exists public.ultra_grant_notices (
   notice_seen_at timestamptz,
   mail_status text not null default 'pending',
   mail_claimed_at timestamptz,
+  mail_last_attempt_at timestamptz,
   mail_sent_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -46,6 +53,9 @@ alter table public.ultra_grant_notices
   check (mail_status in (
     'pending', 'claimed', 'sending', 'sent', 'failed', 'skipped_legacy'
   ));
+
+alter table public.ultra_grant_notices
+  add column if not exists mail_last_attempt_at timestamptz;
 
 create index if not exists ultra_grant_notices_user_id_idx
   on public.ultra_grant_notices (user_id);
@@ -89,6 +99,7 @@ grant select, insert, update, delete on table public.ultra_grant_notices to serv
 -- Old preview RPC. Replaced by begin_ultra_grant_mail_send.
 drop function if exists public.peek_ultra_grant_mail_active(uuid, timestamptz);
 drop function if exists public.mark_ultra_grant_notices_seen();
+drop function if exists public.list_open_ultra_grant_mails(uuid, uuid);
 
 -- ---------------------------------------------------------------------------
 -- Internal helpers (locked).
@@ -302,9 +313,10 @@ set search_path = public, pg_temp
 as $$
 declare
   v_uid uuid := auth.uid();
-  v_item jsonb;
+  v_item record;
   v_entitlement_id uuid;
   v_starts timestamptz;
+  v_locked uuid;
   v_count int := 0;
 begin
   if v_uid is null then
@@ -316,30 +328,43 @@ begin
     return jsonb_build_object('ok', true, 'marked', 0);
   end if;
 
+  -- Fixed entitlement_id order. Lock the entitlement row before the advisory
+  -- lock so claim/begin (same order) cannot deadlock with this insert.
   for v_item in
-    select value from jsonb_array_elements(p_unlocks)
+    select
+      parsed.entitlement_id,
+      parsed.grant_starts_at
+    from (
+      select
+        case
+          when value->>'entitlement_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+            then (value->>'entitlement_id')::uuid
+          else null
+        end as entitlement_id,
+        case
+          when value->>'grant_starts_at' is null then null
+          else (value->>'grant_starts_at')::timestamptz
+        end as grant_starts_at
+      from jsonb_array_elements(p_unlocks)
+    ) parsed
+    where parsed.entitlement_id is not null
+      and parsed.grant_starts_at is not null
+    order by parsed.entitlement_id, parsed.grant_starts_at
   loop
-    begin
-      v_entitlement_id := (v_item->>'entitlement_id')::uuid;
-      v_starts := (v_item->>'grant_starts_at')::timestamptz;
-    exception
-      when others then
-        continue;
-    end;
+    v_entitlement_id := v_item.entitlement_id;
+    v_starts := v_item.grant_starts_at;
 
-    if v_entitlement_id is null or v_starts is null then
-      continue;
-    end if;
+    select e.id
+    into v_locked
+    from public.user_entitlements e
+    where e.id = v_entitlement_id
+      and e.user_id = v_uid
+      and e.starts_at = v_starts
+      and e.plan_id = 'ultra'
+      and e.source in ('test_group', 'admin_grant')
+    for update;
 
-    if not exists (
-      select 1
-      from public.user_entitlements e
-      where e.id = v_entitlement_id
-        and e.user_id = v_uid
-        and e.starts_at = v_starts
-        and e.plan_id = 'ultra'
-        and e.source in ('test_group', 'admin_grant')
-    ) then
+    if v_locked is null then
       continue;
     end if;
 
@@ -371,7 +396,8 @@ $$;
 -- ---------------------------------------------------------------------------
 create or replace function public.list_open_ultra_grant_mails(
   p_user_id uuid default null,
-  p_group_id uuid default null
+  p_group_id uuid default null,
+  p_exclude uuid[] default '{}'
 )
 returns jsonb
 language plpgsql
@@ -382,21 +408,30 @@ as $$
 declare
   v_limit int := 5;
   v_stale interval := interval '2 minutes';
+  v_exclude uuid[] := coalesce(p_exclude, '{}');
   v_ids jsonb;
   v_remaining int;
+  v_untried int;
 begin
   if p_user_id is null and p_group_id is null then
     return jsonb_build_object('ok', false, 'reason', 'invalid_args');
   end if;
 
   with open_rows as (
-    select e.id
+    select
+      e.id,
+      n.mail_last_attempt_at,
+      (
+        n.mail_last_attempt_at is null
+        and coalesce(n.mail_status, 'pending') = 'pending'
+      ) as untried
     from public.user_entitlements e
     left join public.ultra_grant_notices n
       on n.entitlement_id = e.id
      and n.grant_starts_at = e.starts_at
     where e.plan_id = 'ultra'
       and public.entitlement_is_active(e.starts_at, e.ends_at, e.revoked_at)
+      and not (e.id = any (v_exclude))
       and (
         (
           p_group_id is not null
@@ -421,20 +456,25 @@ begin
   select
     coalesce(
       (
-        select jsonb_agg(batch.id order by batch.id)
+        select jsonb_agg(batch.id order by batch.untried desc, batch.mail_last_attempt_at nulls first, batch.id)
         from (
-          select o.id from open_rows o order by o.id limit v_limit
+          select o.id, o.untried, o.mail_last_attempt_at
+          from open_rows o
+          order by o.untried desc, o.mail_last_attempt_at nulls first, o.id
+          limit v_limit
         ) batch
       ),
       '[]'::jsonb
     ),
-    (select count(*)::int from open_rows)
-  into v_ids, v_remaining;
+    (select count(*)::int from open_rows),
+    (select count(*)::int from open_rows where untried)
+  into v_ids, v_remaining, v_untried;
 
   return jsonb_build_object(
     'ok', true,
     'ids', v_ids,
-    'remaining', coalesce(v_remaining, 0)
+    'remaining', coalesce(v_remaining, 0),
+    'untried', coalesce(v_untried, 0)
   );
 end;
 $$;
@@ -516,10 +556,23 @@ begin
   where u.id = v_ent.user_id;
 
   if v_email is null then
+    -- Record the attempt so a missing address cannot stay first forever.
+    update public.ultra_grant_notices n
+    set
+      mail_status = 'failed',
+      mail_claimed_at = null,
+      mail_last_attempt_at = now(),
+      updated_at = now()
+    where n.entitlement_id = v_ent.id
+      and n.grant_starts_at = v_ent.starts_at
+      and n.mail_status is distinct from 'sent'
+      and n.mail_status is distinct from 'skipped_legacy';
+
     return jsonb_build_object(
       'ok', false,
       'reason', 'no_email',
-      'entitlement_id', v_ent.id
+      'entitlement_id', v_ent.id,
+      'grant_starts_at', v_ent.starts_at
     );
   end if;
 
@@ -527,6 +580,7 @@ begin
   set
     mail_status = 'claimed',
     mail_claimed_at = now(),
+    mail_last_attempt_at = now(),
     updated_at = now()
   where n.entitlement_id = v_ent.id
     and n.grant_starts_at = v_ent.starts_at;
@@ -750,6 +804,7 @@ begin
   set
     mail_status = 'failed',
     mail_claimed_at = null,
+    mail_last_attempt_at = now(),
     updated_at = now()
   where n.entitlement_id = p_entitlement_id
     and n.grant_starts_at = p_grant_starts_at
@@ -766,7 +821,7 @@ revoke all on function public.get_pending_ultra_grant_notice()
   from public, anon, authenticated;
 revoke all on function public.mark_ultra_grant_notices_seen(jsonb)
   from public, anon, authenticated;
-revoke all on function public.list_open_ultra_grant_mails(uuid, uuid)
+revoke all on function public.list_open_ultra_grant_mails(uuid, uuid, uuid[])
   from public, anon, authenticated;
 revoke all on function public.claim_ultra_grant_mail(uuid)
   from public, anon, authenticated;
@@ -788,7 +843,7 @@ revoke all on function public._ultra_grant_mail_on_entitlement_change()
 grant execute on function public.get_pending_ultra_grant_notice() to authenticated;
 grant execute on function public.mark_ultra_grant_notices_seen(jsonb) to authenticated;
 
-grant execute on function public.list_open_ultra_grant_mails(uuid, uuid) to service_role;
+grant execute on function public.list_open_ultra_grant_mails(uuid, uuid, uuid[]) to service_role;
 grant execute on function public.claim_ultra_grant_mail(uuid) to service_role;
 grant execute on function public.begin_ultra_grant_mail_send(uuid, timestamptz) to service_role;
 grant execute on function public.complete_ultra_grant_mail(uuid, timestamptz) to service_role;
@@ -797,9 +852,9 @@ grant execute on function public.release_ultra_grant_mail(uuid, timestamptz) to 
 comment on function public.get_pending_ultra_grant_notice() is
   'Caller-only: unseen currently effective test_group/admin_grant Ultra notice, latest end date, and the unlocks that notice covers.';
 comment on function public.mark_ultra_grant_notices_seen(jsonb) is
-  'Caller-only: mark only the listed own unlocks (entitlement_id + grant_starts_at) as seen.';
-comment on function public.list_open_ultra_grant_mails(uuid, uuid) is
-  'service_role: up to 5 still-open mail entitlement ids plus remaining count. No email addresses.';
+  'Caller-only: lock own entitlements in id order, then mark only the listed unlocks as seen.';
+comment on function public.list_open_ultra_grant_mails(uuid, uuid, uuid[]) is
+  'service_role: up to 5 still-open mail ids. Never-tried first, then oldest failed attempt. No email addresses.';
 comment on function public.claim_ultra_grant_mail(uuid) is
   'service_role: atomically claim one Ultra grant mail. Returns recipient from auth.users.';
 comment on function public.begin_ultra_grant_mail_send(uuid, timestamptz) is

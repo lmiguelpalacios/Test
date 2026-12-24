@@ -147,11 +147,23 @@ function mockFetch(state: FetchState): typeof fetch {
     }
 
     if (url.includes('/rpc/list_open_ultra_grant_mails')) {
-      const open = openGrants(state).sort((a, b) => a.id.localeCompare(b.id))
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        p_exclude?: string[]
+      }
+      const exclude = new Set(body.p_exclude ?? [])
+      const open = openGrants(state)
+        .filter((grant) => !exclude.has(grant.id))
+        .sort((a, b) => {
+          const aTried = a.status === 'failed' ? 1 : 0
+          const bTried = b.status === 'failed' ? 1 : 0
+          if (aTried !== bTried) return aTried - bTried
+          return a.id.localeCompare(b.id)
+        })
       return jsonResponse({
         ok: true,
         ids: open.slice(0, ULTRA_GRANT_MAIL_BATCH_SIZE).map((grant) => grant.id),
         remaining: open.length,
+        untried: open.filter((grant) => grant.status !== 'failed').length,
       })
     }
 
@@ -389,6 +401,14 @@ describe('/api/ultra-grant-mail', () => {
     expect(state.resend).toBe(0)
   })
 
+  it('aborts immediately when Resend stays rate limited', async () => {
+    const state = baseState({ resendStatuses: [429, 429] })
+    const response = await invoke(state)
+    expect(response.status).toBe(429)
+    expect(state.resend).toBe(2)
+    expect(state.grants[0]?.status).toBe('failed')
+  })
+
   it('retries a 429 once and counts the retry as a subrequest', async () => {
     const state = baseState({ resendStatuses: [429, 200] })
     const response = await invoke(state)
@@ -397,6 +417,64 @@ describe('/api/ultra-grant-mail', () => {
     expect(state.sleeps).toEqual([1000])
     expect(state.grants[0]?.status).toBe('sent')
     expect(state.maxSubrequests).toBeLessThan(50)
+  })
+
+  it('still sends later recipients when the first address fails', async () => {
+    const state = baseState({
+      grants: Array.from({ length: 3 }, (_, index) => ({
+        id: grantId(index + 1),
+        startsAt: STARTS,
+        endsAt: ENDS,
+        email: `member${index + 1}@example.test`,
+        active: true,
+        status: 'pending' as const,
+      })),
+      resendStatuses: [500, 200, 200],
+    })
+    const response = await invoke(state, { groupId: GROUP_ID })
+    const body = (await response.json()) as { sent: number; failed: number }
+    expect(body.sent).toBe(2)
+    expect(body.failed).toBe(1)
+    expect(state.grants.filter((grant) => grant.status === 'sent')).toHaveLength(2)
+    expect(state.resend).toBe(3)
+  })
+
+  it('sends later recipients after a full batch of failures', async () => {
+    const state = baseState({
+      grants: Array.from({ length: 7 }, (_, index) => ({
+        id: grantId(index + 1),
+        startsAt: STARTS,
+        endsAt: ENDS,
+        email: `member${index + 1}@example.test`,
+        active: true,
+        status: 'pending' as const,
+      })),
+      resendStatuses: [500, 500, 500, 500, 500, 200, 200],
+    })
+
+    const first = await invoke(state, { groupId: GROUP_ID })
+    const firstBody = (await first.json()) as {
+      sent: number
+      failed: number
+      remaining: number
+      attemptedIds: string[]
+    }
+    expect(first.status).toBe(502)
+    expect(firstBody.sent).toBe(0)
+    expect(firstBody.failed).toBe(5)
+    expect(firstBody.remaining).toBe(2)
+    expect(firstBody.attemptedIds).toEqual([1, 2, 3, 4, 5].map(grantId))
+
+    const second = await invoke(state, {
+      groupId: GROUP_ID,
+      excludeIds: firstBody.attemptedIds,
+    })
+    const secondBody = (await second.json()) as { sent: number; remaining: number }
+    expect(second.status).toBe(200)
+    expect(secondBody.sent).toBe(2)
+    expect(secondBody.remaining).toBe(0)
+    expect(state.grants.filter((grant) => grant.status === 'sent')).toHaveLength(2)
+    expect(state.grants.filter((grant) => grant.status === 'failed')).toHaveLength(5)
   })
 
   it('sends a group of 20 exactly once across sequential batches', async () => {
@@ -479,7 +557,7 @@ describe('/api/ultra-grant-mail', () => {
     expect(first.status).toBe(502)
     expect(firstBody.sent).toBe(4)
     expect(firstBody.failed).toBe(1)
-    expect(firstBody.remaining).toBe(2)
+    expect(firstBody.remaining).toBe(1)
     expect(state.resend).toBe(5)
 
     const second = await invoke(state, { groupId: GROUP_ID })
@@ -508,14 +586,18 @@ describe('sendUltraGrantMail batch loop', () => {
 
   it('calls the endpoint until remaining is 0', async () => {
     const remainingQueue = [15, 10, 5, 0]
+    let batch = 0
     const fetchMock = vi.fn(async () => {
       const remaining = remainingQueue.shift() ?? 0
+      const start = batch * 5
+      batch += 1
       return jsonResponse({
         ok: true,
         sent: 5,
         skipped: 0,
         failed: 0,
         remaining,
+        attemptedIds: Array.from({ length: 5 }, (_, index) => grantId(start + index + 1)),
       })
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -543,6 +625,7 @@ describe('sendUltraGrantMail batch loop', () => {
         skipped: 0,
         failed: 0,
         remaining: 4,
+        attemptedIds: [],
       }),
     )
     vi.stubGlobal('fetch', fetchMock)
@@ -553,6 +636,93 @@ describe('sendUltraGrantMail batch loop', () => {
       request: { groupId: GROUP_ID },
     })
     expect(result.ok).toBe(false)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('continues after a failed batch and reports sent and failed counts', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { excludeIds?: string[] }
+      const exclude = new Set(body.excludeIds ?? [])
+      if (exclude.size === 0) {
+        return jsonResponse({
+          ok: false,
+          sent: 0,
+          skipped: 0,
+          failed: 5,
+          remaining: 2,
+          attemptedIds: [1, 2, 3, 4, 5].map(grantId),
+        }, 502)
+      }
+      return jsonResponse({
+        ok: true,
+        sent: 2,
+        skipped: 0,
+        failed: 0,
+        remaining: 0,
+        attemptedIds: [6, 7].map(grantId),
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await sendUltraGrantMail({
+      mode: 'supabase',
+      accessToken: 'admin-token',
+      request: { groupId: GROUP_ID },
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.message).toBe('Ultra ist aktiv. 2 E-Mail(s) gesendet, 5 fehlgeschlagen.')
+    }
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops when only already attempted failures remain', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        ok: false,
+        sent: 0,
+        skipped: 0,
+        failed: 3,
+        remaining: 0,
+        attemptedIds: [1, 2, 3].map(grantId),
+      }, 502),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await sendUltraGrantMail({
+      mode: 'supabase',
+      accessToken: 'admin-token',
+      request: { groupId: GROUP_ID },
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.message).toContain('0 E-Mail(s) gesendet, 3 fehlgeschlagen')
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('aborts immediately on 401, 403, 429, and an invalid response', async () => {
+    for (const status of [401, 403, 429]) {
+      const fetchMock = vi.fn(async () => jsonResponse({ ok: false }, status))
+      vi.stubGlobal('fetch', fetchMock)
+      const result = await sendUltraGrantMail({
+        mode: 'supabase',
+        accessToken: 'admin-token',
+        request: { groupId: GROUP_ID },
+      })
+      expect(result.ok).toBe(false)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      vi.unstubAllGlobals()
+    }
+
+    const invalid = vi.fn(async () => new Response('nope', { status: 200 }))
+    vi.stubGlobal('fetch', invalid)
+    const bad = await sendUltraGrantMail({
+      mode: 'supabase',
+      accessToken: 'admin-token',
+      request: { groupId: GROUP_ID },
+    })
+    expect(bad.ok).toBe(false)
+    expect(invalid).toHaveBeenCalledTimes(1)
   })
 })

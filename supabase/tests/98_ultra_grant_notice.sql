@@ -55,7 +55,7 @@ declare
     'public.mark_ultra_grant_notices_seen(jsonb)'
   ];
   v_service_fns text[] := array[
-    'public.list_open_ultra_grant_mails(uuid, uuid)',
+    'public.list_open_ultra_grant_mails(uuid, uuid, uuid[])',
     'public.claim_ultra_grant_mail(uuid)',
     'public.begin_ultra_grant_mail_send(uuid, timestamp with time zone)',
     'public.complete_ultra_grant_mail(uuid, timestamp with time zone)',
@@ -773,5 +773,117 @@ begin
     v_list::text
   );
   reset role;
+end;
+$$;
+
+-- Never-tried rows come before failed rows; older failures come first.
+do $$
+declare
+  v_group uuid := '44444444-4444-4444-8444-444444444444';
+  v_failed_old uuid;
+  v_failed_new uuid;
+  v_fresh_a uuid;
+  v_fresh_b uuid;
+  v_list jsonb;
+begin
+  insert into auth.users (id, email) values
+    ('13131313-1313-1313-1313-000000000001', 'order1@example.test'),
+    ('13131313-1313-1313-1313-000000000002', 'order2@example.test'),
+    ('13131313-1313-1313-1313-000000000003', 'order3@example.test'),
+    ('13131313-1313-1313-1313-000000000004', 'order4@example.test')
+  on conflict (id) do nothing;
+
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    '13131313-1313-1313-1313-000000000001', null, 'ultra', 'test_group', v_group::text,
+    now() - interval '1 hour', now() + interval '10 days'
+  ) returning id into v_failed_old;
+
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    '13131313-1313-1313-1313-000000000002', null, 'ultra', 'test_group', v_group::text,
+    now() - interval '1 hour', now() + interval '10 days'
+  ) returning id into v_failed_new;
+
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    '13131313-1313-1313-1313-000000000003', null, 'ultra', 'test_group', v_group::text,
+    now() - interval '1 hour', now() + interval '10 days'
+  ) returning id into v_fresh_a;
+
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    '13131313-1313-1313-1313-000000000004', null, 'ultra', 'test_group', v_group::text,
+    now() - interval '1 hour', now() + interval '10 days'
+  ) returning id into v_fresh_b;
+
+  insert into public.ultra_grant_notices (
+    entitlement_id, grant_starts_at, user_id, mail_status, mail_last_attempt_at
+  )
+  select e.id, e.starts_at, e.user_id, 'failed', now() - interval '2 hours'
+  from public.user_entitlements e where e.id = v_failed_old;
+
+  insert into public.ultra_grant_notices (
+    entitlement_id, grant_starts_at, user_id, mail_status, mail_last_attempt_at
+  )
+  select e.id, e.starts_at, e.user_id, 'failed', now() - interval '10 minutes'
+  from public.user_entitlements e where e.id = v_failed_new;
+
+  set role service_role;
+  v_list := public.list_open_ultra_grant_mails(null, v_group, '{}');
+  perform public.ultra_grant_notice_expect(
+    'list_open_never_tried_before_failed',
+    (v_list->'ids'->>0) in (v_fresh_a::text, v_fresh_b::text)
+      and (v_list->'ids'->>1) in (v_fresh_a::text, v_fresh_b::text)
+      and (v_list->'ids'->>2) = v_failed_old::text
+      and (v_list->'ids'->>3) = v_failed_new::text
+      and (v_list->>'untried')::int = 2,
+    v_list::text
+  );
+  reset role;
+end;
+$$;
+
+-- Missing email records the attempt and does not stay untried.
+do $$
+declare
+  v_id uuid;
+  v_claim jsonb;
+  v_status text;
+  v_attempt timestamptz;
+begin
+  insert into auth.users (id, email)
+  values ('14141414-1414-1414-1414-000000000001', null)
+  on conflict (id) do nothing;
+
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    '14141414-1414-1414-1414-000000000001',
+    null, 'ultra', 'admin_grant', '14141414-1414-1414-1414-000000000001',
+    now() - interval '1 hour', now() + interval '10 days'
+  ) returning id into v_id;
+
+  set role service_role;
+  v_claim := public.claim_ultra_grant_mail(v_id);
+  reset role;
+
+  select n.mail_status, n.mail_last_attempt_at
+  into v_status, v_attempt
+  from public.ultra_grant_notices n
+  where n.entitlement_id = v_id;
+
+  perform public.ultra_grant_notice_expect(
+    'missing_email_records_failed_attempt',
+    (v_claim->>'ok')::boolean is not true
+      and v_claim->>'reason' = 'no_email'
+      and v_status = 'failed'
+      and v_attempt is not null,
+    format('claim=%s status=%s attempt=%s', v_claim, v_status, v_attempt)
+  );
 end;
 $$;

@@ -258,7 +258,8 @@ export async function assignMemberByEmail(options: {
   assignedBy: string
   grantUltra: boolean
 }): Promise<
-  | { ok: true; userId: string | null; ultraGranted: boolean }
+  | { ok: true; userId: string; ultraGranted: boolean }
+  | { ok: true; userId: null; ultraGranted: boolean; mailUserMissing: true }
   | { ok: false; message: string }
 > {
   const email = options.email.trim()
@@ -301,9 +302,17 @@ export async function assignMemberByEmail(options: {
     return { ok: false, message: mapRpcError(error.message, 'Zuweisen fehlgeschlagen.') }
   }
   const payload = data as Record<string, unknown> | null
+  if (typeof payload?.user_id !== 'string' || !payload.user_id) {
+    return {
+      ok: true,
+      userId: null,
+      ultraGranted: payload?.ultra_granted === true,
+      mailUserMissing: true,
+    }
+  }
   return {
     ok: true,
-    userId: typeof payload?.user_id === 'string' ? payload.user_id : null,
+    userId: payload.user_id,
     ultraGranted: payload?.ultra_granted === true,
   }
 }
@@ -572,7 +581,8 @@ export async function grantAdminUltraByEmail(options: {
   email: string
   grantedBy: string
 }): Promise<
-  | { ok: true; alreadyActive: boolean; userId: string | null }
+  | { ok: true; alreadyActive: boolean; userId: string }
+  | { ok: true; alreadyActive: boolean; userId: null; mailUserMissing: true }
   | { ok: false; message: string }
 > {
   const email = options.email.trim()
@@ -584,10 +594,18 @@ export async function grantAdminUltraByEmail(options: {
         email,
         grantedBy: options.grantedBy,
       })
+      if (!result.grant.userId) {
+        return {
+          ok: true,
+          alreadyActive: result.alreadyActive,
+          userId: null,
+          mailUserMissing: true,
+        }
+      }
       return {
         ok: true,
         alreadyActive: result.alreadyActive,
-        userId: result.grant.userId ?? null,
+        userId: result.grant.userId,
       }
     } catch (error) {
       const code = error instanceof Error ? error.message : 'error'
@@ -611,10 +629,18 @@ export async function grantAdminUltraByEmail(options: {
     }
   }
   const payload = data as Record<string, unknown> | null
+  if (typeof payload?.user_id !== 'string' || !payload.user_id) {
+    return {
+      ok: true,
+      alreadyActive: payload?.already_active === true,
+      userId: null,
+      mailUserMissing: true,
+    }
+  }
   return {
     ok: true,
     alreadyActive: payload?.already_active === true,
-    userId: typeof payload?.user_id === 'string' ? payload.user_id : null,
+    userId: payload.user_id,
   }
 }
 

@@ -112,10 +112,19 @@ export type UltraGrantMailResult =
   | { ok: false; message: string; retryable: boolean }
 
 const MAIL_LOOP_LIMIT = 40
+const HARD_ABORT_STATUSES = new Set([401, 403, 429])
+
+function mailFailureMessage(sent: number, failed: number): string {
+  if (sent > 0 || failed > 0) {
+    return `Ultra ist aktiv. ${sent} E-Mail(s) gesendet, ${failed} fehlgeschlagen.`
+  }
+  return 'Ultra ist aktiv, die E-Mail konnte nicht gesendet werden.'
+}
 
 async function postUltraGrantMail(options: {
   accessToken: string
   request: UltraGrantMailRequest
+  excludeIds: string[]
 }): Promise<
   | {
       ok: boolean
@@ -124,12 +133,14 @@ async function postUltraGrantMail(options: {
       skipped: number
       failed: number
       remaining: number
+      attemptedIds: string[]
     }
   | null
 > {
-  const body: Record<string, string> = {}
+  const body: Record<string, unknown> = {}
   if (options.request.userId) body.userId = options.request.userId
   if (options.request.groupId) body.groupId = options.request.groupId
+  if (options.excludeIds.length > 0) body.excludeIds = options.excludeIds
 
   const response = await fetch('/api/ultra-grant-mail', {
     method: 'POST',
@@ -144,6 +155,9 @@ async function postUltraGrantMail(options: {
     | Record<string, unknown>
     | null
   if (!payload) return null
+  const attemptedIds = Array.isArray(payload.attemptedIds)
+    ? payload.attemptedIds.filter((item): item is string => typeof item === 'string')
+    : []
   return {
     ok: payload.ok === true,
     status: response.status,
@@ -152,6 +166,7 @@ async function postUltraGrantMail(options: {
     failed: typeof payload.failed === 'number' ? payload.failed : 0,
     remaining:
       typeof payload.remaining === 'number' ? payload.remaining : 0,
+    attemptedIds,
   }
 }
 
@@ -175,18 +190,20 @@ export async function sendUltraGrantMail(options: {
   let skipped = 0
   let failed = 0
   let remaining = Number.POSITIVE_INFINITY
-  let previousRemaining = Number.POSITIVE_INFINITY
+  const excludeIds: string[] = []
+  const seen = new Set<string>()
 
   try {
     for (let step = 0; step < MAIL_LOOP_LIMIT; step += 1) {
       const result = await postUltraGrantMail({
         accessToken: options.accessToken,
         request: options.request,
+        excludeIds,
       })
       if (!result) {
         return {
           ok: false,
-          message: 'Ultra ist aktiv, die E-Mail konnte nicht gesendet werden.',
+          message: mailFailureMessage(sent, failed),
           retryable: true,
         }
       }
@@ -196,41 +213,58 @@ export async function sendUltraGrantMail(options: {
       failed += result.failed
       remaining = result.remaining
 
-      if (!result.ok || result.status >= 400 || result.failed > 0) {
+      // Hard failures stop the run. Per-recipient failures continue.
+      if (
+        HARD_ABORT_STATUSES.has(result.status) ||
+        result.status === 503 ||
+        (result.status >= 400 && result.attemptedIds.length === 0 && result.failed === 0 && result.sent === 0)
+      ) {
         return {
           ok: false,
-          message:
-            'Ultra ist aktiv, die E-Mail konnte nicht gesendet werden.',
+          message: mailFailureMessage(sent, failed),
           retryable: true,
         }
+      }
+
+      let added = 0
+      for (const id of result.attemptedIds) {
+        if (seen.has(id)) continue
+        seen.add(id)
+        excludeIds.push(id)
+        added += 1
       }
 
       if (remaining <= 0) {
+        if (failed > 0) {
+          return {
+            ok: false,
+            message: mailFailureMessage(sent, failed),
+            retryable: true,
+          }
+        }
         return { ok: true, sent, skipped, failed, remaining: 0 }
       }
 
-      // No progress: remaining did not fall and nothing was sent.
-      if (result.sent === 0 && remaining >= previousRemaining) {
+      // No new recipient this call: stop instead of retrying the same rows.
+      if (added === 0) {
         return {
           ok: false,
-          message:
-            'Ultra ist aktiv, die E-Mail konnte nicht gesendet werden.',
+          message: mailFailureMessage(sent, failed),
           retryable: true,
         }
       }
-      previousRemaining = remaining
     }
   } catch {
     return {
       ok: false,
-      message: 'Ultra ist aktiv, die E-Mail konnte nicht gesendet werden.',
+      message: mailFailureMessage(sent, failed),
       retryable: true,
     }
   }
 
   return {
     ok: false,
-    message: 'Ultra ist aktiv, die E-Mail konnte nicht gesendet werden.',
+    message: mailFailureMessage(sent, failed),
     retryable: true,
   }
 }

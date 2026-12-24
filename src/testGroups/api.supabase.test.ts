@@ -178,6 +178,44 @@ describe('test groups API supabase fail-closed', () => {
     }
   })
 
+  it('keeps a successful email unlock when the user id is missing', async () => {
+    getSupabaseClient.mockReturnValue({
+      rpc: vi.fn(async (fn: string) => {
+        if (fn === 'grant_admin_ultra_by_email' || fn === 'assign_test_group_member_by_email') {
+          return { data: { ok: true, already_active: false, ultra_granted: true }, error: null }
+        }
+        return { data: null, error: { message: 'unexpected' } }
+      }),
+    })
+    const { assignMemberByEmail, grantAdminUltraByEmail } = await import('./api')
+    await expect(
+      grantAdminUltraByEmail({
+        mode: 'supabase',
+        email: 'learner@example.test',
+        grantedBy: 'admin',
+      }),
+    ).resolves.toEqual({
+      ok: true,
+      alreadyActive: false,
+      userId: null,
+      mailUserMissing: true,
+    })
+    await expect(
+      assignMemberByEmail({
+        mode: 'supabase',
+        testGroupId: 'g1',
+        email: 'learner@example.test',
+        assignedBy: 'admin',
+        grantUltra: true,
+      }),
+    ).resolves.toEqual({
+      ok: true,
+      userId: null,
+      ultraGranted: true,
+      mailUserMissing: true,
+    })
+  })
+
   it('maps unknown email assignment to a clean German error', async () => {
     getSupabaseClient.mockReturnValue({
       rpc: vi.fn(async () => ({

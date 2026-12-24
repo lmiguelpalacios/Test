@@ -2,7 +2,7 @@
  * Isolated local Postgres tests for Ultra grant notice + mail claim.
  * Never talks to nordlicht-handels, TrueFuel, or production.
  */
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { copyFileSync, chmodSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -11,7 +11,7 @@ const DB = 'fibuflow_ultra_notice_iso'
 function psql(sql, db = DB) {
   return execFileSync(
     'sudo',
-    ['-u', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1', '-d', db, '-At', '-c', sql],
+    ['-u', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1', '-d', db, '-Atq', '-c', sql],
     { encoding: 'utf8' },
   ).trim()
 }
@@ -95,7 +95,82 @@ function runTests() {
   }
 }
 
+function psqlAsync(sql) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      'sudo',
+      ['-u', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1', '-d', DB, '-Atq', '-c', sql],
+      { stdio: ['ignore', 'pipe', 'pipe'] },
+    )
+    let stdout = ''
+    let stderr = ''
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk
+    })
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk
+    })
+    child.on('close', (code) => {
+      if (code === 0) resolve(stdout.trim())
+      else reject(new Error(stderr || stdout || `psql exited ${code}`))
+    })
+  })
+}
+
+async function runMarkSeenClaimLockTest() {
+  const userId = '15151515-1515-1515-1515-000000000001'
+  psql(`
+    insert into auth.users (id, email)
+    values ('${userId}', 'lock-order@example.test')
+    on conflict (id) do nothing;
+  `)
+  const entitlementId = psql(`
+    insert into public.user_entitlements (
+      user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+    ) values (
+      '${userId}', null, 'ultra', 'admin_grant', '${userId}',
+      now() - interval '1 hour', now() + interval '10 days'
+    ) returning id;
+  `)
+  const startsAt = psql(`
+    select starts_at::text from public.user_entitlements where id = '${entitlementId}';
+  `)
+
+  const holder = psqlAsync(`
+    begin;
+    select id from public.user_entitlements where id = '${entitlementId}' for update;
+    select pg_sleep(2);
+    select public._ultra_grant_notice_lock('${entitlementId}'::uuid, '${startsAt}'::timestamptz);
+    commit;
+  `)
+
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  const marker = psqlAsync(`
+    select set_config('request.jwt.claim.sub', '${userId}', false);
+    set role authenticated;
+    select public.mark_ultra_grant_notices_seen(
+      jsonb_build_array(jsonb_build_object(
+        'entitlement_id', '${entitlementId}',
+        'grant_starts_at', '${startsAt}'
+      ))
+    );
+  `)
+
+  const timeout = new Promise((_, reject) => {
+    setTimeout(() => reject(new Error('mark_seen vs claim lock test timed out')), 8000)
+  })
+
+  try {
+    await Promise.race([Promise.all([holder, marker]), timeout])
+    console.log('PASS mark_seen_vs_claim_lock_order')
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    throw new Error(`mark_seen vs claim lock test failed: ${message}`)
+  }
+}
+
 setup()
 applyNoticeMigrationTwice()
 runTests()
+await runMarkSeenClaimLockTest()
 console.log('All ultra grant notice SQL cases passed.')

@@ -97,15 +97,22 @@ export function TestgruppenPage() {
 
   async function notifyUnlockMail(request: { userId?: string; groupId?: string }) {
     if (mode !== 'supabase') return
+    const mailRequest =
+      request.groupId && request.userId
+        ? { groupId: request.groupId, userId: request.userId }
+        : request.groupId
+          ? { groupId: request.groupId }
+          : request.userId
+            ? { userId: request.userId }
+            : null
+    if (!mailRequest) {
+      setError('Ultra ist aktiv, die E-Mail konnte nicht gesendet werden.')
+      return
+    }
     const mail = await sendUltraGrantMail({
       mode,
       accessToken: session?.access_token ?? null,
-      request:
-        request.groupId && request.userId
-          ? { groupId: request.groupId, userId: request.userId }
-          : request.groupId
-            ? { groupId: request.groupId }
-            : { userId: request.userId! },
+      request: mailRequest,
     })
     if (!mail.ok) {
       setMailRetry(request)
@@ -272,8 +279,12 @@ export function TestgruppenPage() {
           ? 'Mitglied per E-Mail zugewiesen (mit Ultra).'
           : 'Mitglied per E-Mail zugewiesen (ohne Ultra).',
       )
-      if (result.ultraGranted && result.userId && selectedStatus === 'active') {
-        await notifyUnlockMail({ groupId: selectedId, userId: result.userId })
+      if (result.ultraGranted && selectedStatus === 'active') {
+        if (!result.userId) {
+          setError('Ultra ist aktiv, die E-Mail konnte nicht gesendet werden.')
+        } else {
+          await notifyUnlockMail({ groupId: selectedId, userId: result.userId })
+        }
       }
       await refreshMembers()
       await refreshEntitlements()
@@ -412,8 +423,12 @@ export function TestgruppenPage() {
           ? 'Dieses Konto hat bereits eine aktive individuelle Ultra-Freischaltung. Die Laufzeit wurde nicht verlängert.'
           : `Individuelle Ultra-Freischaltung für ${TEST_GROUP_ULTRA_MONTHS} Monate gesetzt.`,
       )
-      if (!result.alreadyActive && result.userId) {
-        await notifyUnlockMail({ userId: result.userId })
+      if (!result.alreadyActive) {
+        if (!result.userId) {
+          setError('Ultra ist aktiv, die E-Mail konnte nicht gesendet werden.')
+        } else {
+          await notifyUnlockMail({ userId: result.userId })
+        }
       }
       await reloadIndividuals()
       await refreshEntitlements()

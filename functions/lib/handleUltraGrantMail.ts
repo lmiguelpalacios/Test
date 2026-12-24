@@ -33,11 +33,13 @@ const UUID_RE =
 
 const DEFAULT_RPC_TIMEOUT_MS = 8_000
 const DEFAULT_RESEND_TIMEOUT_MS = 10_000
-const MAX_BODY_BYTES = 4_096
+const MAX_BODY_BYTES = 16_384
+const MAX_EXCLUDE_IDS = 200
 
 type MailBody = {
   userId?: unknown
   groupId?: unknown
+  excludeIds?: unknown
 }
 
 type SubrequestBudget = {
@@ -267,6 +269,7 @@ async function listOpenMails(options: {
   budget: SubrequestBudget
   userId: string | null
   groupId: string | null
+  excludeIds: string[]
 }): Promise<OpenMailBatch | null> {
   const listed = await rpc(
     {
@@ -280,6 +283,7 @@ async function listOpenMails(options: {
     {
       p_user_id: options.userId,
       p_group_id: options.groupId,
+      p_exclude: options.excludeIds,
     },
   )
   if (!listed || listed.ok !== true || !Array.isArray(listed.ids)) return null
@@ -314,9 +318,9 @@ async function sendResendMail(options: {
   timeoutMs: number
   budget: SubrequestBudget
   sleep: (ms: number) => Promise<void>
-}): Promise<boolean> {
+}): Promise<'sent' | 'failed' | 'rate_limited'> {
   for (let attempt = 1; attempt <= RESEND_MAX_ATTEMPTS; attempt += 1) {
-    if (!takeSubrequest(options.budget)) return false
+    if (!takeSubrequest(options.budget)) return 'failed'
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), options.timeoutMs)
     try {
@@ -336,19 +340,20 @@ async function sendResendMail(options: {
         }),
         signal: controller.signal,
       })
-      if (response.ok) return true
+      if (response.ok) return 'sent'
       if (response.status === 429 && attempt < RESEND_MAX_ATTEMPTS) {
         await options.sleep(retryWaitMs(response))
         continue
       }
-      return false
+      if (response.status === 429) return 'rate_limited'
+      return 'failed'
     } catch {
-      return false
+      return 'failed'
     } finally {
       clearTimeout(timer)
     }
   }
-  return false
+  return 'rate_limited'
 }
 
 function mailResult(options: {
@@ -356,15 +361,18 @@ function mailResult(options: {
   skipped: number
   failed: number
   remaining: number
+  attemptedIds: string[]
+  status?: number
 }): Response {
-  const ok = options.failed === 0
+  const ok = options.failed === 0 && (options.status ?? 200) < 400
   return json({
     ok,
     sent: options.sent,
     skipped: options.skipped,
     failed: options.failed,
     remaining: options.remaining,
-  }, { status: ok ? 200 : 502 })
+    attemptedIds: options.attemptedIds,
+  }, { status: options.status ?? (ok ? 200 : 502) })
 }
 
 export async function handleUltraGrantMail(
@@ -436,7 +444,7 @@ export async function handleUltraGrantMail(
   }
 
   const extraKeys = Object.keys(body).filter(
-    (key) => key !== 'userId' && key !== 'groupId',
+    (key) => key !== 'userId' && key !== 'groupId' && key !== 'excludeIds',
   )
   if (extraKeys.length > 0) {
     return germanError('invalid_args', 'Eingabe ungültig.', 400)
@@ -454,6 +462,18 @@ export async function handleUltraGrantMail(
     return germanError('invalid_args', 'Eingabe ungültig.', 400)
   }
 
+  const excludeIds: string[] = []
+  if (body.excludeIds !== undefined) {
+    if (!Array.isArray(body.excludeIds) || body.excludeIds.length > MAX_EXCLUDE_IDS) {
+      return germanError('invalid_args', 'Eingabe ungültig.', 400)
+    }
+    for (const item of body.excludeIds) {
+      const id = parseUuid(item)
+      if (!id) return germanError('invalid_args', 'Eingabe ungültig.', 400)
+      excludeIds.push(id)
+    }
+  }
+
   const rpcOptions = {
     fetchImpl,
     supabaseUrl,
@@ -466,6 +486,7 @@ export async function handleUltraGrantMail(
     ...rpcOptions,
     userId,
     groupId,
+    excludeIds,
   })
   if (!open) {
     return germanError(
@@ -478,11 +499,13 @@ export async function handleUltraGrantMail(
   let sent = 0
   let skipped = 0
   let failed = 0
+  const attemptedIds: string[] = []
 
   for (const entitlementId of open.ids) {
     // Worst case for one recipient: claim, begin, two Resend attempts, release.
     if (budget.used + 5 > budget.limit) break
 
+    attemptedIds.push(entitlementId)
     const claimed = await rpc(rpcOptions, 'claim_ultra_grant_mail', {
       p_entitlement_id: entitlementId,
     })
@@ -545,12 +568,28 @@ export async function handleUltraGrantMail(
       budget,
       sleep,
     })
-    if (!mailed) {
+    if (mailed !== 'sent') {
       await rpc(rpcOptions, 'release_ultra_grant_mail', {
         p_entitlement_id: entitlementId,
         p_grant_starts_at: startsAt,
       })
       failed += 1
+      if (mailed === 'rate_limited') {
+        const afterLimit = await listOpenMails({
+          ...rpcOptions,
+          userId,
+          groupId,
+          excludeIds: [...excludeIds, ...attemptedIds],
+        })
+        return mailResult({
+          sent,
+          skipped,
+          failed,
+          remaining: afterLimit ? afterLimit.remaining : open.remaining,
+          attemptedIds,
+          status: 429,
+        })
+      }
       continue
     }
 
@@ -570,8 +609,9 @@ export async function handleUltraGrantMail(
     ...rpcOptions,
     userId,
     groupId,
+    excludeIds: [...excludeIds, ...attemptedIds],
   })
   const remaining = after ? after.remaining : Math.max(open.remaining - sent, 0)
 
-  return mailResult({ sent, skipped, failed, remaining })
+  return mailResult({ sent, skipped, failed, remaining, attemptedIds })
 }
