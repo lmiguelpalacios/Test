@@ -127,10 +127,55 @@ describe('ultra grant notice', () => {
       ok: true,
       show: true,
       endsAt: '2027-03-01T12:00:00.000Z',
+      unlocks: [
+        { entitlementId: 'g1', grantStartsAt: '2026-12-01T00:00:00.000Z' },
+      ],
     })
-    expect(await markPendingUltraNoticeSeen({ mode: 'local' })).toBe(true)
+    expect(
+      await markPendingUltraNoticeSeen({
+        mode: 'local',
+        unlocks: first.ok ? first.unlocks : [],
+      }),
+    ).toBe(true)
     const second = await loadPendingUltraNotice({ mode: 'local' })
-    expect(second).toEqual({ ok: true, show: false, endsAt: null })
+    expect(second).toEqual({
+      ok: true,
+      show: false,
+      endsAt: null,
+      unlocks: [],
+    })
+  })
+
+  it('does not mark a grant that arrived after the notice was loaded', async () => {
+    writeDemoEntitlementGrants([
+      grant({ id: 'g1', source: 'admin_grant' }),
+    ])
+    const first = await loadPendingUltraNotice({ mode: 'local' })
+    expect(first.ok && first.show).toBe(true)
+    writeDemoEntitlementGrants([
+      grant({ id: 'g1', source: 'admin_grant' }),
+      grant({
+        id: 'g2',
+        source: 'test_group',
+        startsAt: '2026-12-24T00:00:00.000Z',
+        endsAt: '2027-04-01T12:00:00.000Z',
+      }),
+    ])
+    expect(
+      await markPendingUltraNoticeSeen({
+        mode: 'local',
+        unlocks: first.ok ? first.unlocks : [],
+      }),
+    ).toBe(true)
+    const next = await loadPendingUltraNotice({ mode: 'local' })
+    expect(next).toEqual({
+      ok: true,
+      show: true,
+      endsAt: '2027-04-01T12:00:00.000Z',
+      unlocks: [
+        { entitlementId: 'g2', grantStartsAt: '2026-12-24T00:00:00.000Z' },
+      ],
+    })
   })
 
   it('shows the notice again after a new unlock startsAt', () => {
@@ -141,7 +186,9 @@ describe('ultra grant notice', () => {
         startsAt: '2026-12-01T00:00:00.000Z',
       }),
     ])
-    markDemoUltraNoticeSeen()
+    markDemoUltraNoticeSeen([
+      { entitlementId: 'g1', grantStartsAt: '2026-12-01T00:00:00.000Z' },
+    ])
     expect(readDemoPendingUltraNotice()).toBeNull()
     writeDemoEntitlementGrants([
       grant({
@@ -170,6 +217,7 @@ describe('ultra grant notice', () => {
       ok: true,
       show: false,
       endsAt: null,
+      unlocks: [],
     })
   })
 

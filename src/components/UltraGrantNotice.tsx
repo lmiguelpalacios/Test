@@ -7,12 +7,14 @@ import {
   loadPendingUltraNotice,
   markPendingUltraNoticeSeen,
   ultraGrantNoticeText,
+  type UltraNoticeUnlock,
 } from '../ultraGrantNotice'
 
 export function UltraGrantNotice() {
   const { mode, user } = useAuth()
   const { grants, loading } = useEntitlement()
   const [endsAt, setEndsAt] = useState<string | null>(null)
+  const [unlocks, setUnlocks] = useState<UltraNoticeUnlock[]>([])
   const [visible, setVisible] = useState(false)
   const titleId = useId()
 
@@ -22,6 +24,7 @@ export function UltraGrantNotice() {
     if (mode === 'supabase' && !user) {
       setVisible(false)
       setEndsAt(null)
+      setUnlocks([])
       return
     }
 
@@ -30,9 +33,11 @@ export function UltraGrantNotice() {
       if (!result.ok || !result.show || !result.endsAt) {
         setVisible(false)
         setEndsAt(null)
+        setUnlocks([])
         return
       }
       setEndsAt(result.endsAt)
+      setUnlocks(result.unlocks)
       setVisible(true)
     })
 
@@ -43,8 +48,8 @@ export function UltraGrantNotice() {
 
   const dismiss = useCallback(async () => {
     setVisible(false)
-    await markPendingUltraNoticeSeen({ mode })
-  }, [mode])
+    await markPendingUltraNoticeSeen({ mode, unlocks })
+  }, [mode, unlocks])
 
   useEffect(() => {
     if (!visible) return

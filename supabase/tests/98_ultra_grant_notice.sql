@@ -52,17 +52,20 @@ declare
   v_config text[];
   v_user_fns text[] := array[
     'public.get_pending_ultra_grant_notice()',
-    'public.mark_ultra_grant_notices_seen()'
+    'public.mark_ultra_grant_notices_seen(jsonb)'
   ];
   v_service_fns text[] := array[
+    'public.list_open_ultra_grant_mails(uuid, uuid)',
     'public.claim_ultra_grant_mail(uuid)',
+    'public.begin_ultra_grant_mail_send(uuid, timestamp with time zone)',
     'public.complete_ultra_grant_mail(uuid, timestamp with time zone)',
-    'public.release_ultra_grant_mail(uuid, timestamp with time zone)',
-    'public.peek_ultra_grant_mail_active(uuid, timestamp with time zone)'
+    'public.release_ultra_grant_mail(uuid, timestamp with time zone)'
   ];
   v_locked_fns text[] := array[
     'public._ultra_grant_notice_lock(uuid, timestamp with time zone)',
-    'public._ensure_ultra_grant_notice_row(uuid, timestamp with time zone, uuid)'
+    'public._ensure_ultra_grant_notice_row(uuid, timestamp with time zone, uuid)',
+    'public._invalidate_unsent_ultra_grant_mail(uuid, timestamp with time zone)',
+    'public._ultra_grant_mail_on_entitlement_change()'
   ];
 begin
   foreach v_fn in array v_user_fns loop
@@ -255,7 +258,8 @@ begin
   reset role;
   perform set_config('request.jwt.claim.sub', v_learner::text, true);
   set role authenticated;
-  v_marked := public.mark_ultra_grant_notices_seen();
+  v_pending := public.get_pending_ultra_grant_notice();
+  v_marked := public.mark_ultra_grant_notices_seen(v_pending->'unlocks');
   v_pending := public.get_pending_ultra_grant_notice();
   perform public.ultra_grant_notice_expect(
     'mark_own_notice_seen',
@@ -338,6 +342,16 @@ begin
     v_second::text
   );
 
+  perform public.ultra_grant_notice_expect(
+    'complete_rejects_claimed_without_sending',
+    (public.complete_ultra_grant_mail(
+      v_peer_id, (v_second->>'grant_starts_at')::timestamptz
+    )->>'ok')::boolean is not true,
+    'complete before begin'
+  );
+  perform public.begin_ultra_grant_mail_send(
+    v_peer_id, (v_second->>'grant_starts_at')::timestamptz
+  );
   perform public.complete_ultra_grant_mail(
     v_peer_id, (v_second->>'grant_starts_at')::timestamptz
   );
@@ -385,12 +399,14 @@ begin
 end;
 $$;
 
--- Revoke before send: peek reports inactive after revoke
+-- Claim, then revoke, then begin: no send transition.
 do $$
 declare
   v_id uuid;
   v_claim jsonb;
-  v_peek jsonb;
+  v_begin jsonb;
+  v_status text;
+  v_revoked boolean := false;
 begin
   insert into public.user_entitlements (
     user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
@@ -404,18 +420,145 @@ begin
   v_claim := public.claim_ultra_grant_mail(v_id);
   reset role;
 
+  begin
+    update public.user_entitlements
+    set revoked_at = now(), updated_at = now()
+    where id = v_id;
+    v_revoked := true;
+  exception
+    when others then
+      v_revoked := false;
+  end;
+
+  select n.mail_status into v_status
+  from public.ultra_grant_notices n
+  where n.entitlement_id = v_id
+    and n.grant_starts_at = (v_claim->>'grant_starts_at')::timestamptz;
+
+  set role service_role;
+  v_begin := public.begin_ultra_grant_mail_send(
+    v_id, (v_claim->>'grant_starts_at')::timestamptz
+  );
+  perform public.ultra_grant_notice_expect(
+    'revoke_after_claim_blocks_send',
+    v_revoked is true
+      and v_status = 'failed'
+      and (v_begin->>'ok')::boolean is not true
+      and (v_begin->>'active')::boolean is not true,
+    format('revoked=%s status=%s begin=%s', v_revoked, v_status, v_begin)
+  );
+  reset role;
+end;
+$$;
+
+-- Revoke after sending: revoke succeeds and sending stays completable.
+do $$
+declare
+  v_id uuid;
+  v_claim jsonb;
+  v_begin jsonb;
+  v_complete jsonb;
+  v_status text;
+  v_revoked_at timestamptz;
+begin
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1',
+    null, 'ultra', 'test_group', 'sending-revoke-group',
+    now() - interval '1 hour', now() + interval '15 days'
+  ) returning id into v_id;
+
+  set role service_role;
+  v_claim := public.claim_ultra_grant_mail(v_id);
+  v_begin := public.begin_ultra_grant_mail_send(
+    v_id, (v_claim->>'grant_starts_at')::timestamptz
+  );
+  reset role;
+
   update public.user_entitlements
   set revoked_at = now(), updated_at = now()
   where id = v_id;
 
+  select e.revoked_at into v_revoked_at
+  from public.user_entitlements e
+  where e.id = v_id;
+
+  select n.mail_status into v_status
+  from public.ultra_grant_notices n
+  where n.entitlement_id = v_id
+    and n.grant_starts_at = (v_claim->>'grant_starts_at')::timestamptz;
+
   set role service_role;
-  v_peek := public.peek_ultra_grant_mail_active(
+  v_complete := public.complete_ultra_grant_mail(
     v_id, (v_claim->>'grant_starts_at')::timestamptz
   );
   perform public.ultra_grant_notice_expect(
-    'peek_detects_revoke_before_send',
-    (v_peek->>'active')::boolean is not true,
-    v_peek::text
+    'revoke_after_sending_succeeds',
+    (v_begin->>'ok')::boolean is true
+      and v_revoked_at is not null
+      and v_status = 'sending'
+      and (v_complete->>'ok')::boolean is true,
+    format('begin=%s status=%s complete=%s revoked=%s', v_begin, v_status, v_complete, v_revoked_at)
+  );
+  reset role;
+end;
+$$;
+
+-- Revoke then re-grant is a new unlock and can be claimed once.
+do $$
+declare
+  v_id uuid;
+  v_claim jsonb;
+  v_again jsonb;
+  v_new_starts timestamptz := now();
+begin
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    'dddddddd-dddd-dddd-dddd-ddddddddddd1',
+    null, 'ultra', 'admin_grant', 'dddddddd-dddd-dddd-dddd-ddddddddddd1',
+    now() - interval '2 days', now() + interval '20 days'
+  ) returning id into v_id;
+
+  set role service_role;
+  v_claim := public.claim_ultra_grant_mail(v_id);
+  perform public.begin_ultra_grant_mail_send(
+    v_id, (v_claim->>'grant_starts_at')::timestamptz
+  );
+  perform public.complete_ultra_grant_mail(
+    v_id, (v_claim->>'grant_starts_at')::timestamptz
+  );
+  reset role;
+
+  update public.user_entitlements
+  set revoked_at = now(), updated_at = now()
+  where id = v_id;
+
+  update public.user_entitlements
+  set
+    revoked_at = null,
+    starts_at = v_new_starts,
+    ends_at = v_new_starts + interval '90 days',
+    updated_at = now()
+  where id = v_id;
+
+  set role service_role;
+  v_claim := public.claim_ultra_grant_mail(v_id);
+  perform public.begin_ultra_grant_mail_send(
+    v_id, (v_claim->>'grant_starts_at')::timestamptz
+  );
+  perform public.complete_ultra_grant_mail(
+    v_id, (v_claim->>'grant_starts_at')::timestamptz
+  );
+  v_again := public.claim_ultra_grant_mail(v_id);
+  perform public.ultra_grant_notice_expect(
+    'regrant_after_revoke_one_new_mail',
+    (v_claim->>'ok')::boolean is true
+      and (v_claim->>'grant_starts_at')::timestamptz = v_new_starts
+      and (v_again->>'ok')::boolean is not true
+      and v_again->>'reason' = 'already_sent',
+    format('claim=%s again=%s', v_claim, v_again)
   );
   reset role;
 end;
@@ -510,12 +653,124 @@ begin
       and (v_pending->>'ends_at')::timestamptz = v_end_b,
     v_pending::text
   );
-  perform public.mark_ultra_grant_notices_seen();
+  perform public.mark_ultra_grant_notices_seen(v_pending->'unlocks');
   v_pending := public.get_pending_ultra_grant_notice();
   perform public.ultra_grant_notice_expect(
     'mark_covers_all_concurrent_grants',
     (v_pending->>'show')::boolean is not true,
     v_pending::text
+  );
+  reset role;
+end;
+$$;
+
+-- A grant that arrives after the notice was loaded stays unseen.
+do $$
+declare
+  v_user uuid := 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1';
+  v_pending jsonb;
+  v_loaded jsonb;
+  v_marked jsonb;
+begin
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    v_user, null, 'ultra', 'admin_grant', v_user::text,
+    now() - interval '1 hour', now() + interval '12 days'
+  );
+
+  perform set_config('request.jwt.claim.sub', v_user::text, true);
+  set role authenticated;
+  v_loaded := public.get_pending_ultra_grant_notice();
+  reset role;
+
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    v_user, null, 'ultra', 'test_group', 'late-group',
+    now() - interval '10 minutes', now() + interval '50 days'
+  );
+
+  perform set_config('request.jwt.claim.sub', v_user::text, true);
+  set role authenticated;
+  v_marked := public.mark_ultra_grant_notices_seen(v_loaded->'unlocks');
+  v_pending := public.get_pending_ultra_grant_notice();
+  perform public.ultra_grant_notice_expect(
+    'mark_leaves_grant_that_arrived_after_load',
+    (v_marked->>'marked')::int = 1
+      and (v_pending->>'show')::boolean is true
+      and jsonb_array_length(v_pending->'unlocks') = 1,
+    format('loaded=%s marked=%s pending=%s', v_loaded, v_marked, v_pending)
+  );
+  reset role;
+end;
+$$;
+
+-- list_open skips sent, legacy, and fresh in-flight rows, and caps the batch at 5.
+do $$
+declare
+  v_group uuid := '33333333-3333-4333-8333-333333333333';
+  v_ids uuid[] := array[]::uuid[];
+  v_id uuid;
+  v_list jsonb;
+  v_i int;
+  v_user uuid;
+begin
+  for v_i in 1..9 loop
+    v_user := ('12121212-1212-1212-1212-' || lpad(v_i::text, 12, '0'))::uuid;
+    insert into auth.users (id, email)
+    values (v_user, format('open%s@example.test', v_i))
+    on conflict (id) do nothing;
+
+    insert into public.user_entitlements (
+      user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+    ) values (
+      v_user, null, 'ultra', 'test_group', v_group::text,
+      now() - interval '1 hour', now() + interval '20 days'
+    ) returning id into v_id;
+    v_ids := v_ids || v_id;
+  end loop;
+
+  insert into public.ultra_grant_notices (
+    entitlement_id, grant_starts_at, user_id, mail_status, mail_sent_at
+  )
+  select e.id, e.starts_at, e.user_id, 'sent', now()
+  from public.user_entitlements e
+  where e.id = v_ids[1];
+
+  insert into public.ultra_grant_notices (
+    entitlement_id, grant_starts_at, user_id, mail_status
+  )
+  select e.id, e.starts_at, e.user_id, 'skipped_legacy'
+  from public.user_entitlements e
+  where e.id = v_ids[2];
+
+  insert into public.ultra_grant_notices (
+    entitlement_id, grant_starts_at, user_id, mail_status, mail_claimed_at
+  )
+  select e.id, e.starts_at, e.user_id, 'sending', now()
+  from public.user_entitlements e
+  where e.id = v_ids[3];
+
+  set role service_role;
+  v_list := public.list_open_ultra_grant_mails(null, null);
+  perform public.ultra_grant_notice_expect(
+    'list_open_requires_target',
+    (v_list->>'ok')::boolean is not true,
+    v_list::text
+  );
+
+  v_list := public.list_open_ultra_grant_mails(null, v_group);
+  perform public.ultra_grant_notice_expect(
+    'list_open_skips_closed_and_caps_batch',
+    (v_list->>'ok')::boolean is true
+      and (v_list->>'remaining')::int = 6
+      and jsonb_array_length(v_list->'ids') = 5
+      and not (v_list->'ids' ? v_ids[1]::text)
+      and not (v_list->'ids' ? v_ids[2]::text)
+      and not (v_list->'ids' ? v_ids[3]::text)
+      and v_list::text not like '%@%',
+    v_list::text
   );
   reset role;
 end;

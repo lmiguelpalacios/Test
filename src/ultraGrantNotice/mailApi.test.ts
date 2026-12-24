@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   handleUltraGrantMail,
+  ULTRA_GRANT_MAIL_BATCH_SIZE,
+  ULTRA_GRANT_MAIL_SUBREQUEST_BUDGET,
   type UltraGrantMailEnv,
 } from '../../functions/lib/handleUltraGrantMail'
 import { methodNotAllowed, withCors } from '../../functions/lib/http'
+import { sendUltraGrantMail } from './api'
 
 async function mailOnRequest(context: {
   request: Request
@@ -33,17 +36,16 @@ const GROUP_ID = '22222222-2222-4222-8222-222222222222'
 const STARTS = '2026-12-24T10:00:00.000Z'
 const ENDS = '2027-03-24T10:00:00.000Z'
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(body: unknown, status = 200, headers?: HeadersInit): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
   })
 }
 
 function request(options: {
   token?: string | null
   body?: unknown
-  env?: UltraGrantMailEnv
 }): Request {
   const headers = new Headers({ 'Content-Type': 'application/json' })
   if (options.token) headers.set('Authorization', `Bearer ${options.token}`)
@@ -54,23 +56,80 @@ function request(options: {
   })
 }
 
+type GrantMailStatus =
+  | 'pending'
+  | 'claimed'
+  | 'sending'
+  | 'sent'
+  | 'failed'
+  | 'skipped_legacy'
+
+type MockGrant = {
+  id: string
+  startsAt: string
+  endsAt: string
+  email: string
+  active: boolean
+  status: GrantMailStatus
+}
+
 type FetchState = {
-  claimed: number
-  released: number
-  completed: number
+  grants: MockGrant[]
   resend: number
+  resendKeys: string[]
   lastResend?: Record<string, unknown>
   lastIdempotency?: string | null
-  grantActive: boolean
   claimReason?: string
-  resendOk: boolean
+  resendStatuses: number[]
   admin: boolean
+  subrequests: number
+  maxSubrequests: number
+  sleeps: number[]
+}
+
+function grantId(index: number): string {
+  return `11111111-1111-4111-8111-${String(index).padStart(12, '0')}`
+}
+
+function baseState(overrides: Partial<FetchState> = {}): FetchState {
+  return {
+    grants: [
+      {
+        id: GRANT_ID,
+        startsAt: STARTS,
+        endsAt: ENDS,
+        email: 'learner@example.test',
+        active: true,
+        status: 'pending',
+      },
+    ],
+    resend: 0,
+    resendKeys: [],
+    resendStatuses: [],
+    admin: true,
+    subrequests: 0,
+    maxSubrequests: 0,
+    sleeps: [],
+    ...overrides,
+  }
+}
+
+function openGrants(state: FetchState): MockGrant[] {
+  return state.grants.filter(
+    (grant) =>
+      grant.active &&
+      grant.status !== 'sent' &&
+      grant.status !== 'skipped_legacy' &&
+      grant.status !== 'claimed' &&
+      grant.status !== 'sending',
+  )
 }
 
 function mockFetch(state: FetchState): typeof fetch {
-  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const impl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    state.subrequests += 1
+    state.maxSubrequests = Math.max(state.maxSubrequests, state.subrequests)
     const url = String(input)
-    const method = (init?.method ?? 'GET').toUpperCase()
 
     if (url.includes('/auth/v1/user')) {
       const auth = new Headers(init?.headers).get('Authorization')
@@ -87,56 +146,91 @@ function mockFetch(state: FetchState): typeof fetch {
       return jsonResponse(state.admin ? [{ user_id: ADMIN_ID }] : [])
     }
 
-    if (url.includes('/rest/v1/user_entitlements')) {
-      if (!state.grantActive) return jsonResponse([])
-      return jsonResponse([
-        {
-          id: GRANT_ID,
-          user_id: USER_ID,
-          starts_at: STARTS,
-          ends_at: ENDS,
-          source: url.includes('test_group') ? 'test_group' : 'admin_grant',
-          source_ref: GROUP_ID,
-          revoked_at: null,
-        },
-      ])
+    if (url.includes('/rpc/list_open_ultra_grant_mails')) {
+      const open = openGrants(state).sort((a, b) => a.id.localeCompare(b.id))
+      return jsonResponse({
+        ok: true,
+        ids: open.slice(0, ULTRA_GRANT_MAIL_BATCH_SIZE).map((grant) => grant.id),
+        remaining: open.length,
+      })
     }
 
     if (url.includes('/rpc/claim_ultra_grant_mail')) {
-      state.claimed += 1
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        p_entitlement_id?: string
+      }
+      const grant = state.grants.find((item) => item.id === body.p_entitlement_id)
       if (state.claimReason) {
         return jsonResponse({ ok: false, reason: state.claimReason })
       }
-      if (state.claimed > 1 && !state.claimReason) {
+      if (!grant || !grant.active) {
+        return jsonResponse({ ok: false, reason: 'not_active' })
+      }
+      if (grant.status === 'sent') {
         return jsonResponse({ ok: false, reason: 'already_sent' })
       }
+      if (grant.status === 'skipped_legacy') {
+        return jsonResponse({ ok: false, reason: 'skipped_legacy' })
+      }
+      if (grant.status === 'claimed' || grant.status === 'sending') {
+        return jsonResponse({ ok: false, reason: 'in_flight' })
+      }
+      grant.status = 'claimed'
       return jsonResponse({
         ok: true,
-        entitlement_id: GRANT_ID,
+        entitlement_id: grant.id,
         user_id: USER_ID,
-        grant_starts_at: STARTS,
-        ends_at: ENDS,
-        email: 'learner@example.test',
+        grant_starts_at: grant.startsAt,
+        ends_at: grant.endsAt,
+        email: grant.email,
         source: 'admin_grant',
       })
     }
 
-    if (url.includes('/rpc/peek_ultra_grant_mail_active')) {
+    if (url.includes('/rpc/begin_ultra_grant_mail_send')) {
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        p_entitlement_id?: string
+      }
+      const grant = state.grants.find((item) => item.id === body.p_entitlement_id)
+      if (!grant || !grant.active) {
+        if (grant && grant.status === 'claimed') grant.status = 'failed'
+        return jsonResponse({ ok: false, active: false, reason: 'not_active' })
+      }
+      if (!grant || grant.status !== 'claimed') {
+        return jsonResponse({ ok: false, active: true, reason: 'not_claimed' })
+      }
+      grant.status = 'sending'
       return jsonResponse({
-        ok: state.grantActive,
-        active: state.grantActive,
-        ends_at: ENDS,
+        ok: true,
+        active: true,
+        entitlement_id: grant.id,
+        grant_starts_at: grant.startsAt,
+        ends_at: grant.endsAt,
+        email: grant.email,
         user_id: USER_ID,
       })
     }
 
     if (url.includes('/rpc/release_ultra_grant_mail')) {
-      state.released += 1
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        p_entitlement_id?: string
+      }
+      const grant = state.grants.find((item) => item.id === body.p_entitlement_id)
+      if (grant && grant.status !== 'sent' && grant.status !== 'skipped_legacy') {
+        grant.status = 'failed'
+      }
       return jsonResponse({ ok: true, released: true })
     }
 
     if (url.includes('/rpc/complete_ultra_grant_mail')) {
-      state.completed += 1
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        p_entitlement_id?: string
+      }
+      const grant = state.grants.find((item) => item.id === body.p_entitlement_id)
+      if (!grant || grant.status !== 'sending') {
+        return jsonResponse({ ok: false, reason: 'not_sending' })
+      }
+      grant.status = 'sent'
       return jsonResponse({ ok: true, already_sent: false })
     }
 
@@ -144,26 +238,46 @@ function mockFetch(state: FetchState): typeof fetch {
       state.resend += 1
       const headers = new Headers(init?.headers)
       state.lastIdempotency = headers.get('Idempotency-Key')
+      if (state.lastIdempotency) state.resendKeys.push(state.lastIdempotency)
       state.lastResend = JSON.parse(String(init?.body ?? '{}')) as Record<
         string,
         unknown
       >
-      if (!state.resendOk) return jsonResponse({ error: 'fail' }, 500)
-      return jsonResponse({ id: 'email_1' })
+      const status = state.resendStatuses.shift() ?? 200
+      if (status === 429) {
+        return jsonResponse({ error: 'rate' }, 429, { 'Retry-After': '1' })
+      }
+      if (status >= 400) return jsonResponse({ error: 'fail' }, status)
+      return jsonResponse({ id: `email_${state.resend}` })
     }
 
-    return jsonResponse({ error: `unexpected ${method} ${url}` }, 500)
+    return jsonResponse({ error: `unexpected ${url}` }, 500)
   }) as typeof fetch
+
+  return impl
+}
+
+async function invoke(
+  state: FetchState,
+  body?: unknown,
+): Promise<Response> {
+  state.subrequests = 0
+  return handleUltraGrantMail(
+    { request: request({ token: 'admin-token', body }), env: ENV },
+    {
+      fetchImpl: mockFetch(state),
+      sleep: async (ms) => {
+        state.sleeps.push(ms)
+      },
+    },
+  )
 }
 
 describe('/api/ultra-grant-mail', () => {
   it('rejects missing JWT', async () => {
     const response = await handleUltraGrantMail(
       { request: request({ token: null }), env: ENV },
-      { fetchImpl: mockFetch({
-        claimed: 0, released: 0, completed: 0, resend: 0,
-        grantActive: true, resendOk: true, admin: true,
-      }) },
+      { fetchImpl: mockFetch(baseState()) },
     )
     expect(response.status).toBe(401)
   })
@@ -171,10 +285,7 @@ describe('/api/ultra-grant-mail', () => {
   it('rejects a non-admin caller', async () => {
     const response = await handleUltraGrantMail(
       { request: request({ token: 'user-token' }), env: ENV },
-      { fetchImpl: mockFetch({
-        claimed: 0, released: 0, completed: 0, resend: 0,
-        grantActive: true, resendOk: true, admin: false,
-      }) },
+      { fetchImpl: mockFetch(baseState({ admin: false })) },
     )
     expect(response.status).toBe(403)
   })
@@ -188,10 +299,7 @@ describe('/api/ultra-grant-mail', () => {
   })
 
   it('rejects foreign or invalid ids and extra body fields', async () => {
-    const fetchImpl = mockFetch({
-      claimed: 0, released: 0, completed: 0, resend: 0,
-      grantActive: true, resendOk: true, admin: true,
-    })
+    const fetchImpl = mockFetch(baseState())
     const invalid = await handleUltraGrantMail(
       {
         request: request({ token: 'admin-token', body: { userId: 'nope' } }),
@@ -215,15 +323,9 @@ describe('/api/ultra-grant-mail', () => {
   })
 
   it('sends exactly one mail and uses a grant idempotency key', async () => {
-    const state: FetchState = {
-      claimed: 0, released: 0, completed: 0, resend: 0,
-      grantActive: true, resendOk: true, admin: true,
-    }
-    const fetchImpl = mockFetch(state)
-    const first = await handleUltraGrantMail(
-      { request: request({ token: 'admin-token' }), env: ENV },
-      { fetchImpl },
-    )
+    const state = baseState()
+    const first = await invoke(state)
+    const firstBody = (await first.json()) as Record<string, unknown>
     expect(first.status).toBe(200)
     expect(state.resend).toBe(1)
     expect(state.lastResend?.to).toEqual(['learner@example.test'])
@@ -232,75 +334,160 @@ describe('/api/ultra-grant-mail', () => {
     expect(state.lastIdempotency).toBe(
       `ultra-grant-mail:${GRANT_ID}:${STARTS}`,
     )
+    expect(firstBody.remaining).toBe(0)
+    expect(firstBody).not.toHaveProperty('email')
+    expect(JSON.stringify(firstBody)).not.toContain('@')
 
-    const second = await handleUltraGrantMail(
-      { request: request({ token: 'admin-token' }), env: ENV },
-      { fetchImpl },
-    )
+    const second = await invoke(state)
     expect(second.status).toBe(200)
     expect(state.resend).toBe(1)
   })
 
   it('releases the claim when Resend fails and allows retry', async () => {
-    const state: FetchState = {
-      claimed: 0, released: 0, completed: 0, resend: 0,
-      grantActive: true, resendOk: false, admin: true,
-    }
-    const fetchImpl = mockFetch(state)
-    const fail = await handleUltraGrantMail(
-      { request: request({ token: 'admin-token' }), env: ENV },
-      { fetchImpl },
-    )
+    const state = baseState({ resendStatuses: [500] })
+    const fail = await invoke(state)
     expect(fail.status).toBe(502)
-    expect(state.released).toBe(1)
+    expect(state.grants[0]?.status).toBe('failed')
 
-    state.resendOk = true
-    state.claimed = 0
-    const retry = await handleUltraGrantMail(
-      { request: request({ token: 'admin-token' }), env: ENV },
-      { fetchImpl },
-    )
+    const retry = await invoke(state)
     expect(retry.status).toBe(200)
-    expect(state.completed).toBe(1)
+    expect(state.grants[0]?.status).toBe('sent')
+    expect(state.resend).toBe(2)
   })
 
   it('does not send when the grant is revoked before send', async () => {
-    const state: FetchState = {
-      claimed: 0, released: 0, completed: 0, resend: 0,
-      grantActive: true, resendOk: true, admin: true,
-    }
-    const fetchImpl: typeof fetch = (async (input, init) => {
+    const state = baseState()
+    const fetchImpl = mockFetch(state)
+    const wrapped: typeof fetch = (async (input, init) => {
       const url = String(input)
-      if (url.includes('/rpc/peek_ultra_grant_mail_active')) {
-        return jsonResponse({ ok: false, active: false, reason: 'not_active' })
+      if (url.includes('/rpc/claim_ultra_grant_mail')) {
+        const response = await fetchImpl(input, init)
+        state.grants[0]!.active = false
+        return response
       }
-      return mockFetch(state)(input, init)
+      return fetchImpl(input, init)
     }) as typeof fetch
 
+    state.subrequests = 0
     const response = await handleUltraGrantMail(
       { request: request({ token: 'admin-token' }), env: ENV },
-      { fetchImpl },
+      { fetchImpl: wrapped, sleep: async () => undefined },
     )
     expect(state.resend).toBe(0)
-    expect(state.released).toBe(1)
+    expect(state.grants[0]?.status).toBe('failed')
     expect(response.status).toBe(200)
   })
 
   it('skips legacy grants without sending mail', async () => {
-    const state: FetchState = {
-      claimed: 0, released: 0, completed: 0, resend: 0,
-      grantActive: true, resendOk: true, admin: true,
-      claimReason: 'skipped_legacy',
-    }
-    const response = await handleUltraGrantMail(
-      { request: request({ token: 'admin-token' }), env: ENV },
-      { fetchImpl: mockFetch(state) },
-    )
-    const body = (await response.json()) as { skipped: number; sent: number }
+    const state = baseState()
+    state.grants[0]!.status = 'skipped_legacy'
+    const response = await invoke(state)
+    const body = (await response.json()) as { skipped: number; sent: number; remaining: number }
     expect(response.status).toBe(200)
     expect(body.sent).toBe(0)
-    expect(body.skipped).toBe(1)
+    expect(body.remaining).toBe(0)
     expect(state.resend).toBe(0)
+  })
+
+  it('retries a 429 once and counts the retry as a subrequest', async () => {
+    const state = baseState({ resendStatuses: [429, 200] })
+    const response = await invoke(state)
+    expect(response.status).toBe(200)
+    expect(state.resend).toBe(2)
+    expect(state.sleeps).toEqual([1000])
+    expect(state.grants[0]?.status).toBe('sent')
+    expect(state.maxSubrequests).toBeLessThan(50)
+  })
+
+  it('sends a group of 20 exactly once across sequential batches', async () => {
+    const state = baseState({
+      grants: Array.from({ length: 20 }, (_, index) => ({
+        id: grantId(index + 1),
+        startsAt: STARTS,
+        endsAt: ENDS,
+        email: `member${index + 1}@example.test`,
+        active: true,
+        status: 'pending' as const,
+      })),
+    })
+
+    let remaining = 20
+    let calls = 0
+    while (remaining > 0 && calls < 10) {
+      const response = await invoke(state, { groupId: GROUP_ID })
+      const body = (await response.json()) as {
+        sent: number
+        remaining: number
+        email?: unknown
+      }
+      expect(response.status).toBe(200)
+      expect(body.email).toBeUndefined()
+      expect(JSON.stringify(body)).not.toContain('@')
+      expect(state.subrequests).toBeLessThan(50)
+      expect(state.subrequests).toBeLessThanOrEqual(
+        ULTRA_GRANT_MAIL_SUBREQUEST_BUDGET,
+      )
+      remaining = body.remaining
+      calls += 1
+    }
+
+    expect(calls).toBe(4)
+    expect(state.resend).toBe(20)
+    expect(new Set(state.resendKeys).size).toBe(20)
+    expect(state.grants.every((grant) => grant.status === 'sent')).toBe(true)
+
+    const again = await invoke(state, { groupId: GROUP_ID })
+    expect(again.status).toBe(200)
+    expect(state.resend).toBe(20)
+  })
+
+  it('keeps each invocation under 50 subrequests in the 429 worst case', async () => {
+    const state = baseState({
+      grants: Array.from({ length: 5 }, (_, index) => ({
+        id: grantId(index + 1),
+        startsAt: STARTS,
+        endsAt: ENDS,
+        email: `member${index + 1}@example.test`,
+        active: true,
+        status: 'pending' as const,
+      })),
+      resendStatuses: [429, 200, 429, 200, 429, 200, 429, 200, 429, 200],
+    })
+    const response = await invoke(state, { groupId: GROUP_ID })
+    expect(response.status).toBe(200)
+    expect(state.resend).toBe(10)
+    expect(state.subrequests).toBeLessThan(50)
+    // auth + admin + list + 5 * (claim + begin + 2 resend + complete) + final list
+    expect(state.subrequests).toBe(29)
+  })
+
+  it('retries after a mid-batch abort without sending a mail twice', async () => {
+    const state = baseState({
+      grants: Array.from({ length: 6 }, (_, index) => ({
+        id: grantId(index + 1),
+        startsAt: STARTS,
+        endsAt: ENDS,
+        email: `member${index + 1}@example.test`,
+        active: true,
+        status: 'pending' as const,
+      })),
+      resendStatuses: [200, 200, 500],
+    })
+
+    const first = await invoke(state, { groupId: GROUP_ID })
+    const firstBody = (await first.json()) as { sent: number; failed: number; remaining: number }
+    expect(first.status).toBe(502)
+    expect(firstBody.sent).toBe(4)
+    expect(firstBody.failed).toBe(1)
+    expect(firstBody.remaining).toBe(2)
+    expect(state.resend).toBe(5)
+
+    const second = await invoke(state, { groupId: GROUP_ID })
+    expect(second.status).toBe(200)
+    const third = await invoke(state, { groupId: GROUP_ID })
+    expect(third.status).toBe(200)
+    expect(state.grants.every((grant) => grant.status === 'sent')).toBe(true)
+    expect(new Set(state.resendKeys).size).toBe(6)
   })
 
   it('wraps the Pages entry with CORS', async () => {
@@ -311,5 +498,61 @@ describe('/api/ultra-grant-mail', () => {
       env: ENV,
     })
     expect(response.status).toBe(405)
+  })
+})
+
+describe('sendUltraGrantMail batch loop', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('calls the endpoint until remaining is 0', async () => {
+    const remainingQueue = [15, 10, 5, 0]
+    const fetchMock = vi.fn(async () => {
+      const remaining = remainingQueue.shift() ?? 0
+      return jsonResponse({
+        ok: true,
+        sent: 5,
+        skipped: 0,
+        failed: 0,
+        remaining,
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await sendUltraGrantMail({
+      mode: 'supabase',
+      accessToken: 'admin-token',
+      request: { groupId: GROUP_ID },
+    })
+    expect(result).toEqual({
+      ok: true,
+      sent: 20,
+      skipped: 0,
+      failed: 0,
+      remaining: 0,
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+
+  it('aborts when a batch makes no progress', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        ok: true,
+        sent: 0,
+        skipped: 0,
+        failed: 0,
+        remaining: 4,
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await sendUltraGrantMail({
+      mode: 'supabase',
+      accessToken: 'admin-token',
+      request: { groupId: GROUP_ID },
+    })
+    expect(result.ok).toBe(false)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })

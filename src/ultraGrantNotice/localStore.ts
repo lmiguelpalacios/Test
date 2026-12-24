@@ -1,5 +1,9 @@
 import { readDemoEntitlementGrants } from '../testGroups/localStore'
-import { noticeKey, pickPendingUltraNotice } from './resolve'
+import {
+  noticeKey,
+  pickPendingUltraNotice,
+  type UltraNoticeUnlock,
+} from './resolve'
 
 const SEEN_KEY = 'fibuflow.ultraGrantNoticeSeen'
 
@@ -47,24 +51,29 @@ export function writeDemoNoticeSeenKeys(keys: Iterable<string>): void {
   }
 }
 
-export function readDemoPendingUltraNotice(): { endsAt: string } | null {
+export function readDemoPendingUltraNotice(): {
+  endsAt: string
+  unlocks: UltraNoticeUnlock[]
+} | null {
+  const grants = readDemoEntitlementGrants()
   const pending = pickPendingUltraNotice(
-    readDemoEntitlementGrants(),
+    grants,
     readDemoNoticeSeenKeys(),
     null,
   )
-  return pending ? { endsAt: pending.endsAt } : null
+  if (!pending) return null
+  const unlocks: UltraNoticeUnlock[] = []
+  for (const grant of grants) {
+    if (!pending.keys.includes(noticeKey(grant))) continue
+    unlocks.push({ entitlementId: grant.id, grantStartsAt: grant.startsAt })
+  }
+  return { endsAt: pending.endsAt, unlocks }
 }
 
-export function markDemoUltraNoticeSeen(): void {
-  const grants = readDemoEntitlementGrants()
+export function markDemoUltraNoticeSeen(unlocks: UltraNoticeUnlock[]): void {
   const seen = readDemoNoticeSeenKeys()
-  const pending = pickPendingUltraNotice(grants, seen, null)
-  if (!pending) return
-  for (const key of pending.keys) seen.add(key)
-  // Also mark currently covered keys so a later grant with a new startsAt can show again.
-  for (const grant of grants) {
-    if (pending.keys.includes(noticeKey(grant))) seen.add(noticeKey(grant))
+  for (const unlock of unlocks) {
+    seen.add(`${unlock.entitlementId}:${unlock.grantStartsAt}`)
   }
   writeDemoNoticeSeenKeys(seen)
 }

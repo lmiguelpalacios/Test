@@ -18,7 +18,15 @@ export type UltraGrantMailHandlerDeps = {
   fetchImpl?: typeof fetch
   resendTimeoutMs?: number
   rpcTimeoutMs?: number
+  sleep?: (ms: number) => Promise<void>
 }
+
+/** Server-fixed batch. The client cannot raise this. */
+export const ULTRA_GRANT_MAIL_BATCH_SIZE = 5
+/** Stay under Cloudflare Free's 50 subrequests per invocation. */
+export const ULTRA_GRANT_MAIL_SUBREQUEST_BUDGET = 48
+const RESEND_MAX_ATTEMPTS = 2
+const RESEND_RETRY_WAIT_MS = 1_000
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -30,6 +38,11 @@ const MAX_BODY_BYTES = 4_096
 type MailBody = {
   userId?: unknown
   groupId?: unknown
+}
+
+type SubrequestBudget = {
+  used: number
+  limit: number
 }
 
 function germanError(code: string, error: string, status: number): Response {
@@ -82,12 +95,19 @@ async function readSmallJson(request: Request): Promise<MailBody | null> {
   }
 }
 
+function takeSubrequest(budget: SubrequestBudget): boolean {
+  if (budget.used >= budget.limit) return false
+  budget.used += 1
+  return true
+}
+
 async function requireCaller(options: {
   request: Request
   supabaseUrl: string
   supabaseAnonKey: string
   fetchImpl: typeof fetch
   timeoutMs: number
+  budget: SubrequestBudget
 }): Promise<{ id: string } | Response> {
   const header = options.request.headers.get('Authorization')
   if (!header?.startsWith('Bearer ')) {
@@ -96,6 +116,14 @@ async function requireCaller(options: {
   const token = header.slice('Bearer '.length).trim()
   if (!token) {
     return germanError('missing_bearer', 'Anmeldung erforderlich.', 401)
+  }
+
+  if (!takeSubrequest(options.budget)) {
+    return germanError(
+      'subrequest_budget',
+      'E-Mail-Versand ist derzeit nicht verfügbar.',
+      503,
+    )
   }
 
   const controller = new AbortController()
@@ -144,8 +172,12 @@ async function restJson(options: {
   url: string
   serviceRoleKey: string
   timeoutMs: number
+  budget: SubrequestBudget
   init?: RequestInit
 }): Promise<{ ok: boolean; status: number; body: unknown }> {
+  if (!takeSubrequest(options.budget)) {
+    return { ok: false, status: 0, body: null }
+  }
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), options.timeoutMs)
   try {
@@ -179,6 +211,7 @@ async function rpc(
     supabaseUrl: string
     serviceRoleKey: string
     timeoutMs: number
+    budget: SubrequestBudget
   },
   fn: string,
   args: Record<string, unknown>,
@@ -188,6 +221,7 @@ async function rpc(
     url: `${options.supabaseUrl}/rest/v1/rpc/${fn}`,
     serviceRoleKey: options.serviceRoleKey,
     timeoutMs: options.timeoutMs,
+    budget: options.budget,
     init: {
       method: 'POST',
       headers: { Prefer: 'return=representation' },
@@ -205,6 +239,7 @@ async function isPlatformAdmin(options: {
   supabaseUrl: string
   serviceRoleKey: string
   timeoutMs: number
+  budget: SubrequestBudget
   userId: string
 }): Promise<boolean | null> {
   const result = await restJson({
@@ -212,84 +247,62 @@ async function isPlatformAdmin(options: {
     url: `${options.supabaseUrl}/rest/v1/platform_admins?user_id=eq.${encodeURIComponent(options.userId)}&select=user_id`,
     serviceRoleKey: options.serviceRoleKey,
     timeoutMs: options.timeoutMs,
+    budget: options.budget,
     init: { method: 'GET' },
   })
   if (!result.ok || !Array.isArray(result.body)) return null
   return result.body.length > 0
 }
 
-type EntitlementRow = {
-  id: string
-  user_id: string
-  starts_at: string
-  ends_at: string | null
-  source: string
-  source_ref: string | null
-  revoked_at: string | null
+type OpenMailBatch = {
+  ids: string[]
+  remaining: number
 }
 
-async function listTargetGrants(options: {
+async function listOpenMails(options: {
   fetchImpl: typeof fetch
   supabaseUrl: string
   serviceRoleKey: string
   timeoutMs: number
+  budget: SubrequestBudget
   userId: string | null
   groupId: string | null
-}): Promise<EntitlementRow[] | null> {
-  const filters = [
-    'plan_id=eq.ultra',
-    'revoked_at=is.null',
-    'select=id,user_id,starts_at,ends_at,source,source_ref,revoked_at',
-  ]
-  if (options.groupId && options.userId) {
-    filters.push('source=eq.test_group')
-    filters.push(`source_ref=eq.${encodeURIComponent(options.groupId)}`)
-    filters.push(`user_id=eq.${encodeURIComponent(options.userId)}`)
-  } else if (options.groupId) {
-    filters.push('source=eq.test_group')
-    filters.push(`source_ref=eq.${encodeURIComponent(options.groupId)}`)
-  } else if (options.userId) {
-    filters.push('source=eq.admin_grant')
-    filters.push(`user_id=eq.${encodeURIComponent(options.userId)}`)
-  } else {
-    return []
+}): Promise<OpenMailBatch | null> {
+  const listed = await rpc(
+    {
+      fetchImpl: options.fetchImpl,
+      supabaseUrl: options.supabaseUrl,
+      serviceRoleKey: options.serviceRoleKey,
+      timeoutMs: options.timeoutMs,
+      budget: options.budget,
+    },
+    'list_open_ultra_grant_mails',
+    {
+      p_user_id: options.userId,
+      p_group_id: options.groupId,
+    },
+  )
+  if (!listed || listed.ok !== true || !Array.isArray(listed.ids)) return null
+  const ids: string[] = []
+  for (const item of listed.ids) {
+    if (typeof item === 'string' && UUID_RE.test(item)) ids.push(item.toLowerCase())
   }
-
-  const result = await restJson({
-    fetchImpl: options.fetchImpl,
-    url: `${options.supabaseUrl}/rest/v1/user_entitlements?${filters.join('&')}`,
-    serviceRoleKey: options.serviceRoleKey,
-    timeoutMs: options.timeoutMs,
-    init: { method: 'GET' },
-  })
-  if (!result.ok || !Array.isArray(result.body)) return null
-  const rows: EntitlementRow[] = []
-  for (const item of result.body) {
-    if (!item || typeof item !== 'object') continue
-    const row = item as Record<string, unknown>
-    if (typeof row.id !== 'string' || typeof row.user_id !== 'string') continue
-    if (typeof row.starts_at !== 'string') continue
-    rows.push({
-      id: row.id,
-      user_id: row.user_id,
-      starts_at: row.starts_at,
-      ends_at: typeof row.ends_at === 'string' ? row.ends_at : null,
-      source: typeof row.source === 'string' ? row.source : '',
-      source_ref: typeof row.source_ref === 'string' ? row.source_ref : null,
-      revoked_at: typeof row.revoked_at === 'string' ? row.revoked_at : null,
-    })
+  const remaining =
+    typeof listed.remaining === 'number' && Number.isFinite(listed.remaining)
+      ? Math.max(0, Math.floor(listed.remaining))
+      : ids.length
+  return {
+    ids: ids.slice(0, ULTRA_GRANT_MAIL_BATCH_SIZE),
+    remaining,
   }
-  return rows
 }
 
-function grantIsCurrentlyActive(row: EntitlementRow, nowMs: number): boolean {
-  if (row.revoked_at) return false
-  const starts = Date.parse(row.starts_at)
-  if (Number.isNaN(starts) || starts > nowMs) return false
-  if (!row.ends_at) return true
-  const ends = Date.parse(row.ends_at)
-  if (Number.isNaN(ends)) return false
-  return ends > nowMs
+function retryWaitMs(response: Response): number {
+  const raw = response.headers.get('Retry-After')
+  if (!raw) return RESEND_RETRY_WAIT_MS
+  const seconds = Number(raw)
+  if (!Number.isFinite(seconds) || seconds < 0) return RESEND_RETRY_WAIT_MS
+  return Math.min(Math.max(seconds * 1000, 0), RESEND_RETRY_WAIT_MS)
 }
 
 async function sendResendMail(options: {
@@ -299,32 +312,59 @@ async function sendResendMail(options: {
   endsAt: string
   idempotencyKey: string
   timeoutMs: number
+  budget: SubrequestBudget
+  sleep: (ms: number) => Promise<void>
 }): Promise<boolean> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs)
-  try {
-    const response = await options.fetchImpl('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${options.apiKey}`,
-        'Content-Type': 'application/json',
-        'Idempotency-Key': options.idempotencyKey,
-      },
-      body: JSON.stringify({
-        from: ULTRA_GRANT_MAIL_FROM,
-        to: [options.to],
-        subject: ULTRA_GRANT_MAIL_SUBJECT,
-        text: buildUltraGrantMailText(options.endsAt),
-        html: buildUltraGrantMailHtml(options.endsAt),
-      }),
-      signal: controller.signal,
-    })
-    return response.ok
-  } catch {
-    return false
-  } finally {
-    clearTimeout(timer)
+  for (let attempt = 1; attempt <= RESEND_MAX_ATTEMPTS; attempt += 1) {
+    if (!takeSubrequest(options.budget)) return false
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), options.timeoutMs)
+    try {
+      const response = await options.fetchImpl('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${options.apiKey}`,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': options.idempotencyKey,
+        },
+        body: JSON.stringify({
+          from: ULTRA_GRANT_MAIL_FROM,
+          to: [options.to],
+          subject: ULTRA_GRANT_MAIL_SUBJECT,
+          text: buildUltraGrantMailText(options.endsAt),
+          html: buildUltraGrantMailHtml(options.endsAt),
+        }),
+        signal: controller.signal,
+      })
+      if (response.ok) return true
+      if (response.status === 429 && attempt < RESEND_MAX_ATTEMPTS) {
+        await options.sleep(retryWaitMs(response))
+        continue
+      }
+      return false
+    } catch {
+      return false
+    } finally {
+      clearTimeout(timer)
+    }
   }
+  return false
+}
+
+function mailResult(options: {
+  sent: number
+  skipped: number
+  failed: number
+  remaining: number
+}): Response {
+  const ok = options.failed === 0
+  return json({
+    ok,
+    sent: options.sent,
+    skipped: options.skipped,
+    failed: options.failed,
+    remaining: options.remaining,
+  }, { status: ok ? 200 : 502 })
 }
 
 export async function handleUltraGrantMail(
@@ -335,6 +375,13 @@ export async function handleUltraGrantMail(
     deps.fetchImpl ?? ((input, init) => fetch(input, init))
   const rpcTimeoutMs = deps.rpcTimeoutMs ?? DEFAULT_RPC_TIMEOUT_MS
   const resendTimeoutMs = deps.resendTimeoutMs ?? DEFAULT_RESEND_TIMEOUT_MS
+  const sleep =
+    deps.sleep ??
+    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+  const budget: SubrequestBudget = {
+    used: 0,
+    limit: ULTRA_GRANT_MAIL_SUBREQUEST_BUDGET,
+  }
 
   if (!originAllowed(context.request, context.env)) {
     return germanError('forbidden_origin', 'Anfrage abgelehnt.', 403)
@@ -360,6 +407,7 @@ export async function handleUltraGrantMail(
     supabaseAnonKey,
     fetchImpl,
     timeoutMs: rpcTimeoutMs,
+    budget,
   })
   if (user instanceof Response) return user
 
@@ -368,6 +416,7 @@ export async function handleUltraGrantMail(
     supabaseUrl,
     serviceRoleKey,
     timeoutMs: rpcTimeoutMs,
+    budget,
     userId: user.id,
   })
   if (admin === null) {
@@ -405,15 +454,20 @@ export async function handleUltraGrantMail(
     return germanError('invalid_args', 'Eingabe ungültig.', 400)
   }
 
-  const grants = await listTargetGrants({
+  const rpcOptions = {
     fetchImpl,
     supabaseUrl,
     serviceRoleKey,
     timeoutMs: rpcTimeoutMs,
+    budget,
+  }
+
+  const open = await listOpenMails({
+    ...rpcOptions,
     userId,
     groupId,
   })
-  if (!grants) {
+  if (!open) {
     return germanError(
       'lookup_unavailable',
       'E-Mail-Versand ist derzeit nicht verfügbar.',
@@ -421,27 +475,17 @@ export async function handleUltraGrantMail(
     )
   }
 
-  const nowMs = Date.now()
-  const active = grants.filter((row) => grantIsCurrentlyActive(row, nowMs))
-  if (active.length === 0) {
-    return germanError('not_found', 'Keine aktive Ultra-Freischaltung gefunden.', 404)
-  }
-
   let sent = 0
   let skipped = 0
   let failed = 0
 
-  for (const grant of active) {
-    const claimed = await rpc(
-      {
-        fetchImpl,
-        supabaseUrl,
-        serviceRoleKey,
-        timeoutMs: rpcTimeoutMs,
-      },
-      'claim_ultra_grant_mail',
-      { p_entitlement_id: grant.id },
-    )
+  for (const entitlementId of open.ids) {
+    // Worst case for one recipient: claim, begin, two Resend attempts, release.
+    if (budget.used + 5 > budget.limit) break
+
+    const claimed = await rpc(rpcOptions, 'claim_ultra_grant_mail', {
+      p_entitlement_id: entitlementId,
+    })
     if (!claimed) {
       failed += 1
       continue
@@ -462,44 +506,28 @@ export async function handleUltraGrantMail(
       continue
     }
 
-    const entitlementId =
-      typeof claimed.entitlement_id === 'string' ? claimed.entitlement_id : grant.id
     const startsAt =
-      typeof claimed.grant_starts_at === 'string'
-        ? claimed.grant_starts_at
-        : grant.starts_at
-    const endsAt =
-      typeof claimed.ends_at === 'string' ? claimed.ends_at : grant.ends_at
-    const recipient = typeof claimed.email === 'string' ? claimed.email.trim() : ''
+      typeof claimed.grant_starts_at === 'string' ? claimed.grant_starts_at : ''
+    if (!startsAt) {
+      failed += 1
+      continue
+    }
 
-    const peek = await rpc(
-      {
-        fetchImpl,
-        supabaseUrl,
-        serviceRoleKey,
-        timeoutMs: rpcTimeoutMs,
-      },
-      'peek_ultra_grant_mail_active',
-      {
+    // Last check is atomic. No DB lock is held across the Resend HTTP call.
+    // If revoke happens only after this transition to sending, the mail counts
+    // as already sent.
+    const begun = await rpc(rpcOptions, 'begin_ultra_grant_mail_send', {
+      p_entitlement_id: entitlementId,
+      p_grant_starts_at: startsAt,
+    })
+    const endsAt = typeof begun?.ends_at === 'string' ? begun.ends_at : ''
+    const recipient = typeof begun?.email === 'string' ? begun.email.trim() : ''
+    if (!begun || begun.ok !== true || !endsAt || !recipient) {
+      await rpc(rpcOptions, 'release_ultra_grant_mail', {
         p_entitlement_id: entitlementId,
         p_grant_starts_at: startsAt,
-      },
-    )
-    if (!peek || peek.active !== true || !endsAt || !recipient) {
-      await rpc(
-        {
-          fetchImpl,
-          supabaseUrl,
-          serviceRoleKey,
-          timeoutMs: rpcTimeoutMs,
-        },
-        'release_ultra_grant_mail',
-        {
-          p_entitlement_id: entitlementId,
-          p_grant_starts_at: startsAt,
-        },
-      )
-      if (!peek || peek.active !== true) {
+      })
+      if (!begun || begun.active !== true || begun.reason === 'not_active' || begun.reason === 'stale_unlock') {
         skipped += 1
       } else {
         failed += 1
@@ -514,38 +542,22 @@ export async function handleUltraGrantMail(
       endsAt,
       idempotencyKey: `ultra-grant-mail:${entitlementId}:${startsAt}`,
       timeoutMs: resendTimeoutMs,
+      budget,
+      sleep,
     })
     if (!mailed) {
-      await rpc(
-        {
-          fetchImpl,
-          supabaseUrl,
-          serviceRoleKey,
-          timeoutMs: rpcTimeoutMs,
-        },
-        'release_ultra_grant_mail',
-        {
-          p_entitlement_id: entitlementId,
-          p_grant_starts_at: startsAt,
-        },
-      )
+      await rpc(rpcOptions, 'release_ultra_grant_mail', {
+        p_entitlement_id: entitlementId,
+        p_grant_starts_at: startsAt,
+      })
       failed += 1
       continue
     }
 
-    const completed = await rpc(
-      {
-        fetchImpl,
-        supabaseUrl,
-        serviceRoleKey,
-        timeoutMs: rpcTimeoutMs,
-      },
-      'complete_ultra_grant_mail',
-      {
-        p_entitlement_id: entitlementId,
-        p_grant_starts_at: startsAt,
-      },
-    )
+    const completed = await rpc(rpcOptions, 'complete_ultra_grant_mail', {
+      p_entitlement_id: entitlementId,
+      p_grant_starts_at: startsAt,
+    })
     if (!completed || completed.ok !== true) {
       // Mail left Resend; retry with the same Idempotency-Key is safe.
       failed += 1
@@ -554,10 +566,12 @@ export async function handleUltraGrantMail(
     sent += 1
   }
 
-  return json({
-    ok: failed === 0,
-    sent,
-    skipped,
-    failed,
-  }, { status: failed === 0 ? 200 : 502 })
+  const after = await listOpenMails({
+    ...rpcOptions,
+    userId,
+    groupId,
+  })
+  const remaining = after ? after.remaining : Math.max(open.remaining - sent, 0)
+
+  return mailResult({ sent, skipped, failed, remaining })
 }

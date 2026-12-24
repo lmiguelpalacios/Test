@@ -2,6 +2,11 @@ import { isEntitlementActive } from '../entitlements/resolve'
 import type { EntitlementGrant, EntitlementSource } from '../entitlements/types'
 import { formatBerlinDate } from './dates'
 
+export type UltraNoticeUnlock = {
+  entitlementId: string
+  grantStartsAt: string
+}
+
 const NOTICE_SOURCES: ReadonlySet<EntitlementSource> = new Set([
   'test_group',
   'admin_grant',
