@@ -35,6 +35,7 @@ import {
   type TestGroup,
   type TestGroupMember,
 } from '../testGroups'
+import { sendUltraGrantMail } from '../ultraGrantNotice'
 
 function formatDeDate(iso: string | null): string {
   if (!iso) return '—'
@@ -59,7 +60,7 @@ function adminUltraStatusLabel(status: AdminUltraGrant['status']): string {
 }
 
 export function TestgruppenPage() {
-  const { mode, user } = useAuth()
+  const { mode, user, session } = useAuth()
   const { refresh: refreshEntitlements } = useEntitlement()
 
   const [allowed, setAllowed] = useState(mode === 'local')
@@ -79,6 +80,9 @@ export function TestgruppenPage() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [mailRetry, setMailRetry] = useState<
+    { userId?: string; groupId?: string } | null
+  >(null)
 
   const selected = useMemo(
     () => groups.find((item) => item.id === selectedId) ?? null,
@@ -90,6 +94,26 @@ export function TestgruppenPage() {
     : null
 
   const ultraMemberCount = members.filter((item) => item.grantUltra).length
+
+  async function notifyUnlockMail(request: { userId?: string; groupId?: string }) {
+    if (mode !== 'supabase') return
+    const mail = await sendUltraGrantMail({
+      mode,
+      accessToken: session?.access_token ?? null,
+      request:
+        request.groupId && request.userId
+          ? { groupId: request.groupId, userId: request.userId }
+          : request.groupId
+            ? { groupId: request.groupId }
+            : { userId: request.userId! },
+    })
+    if (!mail.ok) {
+      setMailRetry(request)
+      setError(mail.message)
+      return
+    }
+    setMailRetry(null)
+  }
 
   const reloadIndividuals = useCallback(async () => {
     const next = await listAdminUltraGrants({ mode })
@@ -248,6 +272,9 @@ export function TestgruppenPage() {
           ? 'Mitglied per E-Mail zugewiesen (mit Ultra).'
           : 'Mitglied per E-Mail zugewiesen (ohne Ultra).',
       )
+      if (result.ultraGranted && result.userId && selectedStatus === 'active') {
+        await notifyUnlockMail({ groupId: selectedId, userId: result.userId })
+      }
       await refreshMembers()
       await refreshEntitlements()
     } finally {
@@ -277,6 +304,9 @@ export function TestgruppenPage() {
           ? 'Mitglied zugewiesen (mit Ultra).'
           : 'Mitglied zugewiesen (ohne Ultra).',
       )
+      if (result.ultraGranted && selectedStatus === 'active') {
+        await notifyUnlockMail({ groupId: selectedId, userId: result.userId })
+      }
       await refreshMembers()
       await refreshEntitlements()
     } finally {
@@ -305,6 +335,9 @@ export function TestgruppenPage() {
           ? 'Ultra für dieses Gruppenmitglied aktiviert. Andere Quellen bleiben unberührt.'
           : 'Gruppen-Ultra für dieses Mitglied widerrufen. Andere Quellen bleiben unberührt.',
       )
+      if (result.ultraGranted && selectedStatus === 'active') {
+        await notifyUnlockMail({ groupId: selectedId, userId })
+      }
       await refreshMembers()
       await refreshEntitlements()
     } finally {
@@ -349,6 +382,7 @@ export function TestgruppenPage() {
       setMessage(
         `Ultra aktiviert für ${result.result.membersGranted} Mitglied(er) bis ${formatDeDate(result.result.ultraEndsAt)} (Europe/Berlin). Nicht über Stripe.`,
       )
+      await notifyUnlockMail({ groupId: selectedId })
       await reload()
       await refreshMembers()
       await refreshEntitlements()
@@ -378,6 +412,9 @@ export function TestgruppenPage() {
           ? 'Dieses Konto hat bereits eine aktive individuelle Ultra-Freischaltung. Die Laufzeit wurde nicht verlängert.'
           : `Individuelle Ultra-Freischaltung für ${TEST_GROUP_ULTRA_MONTHS} Monate gesetzt.`,
       )
+      if (!result.alreadyActive && result.userId) {
+        await notifyUnlockMail({ userId: result.userId })
+      }
       await reloadIndividuals()
       await refreshEntitlements()
     } finally {
@@ -404,6 +441,9 @@ export function TestgruppenPage() {
           ? 'Dieses Konto hat bereits eine aktive individuelle Ultra-Freischaltung. Die Laufzeit wurde nicht verlängert.'
           : `Individuelle Ultra-Freischaltung für ${TEST_GROUP_ULTRA_MONTHS} Monate gesetzt.`,
       )
+      if (!result.alreadyActive) {
+        await notifyUnlockMail({ userId: result.userId })
+      }
       await reloadIndividuals()
       await refreshEntitlements()
     } finally {
@@ -820,6 +860,20 @@ export function TestgruppenPage() {
           <p className="auth-info" role="status">
             {message}
           </p>
+        ) : null}
+        {mailRetry ? (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              setError(null)
+              void notifyUnlockMail(mailRetry).finally(() => setBusy(false))
+            }}
+          >
+            E-Mail erneut senden
+          </button>
         ) : null}
 
         <p className="panel-meta">

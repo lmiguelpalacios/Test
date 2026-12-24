@@ -22,4 +22,9 @@ describe('/plaene Kundentexte', () => {
       expect(point.length).toBeGreaterThan(0)
     }
   })
+
+  it('zeigt das Ultra-Endedatum für Testgruppen- und Admin-Freischaltungen', () => {
+    expect(plaeneSource).toContain('Ultra aktiv bis')
+    expect(plaeneSource).toContain('resolvePlaeneUltraEndDate')
+  })
 })

@@ -23,6 +23,8 @@
     "../src/schoolContact/rules.ts",
     "../src/schoolContact/types.ts",
     "../src/feedback/rules.ts",
-    "../src/feedback/types.ts"
+    "../src/feedback/types.ts",
+    "../src/ultraGrantNotice/copy.ts",
+    "../src/ultraGrantNotice/dates.ts"
   ]
 }

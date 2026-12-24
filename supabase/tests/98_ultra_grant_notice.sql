@@ -1,0 +1,522 @@
+-- Isolated local tests for Ultra grant notice + mail claim.
+-- Never against nordlicht-handels / TrueFuel / production.
+
+drop table if exists public.ultra_grant_notice_test_results;
+create table public.ultra_grant_notice_test_results (
+  seq serial primary key,
+  case_id text not null,
+  ok boolean not null,
+  detail text not null
+);
+
+create or replace function public.ultra_grant_notice_expect(
+  p_case text,
+  p_ok boolean,
+  p_detail text
+)
+returns void
+language sql
+as $$
+  insert into public.ultra_grant_notice_test_results (case_id, ok, detail)
+  values (p_case, p_ok, p_detail);
+$$;
+
+grant select, insert on table public.ultra_grant_notice_test_results to anon, authenticated, service_role;
+grant usage, select on sequence public.ultra_grant_notice_test_results_seq_seq to anon, authenticated, service_role;
+grant execute on function public.ultra_grant_notice_expect(text, boolean, text) to anon, authenticated, service_role;
+
+truncate auth.users cascade;
+delete from public.organizations;
+delete from public.ultra_grant_notices;
+
+insert into auth.users (id, email) values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1', 'org-owner@example.test'),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', 'platform-admin@example.test'),
+  ('cccccccc-cccc-cccc-cccc-ccccccccccc1', 'learner@example.test'),
+  ('dddddddd-dddd-dddd-dddd-ddddddddddd1', 'other-user@example.test'),
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1', 'peer@example.test');
+
+insert into public.profiles (id, display_name)
+select id, split_part(email, '@', 1) from auth.users
+on conflict (id) do nothing;
+
+insert into public.platform_admins (user_id, note)
+values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', 'local test operator')
+on conflict (user_id) do nothing;
+
+-- Privileges
+do $$
+declare
+  v_fn text;
+  v_has boolean;
+  v_config text[];
+  v_user_fns text[] := array[
+    'public.get_pending_ultra_grant_notice()',
+    'public.mark_ultra_grant_notices_seen()'
+  ];
+  v_service_fns text[] := array[
+    'public.claim_ultra_grant_mail(uuid)',
+    'public.complete_ultra_grant_mail(uuid, timestamp with time zone)',
+    'public.release_ultra_grant_mail(uuid, timestamp with time zone)',
+    'public.peek_ultra_grant_mail_active(uuid, timestamp with time zone)'
+  ];
+  v_locked_fns text[] := array[
+    'public._ultra_grant_notice_lock(uuid, timestamp with time zone)',
+    'public._ensure_ultra_grant_notice_row(uuid, timestamp with time zone, uuid)'
+  ];
+begin
+  foreach v_fn in array v_user_fns loop
+    v_has := has_function_privilege('anon', v_fn, 'EXECUTE');
+    perform public.ultra_grant_notice_expect(
+      format('anon_no_execute_%s', replace(v_fn, 'public.', '')),
+      v_has is not true,
+      format('anon EXECUTE on %s = %s', v_fn, v_has)
+    );
+    v_has := has_function_privilege('authenticated', v_fn, 'EXECUTE');
+    perform public.ultra_grant_notice_expect(
+      format('authenticated_execute_%s', replace(v_fn, 'public.', '')),
+      v_has is true,
+      format('authenticated EXECUTE on %s = %s', v_fn, v_has)
+    );
+    select p.proconfig into v_config
+    from pg_proc p
+    where p.oid = v_fn::regprocedure;
+    perform public.ultra_grant_notice_expect(
+      format('search_path_%s', replace(v_fn, 'public.', '')),
+      coalesce(v_config, array[]::text[]) @> array['search_path=public, pg_temp'],
+      format('%s proconfig = %s', v_fn, v_config)
+    );
+  end loop;
+
+  foreach v_fn in array v_service_fns loop
+    v_has := has_function_privilege('anon', v_fn, 'EXECUTE')
+      or has_function_privilege('authenticated', v_fn, 'EXECUTE');
+    perform public.ultra_grant_notice_expect(
+      format('client_locked_%s', replace(v_fn, 'public.', '')),
+      v_has is not true,
+      format('anon/authenticated EXECUTE on %s', v_fn)
+    );
+    v_has := has_function_privilege('service_role', v_fn, 'EXECUTE');
+    perform public.ultra_grant_notice_expect(
+      format('service_execute_%s', replace(v_fn, 'public.', '')),
+      v_has is true,
+      format('service_role EXECUTE on %s = %s', v_fn, v_has)
+    );
+    select p.proconfig into v_config
+    from pg_proc p
+    where p.oid = v_fn::regprocedure;
+    perform public.ultra_grant_notice_expect(
+      format('search_path_%s', replace(v_fn, 'public.', '')),
+      coalesce(v_config, array[]::text[]) @> array['search_path=public, pg_temp'],
+      format('%s proconfig = %s', v_fn, v_config)
+    );
+  end loop;
+
+  foreach v_fn in array v_locked_fns loop
+    v_has := has_function_privilege('anon', v_fn, 'EXECUTE')
+      or has_function_privilege('authenticated', v_fn, 'EXECUTE')
+      or has_function_privilege('service_role', v_fn, 'EXECUTE');
+    perform public.ultra_grant_notice_expect(
+      format('locked_%s', replace(v_fn, 'public.', '')),
+      v_has is not true,
+      format('client/service EXECUTE on %s', v_fn)
+    );
+  end loop;
+
+  v_has := has_table_privilege('anon', 'public.ultra_grant_notices', 'SELECT')
+    or has_table_privilege('anon', 'public.ultra_grant_notices', 'INSERT')
+    or has_table_privilege('anon', 'public.ultra_grant_notices', 'UPDATE');
+  perform public.ultra_grant_notice_expect(
+    'anon_no_table_access',
+    v_has is not true,
+    format('anon table privilege = %s', v_has)
+  );
+
+  v_has := has_table_privilege('authenticated', 'public.ultra_grant_notices', 'INSERT')
+    or has_table_privilege('authenticated', 'public.ultra_grant_notices', 'UPDATE')
+    or has_table_privilege('authenticated', 'public.ultra_grant_notices', 'DELETE');
+  perform public.ultra_grant_notice_expect(
+    'authenticated_no_table_write',
+    v_has is not true,
+    format('authenticated write = %s', v_has)
+  );
+
+  v_has := has_table_privilege('authenticated', 'public.user_entitlements', 'UPDATE');
+  perform public.ultra_grant_notice_expect(
+    'authenticated_no_entitlements_update',
+    v_has is not true,
+    format('authenticated UPDATE user_entitlements = %s', v_has)
+  );
+end;
+$$;
+
+-- Role denials
+do $$
+declare
+  v_denied boolean;
+begin
+  perform set_config('request.jwt.claim.sub', '', true);
+  set role anon;
+  v_denied := false;
+  begin
+    perform public.get_pending_ultra_grant_notice();
+  exception
+    when insufficient_privilege then v_denied := true;
+    when others then v_denied := sqlstate = '42501';
+  end;
+  perform public.ultra_grant_notice_expect(
+    'anon_cannot_get_notice', v_denied, format('denied=%s', v_denied)
+  );
+  reset role;
+
+  perform set_config('request.jwt.claim.sub', 'cccccccc-cccc-cccc-cccc-ccccccccccc1', true);
+  set role authenticated;
+  v_denied := false;
+  begin
+    perform public.claim_ultra_grant_mail('00000000-0000-0000-0000-000000000001');
+  exception
+    when insufficient_privilege then v_denied := true;
+    when others then v_denied := sqlstate = '42501';
+  end;
+  perform public.ultra_grant_notice_expect(
+    'authenticated_cannot_claim_mail', v_denied, format('denied=%s', v_denied)
+  );
+  reset role;
+end;
+$$;
+
+-- Seed: one active admin_grant + one stripe Ultra + one expired admin_grant peer
+do $$
+declare
+  v_learner uuid := 'cccccccc-cccc-cccc-cccc-ccccccccccc1';
+  v_other uuid := 'dddddddd-dddd-dddd-dddd-ddddddddddd1';
+  v_peer uuid := 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1';
+  v_admin_id uuid;
+  v_peer_id uuid;
+  v_stripe_id uuid;
+  v_pending jsonb;
+  v_marked jsonb;
+  v_claim jsonb;
+  v_second jsonb;
+  v_starts timestamptz;
+  v_denied boolean;
+  v_count int;
+begin
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    v_learner, null, 'ultra', 'admin_grant', v_learner::text,
+    now() - interval '1 day', now() + interval '80 days'
+  ) returning id, starts_at into v_admin_id, v_starts;
+
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    v_learner, null, 'ultra', 'stripe', 'sub_test',
+    now() - interval '1 day', now() + interval '20 days'
+  ) returning id into v_stripe_id;
+
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    v_peer, null, 'ultra', 'admin_grant', v_peer::text,
+    now() - interval '10 days', now() + interval '10 days'
+  ) returning id into v_peer_id;
+
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at, revoked_at
+  ) values (
+    v_other, null, 'ultra', 'admin_grant', v_other::text,
+    now() - interval '10 days', now() + interval '10 days', now()
+  );
+
+  -- Learner sees own pending notice (stripe row ignored)
+  perform set_config('request.jwt.claim.sub', v_learner::text, true);
+  set role authenticated;
+  v_pending := public.get_pending_ultra_grant_notice();
+  perform public.ultra_grant_notice_expect(
+    'learner_pending_notice',
+    (v_pending->>'show')::boolean is true and v_pending->>'ends_at' is not null,
+    v_pending::text
+  );
+
+  -- Other user cannot see learner notice
+  reset role;
+  perform set_config('request.jwt.claim.sub', v_other::text, true);
+  set role authenticated;
+  v_pending := public.get_pending_ultra_grant_notice();
+  perform public.ultra_grant_notice_expect(
+    'revoked_grant_hides_notice',
+    (v_pending->>'show')::boolean is not true,
+    v_pending::text
+  );
+
+  -- Mark own grants seen
+  reset role;
+  perform set_config('request.jwt.claim.sub', v_learner::text, true);
+  set role authenticated;
+  v_marked := public.mark_ultra_grant_notices_seen();
+  v_pending := public.get_pending_ultra_grant_notice();
+  perform public.ultra_grant_notice_expect(
+    'mark_own_notice_seen',
+    (v_marked->>'ok')::boolean is true
+      and (v_marked->>'marked')::int >= 1
+      and (v_pending->>'show')::boolean is not true,
+    format('marked=%s pending=%s', v_marked, v_pending)
+  );
+
+  -- Learner cannot mark peer rows via table update
+  v_denied := false;
+  begin
+    update public.ultra_grant_notices
+    set notice_seen_at = now()
+    where user_id = v_peer;
+  exception
+    when insufficient_privilege then v_denied := true;
+    when others then v_denied := sqlstate = '42501';
+  end;
+  reset role;
+  select count(*) into v_count
+  from public.ultra_grant_notices
+  where user_id = v_peer and notice_seen_at is not null;
+  perform public.ultra_grant_notice_expect(
+    'learner_cannot_mark_foreign_notice',
+    v_denied is true and v_count = 0,
+    format('denied=%s peer_seen=%s', v_denied, v_count)
+  );
+
+  -- RLS: learner cannot select peer notice rows
+  perform set_config('request.jwt.claim.sub', v_learner::text, true);
+  set role authenticated;
+  select count(*) into v_count
+  from public.ultra_grant_notices
+  where user_id = v_peer;
+  perform public.ultra_grant_notice_expect(
+    'rls_hides_foreign_notice_rows',
+    v_count = 0,
+    format('visible_peer_rows=%s', v_count)
+  );
+  reset role;
+
+  -- Claim mail for peer grant
+  set role service_role;
+  v_claim := public.claim_ultra_grant_mail(v_peer_id);
+  perform public.ultra_grant_notice_expect(
+    'claim_returns_db_email_and_end',
+    (v_claim->>'ok')::boolean is true
+      and v_claim->>'email' = 'peer@example.test'
+      and v_claim->>'ends_at' is not null
+      and v_claim->>'user_id' = v_peer::text,
+    v_claim::text
+  );
+
+  v_second := public.claim_ultra_grant_mail(v_peer_id);
+  perform public.ultra_grant_notice_expect(
+    'double_claim_in_flight',
+    (v_second->>'ok')::boolean is not true
+      and v_second->>'reason' = 'in_flight',
+    v_second::text
+  );
+
+  -- Stripe grant is out of scope
+  v_second := public.claim_ultra_grant_mail(v_stripe_id);
+  perform public.ultra_grant_notice_expect(
+    'stripe_grant_out_of_scope',
+    (v_second->>'ok')::boolean is not true
+      and v_second->>'reason' = 'out_of_scope',
+    v_second::text
+  );
+
+  -- Failed send releases claim
+  perform public.release_ultra_grant_mail(
+    v_peer_id, (v_claim->>'grant_starts_at')::timestamptz
+  );
+  v_second := public.claim_ultra_grant_mail(v_peer_id);
+  perform public.ultra_grant_notice_expect(
+    'release_allows_retry_claim',
+    (v_second->>'ok')::boolean is true,
+    v_second::text
+  );
+
+  perform public.complete_ultra_grant_mail(
+    v_peer_id, (v_second->>'grant_starts_at')::timestamptz
+  );
+  v_claim := public.claim_ultra_grant_mail(v_peer_id);
+  perform public.ultra_grant_notice_expect(
+    'sent_claim_is_idempotent',
+    (v_claim->>'ok')::boolean is not true
+      and v_claim->>'reason' = 'already_sent',
+    v_claim::text
+  );
+  reset role;
+end;
+$$;
+
+-- Legacy skip: a row marked skipped_legacy cannot be claimed
+do $$
+declare
+  v_id uuid;
+  v_claim jsonb;
+begin
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1',
+    null, 'ultra', 'test_group', 'legacy-group',
+    now() - interval '2 days', now() + interval '40 days'
+  ) returning id into v_id;
+
+  insert into public.ultra_grant_notices (
+    entitlement_id, grant_starts_at, user_id, mail_status
+  )
+  select e.id, e.starts_at, e.user_id, 'skipped_legacy'
+  from public.user_entitlements e
+  where e.id = v_id;
+
+  set role service_role;
+  v_claim := public.claim_ultra_grant_mail(v_id);
+  perform public.ultra_grant_notice_expect(
+    'legacy_grant_skipped',
+    (v_claim->>'ok')::boolean is not true
+      and v_claim->>'reason' = 'skipped_legacy',
+    v_claim::text
+  );
+  reset role;
+end;
+$$;
+
+-- Revoke before send: peek reports inactive after revoke
+do $$
+declare
+  v_id uuid;
+  v_claim jsonb;
+  v_peek jsonb;
+begin
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    'dddddddd-dddd-dddd-dddd-ddddddddddd1',
+    null, 'ultra', 'test_group', 'revoke-group',
+    now() - interval '1 hour', now() + interval '20 days'
+  ) returning id into v_id;
+
+  set role service_role;
+  v_claim := public.claim_ultra_grant_mail(v_id);
+  reset role;
+
+  update public.user_entitlements
+  set revoked_at = now(), updated_at = now()
+  where id = v_id;
+
+  set role service_role;
+  v_peek := public.peek_ultra_grant_mail_active(
+    v_id, (v_claim->>'grant_starts_at')::timestamptz
+  );
+  perform public.ultra_grant_notice_expect(
+    'peek_detects_revoke_before_send',
+    (v_peek->>'active')::boolean is not true,
+    v_peek::text
+  );
+  reset role;
+end;
+$$;
+
+-- Re-grant after expiry is a new unlock (new starts_at on the same row)
+do $$
+declare
+  v_id uuid;
+  v_old_starts timestamptz;
+  v_new_starts timestamptz := now();
+  v_pending jsonb;
+  v_claim jsonb;
+begin
+  select e.id, e.starts_at
+  into v_id, v_old_starts
+  from public.user_entitlements e
+  where e.user_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1'
+    and e.source = 'admin_grant'
+    and e.plan_id = 'ultra'
+    and e.revoked_at is null
+  limit 1;
+
+  insert into public.ultra_grant_notices (
+    entitlement_id, grant_starts_at, user_id, notice_seen_at, mail_status, mail_sent_at
+  ) values (
+    v_id, v_old_starts, 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1',
+    now() - interval '1 day', 'sent', now() - interval '1 day'
+  )
+  on conflict (entitlement_id, grant_starts_at) do update
+    set notice_seen_at = excluded.notice_seen_at,
+        mail_status = 'sent',
+        mail_sent_at = excluded.mail_sent_at;
+
+  update public.user_entitlements
+  set starts_at = v_new_starts,
+      ends_at = v_new_starts + interval '90 days',
+      revoked_at = null,
+      updated_at = now()
+  where id = v_id;
+
+  perform set_config('request.jwt.claim.sub', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1', true);
+  set role authenticated;
+  v_pending := public.get_pending_ultra_grant_notice();
+  perform public.ultra_grant_notice_expect(
+    'regrant_shows_notice_again',
+    (v_pending->>'show')::boolean is true,
+    v_pending::text
+  );
+  reset role;
+
+  set role service_role;
+  v_claim := public.claim_ultra_grant_mail(v_id);
+  perform public.ultra_grant_notice_expect(
+    'regrant_allows_new_mail_claim',
+    (v_claim->>'ok')::boolean is true
+      and (v_claim->>'grant_starts_at')::timestamptz = v_new_starts,
+    v_claim::text
+  );
+  reset role;
+end;
+$$;
+
+-- Concurrent grants: notice uses latest end date; mark covers both
+do $$
+declare
+  v_user uuid := 'cccccccc-cccc-cccc-cccc-ccccccccccc1';
+  v_pending jsonb;
+  v_end_a timestamptz := now() + interval '10 days';
+  v_end_b timestamptz := now() + interval '40 days';
+begin
+  -- Clear previous seen admin_grant by inserting a second active test_group grant
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    v_user, null, 'ultra', 'test_group', 'notice-group-a',
+    now() - interval '1 hour', v_end_a
+  );
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    v_user, null, 'ultra', 'test_group', 'notice-group-b',
+    now() - interval '1 hour', v_end_b
+  );
+
+  perform set_config('request.jwt.claim.sub', v_user::text, true);
+  set role authenticated;
+  v_pending := public.get_pending_ultra_grant_notice();
+  perform public.ultra_grant_notice_expect(
+    'concurrent_grants_use_latest_end',
+    (v_pending->>'show')::boolean is true
+      and (v_pending->>'ends_at')::timestamptz = v_end_b,
+    v_pending::text
+  );
+  perform public.mark_ultra_grant_notices_seen();
+  v_pending := public.get_pending_ultra_grant_notice();
+  perform public.ultra_grant_notice_expect(
+    'mark_covers_all_concurrent_grants',
+    (v_pending->>'show')::boolean is not true,
+    v_pending::text
+  );
+  reset role;
+end;
+$$;

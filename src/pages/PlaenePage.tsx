@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, Minus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { useOrg } from '../auth/OrgContext'
 import { DemoBanner } from '../components/DemoBanner'
 import { PageHeader } from '../components/PageHeader'
 import { PlanBadge } from '../components/PlanBadge'
@@ -23,6 +24,7 @@ import {
   type StripeCheckoutPlanId,
   type StripeConfigResponse,
 } from '../stripe'
+import { resolvePlaeneUltraEndDate } from '../ultraGrantNotice'
 
 function AvailabilityMark({ value }: { value: FeatureAvailability }) {
   if (value === 'yes') {
@@ -60,8 +62,10 @@ function ctaLabel(options: {
 }
 
 export function PlaenePage() {
-  const { planId: currentPlanId, hasFullCatalog, refresh } = useEntitlement()
+  const { planId: currentPlanId, hasFullCatalog, refresh, grants } = useEntitlement()
   const { mode, session, user } = useAuth()
+  const { activeOrganizationId } = useOrg()
+  const ultraEndDate = resolvePlaeneUltraEndDate(grants, activeOrganizationId)
   const [searchParams, setSearchParams] = useSearchParams()
   const [stripeConfig, setStripeConfig] = useState<StripeConfigResponse | null>(
     null,
@@ -171,6 +175,11 @@ export function PlaenePage() {
         </p>
       </section>
 
+      {ultraEndDate ? (
+        <p className="panel-note" role="status">
+          Ultra aktiv bis {ultraEndDate}
+        </p>
+      ) : null}
       {statusNote ? (
         <p className="panel-note" role="status">
           {statusNote}
