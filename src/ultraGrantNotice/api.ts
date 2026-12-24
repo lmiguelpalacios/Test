@@ -121,6 +121,13 @@ function mailFailureMessage(sent: number, failed: number): string {
   return 'Ultra ist aktiv, die E-Mail konnte nicht gesendet werden.'
 }
 
+function mailInFlightMessage(inFlight: number): string {
+  if (inFlight === 1) {
+    return 'Ultra ist aktiv. Für 1 E-Mail ist der Versand noch nicht bestätigt. Bitte in 2 Minuten erneut versuchen.'
+  }
+  return `Ultra ist aktiv. Für ${inFlight} E-Mails ist der Versand noch nicht bestätigt. Bitte in 2 Minuten erneut versuchen.`
+}
+
 async function postUltraGrantMail(options: {
   accessToken: string
   request: UltraGrantMailRequest
@@ -133,6 +140,7 @@ async function postUltraGrantMail(options: {
       skipped: number
       failed: number
       remaining: number
+      inFlight: number | null
       attemptedIds: string[]
     }
   | null
@@ -166,6 +174,10 @@ async function postUltraGrantMail(options: {
     failed: typeof payload.failed === 'number' ? payload.failed : 0,
     remaining:
       typeof payload.remaining === 'number' ? payload.remaining : 0,
+    inFlight:
+      typeof payload.inFlight === 'number' && Number.isFinite(payload.inFlight)
+        ? payload.inFlight
+        : null,
     attemptedIds,
   }
 }
@@ -235,6 +247,20 @@ export async function sendUltraGrantMail(options: {
       }
 
       if (remaining <= 0) {
+        if (result.inFlight === null) {
+          return {
+            ok: false,
+            message: mailFailureMessage(sent, failed),
+            retryable: true,
+          }
+        }
+        if (result.inFlight > 0) {
+          return {
+            ok: false,
+            message: mailInFlightMessage(result.inFlight),
+            retryable: true,
+          }
+        }
         if (failed > 0) {
           return {
             ok: false,

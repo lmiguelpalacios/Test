@@ -259,6 +259,7 @@ async function isPlatformAdmin(options: {
 type OpenMailBatch = {
   ids: string[]
   remaining: number
+  inFlight: number
 }
 
 async function listOpenMails(options: {
@@ -287,6 +288,9 @@ async function listOpenMails(options: {
     },
   )
   if (!listed || listed.ok !== true || !Array.isArray(listed.ids)) return null
+  if (typeof listed.in_flight !== 'number' || !Number.isFinite(listed.in_flight)) {
+    return null
+  }
   const ids: string[] = []
   for (const item of listed.ids) {
     if (typeof item === 'string' && UUID_RE.test(item)) ids.push(item.toLowerCase())
@@ -298,6 +302,7 @@ async function listOpenMails(options: {
   return {
     ids: ids.slice(0, ULTRA_GRANT_MAIL_BATCH_SIZE),
     remaining,
+    inFlight: Math.max(0, Math.floor(listed.in_flight)),
   }
 }
 
@@ -361,18 +366,23 @@ function mailResult(options: {
   skipped: number
   failed: number
   remaining: number
+  inFlight: number
   attemptedIds: string[]
   status?: number
 }): Response {
-  const ok = options.failed === 0 && (options.status ?? 200) < 400
+  const ok =
+    options.failed === 0 &&
+    options.inFlight === 0 &&
+    (options.status ?? 200) < 400
   return json({
     ok,
     sent: options.sent,
     skipped: options.skipped,
     failed: options.failed,
     remaining: options.remaining,
+    inFlight: options.inFlight,
     attemptedIds: options.attemptedIds,
-  }, { status: options.status ?? (ok ? 200 : 502) })
+  }, { status: options.status ?? (options.failed === 0 ? 200 : 502) })
 }
 
 export async function handleUltraGrantMail(
@@ -581,11 +591,19 @@ export async function handleUltraGrantMail(
           groupId,
           excludeIds: [...excludeIds, ...attemptedIds],
         })
+        if (!afterLimit) {
+          return germanError(
+            'lookup_unavailable',
+            'E-Mail-Versand ist derzeit nicht verfügbar.',
+            503,
+          )
+        }
         return mailResult({
           sent,
           skipped,
           failed,
-          remaining: afterLimit ? afterLimit.remaining : open.remaining,
+          remaining: afterLimit.remaining,
+          inFlight: afterLimit.inFlight,
           attemptedIds,
           status: 429,
         })
@@ -611,7 +629,20 @@ export async function handleUltraGrantMail(
     groupId,
     excludeIds: [...excludeIds, ...attemptedIds],
   })
-  const remaining = after ? after.remaining : Math.max(open.remaining - sent, 0)
+  if (!after) {
+    return germanError(
+      'lookup_unavailable',
+      'E-Mail-Versand ist derzeit nicht verfügbar.',
+      503,
+    )
+  }
 
-  return mailResult({ sent, skipped, failed, remaining, attemptedIds })
+  return mailResult({
+    sent,
+    skipped,
+    failed,
+    remaining: after.remaining,
+    inFlight: after.inFlight,
+    attemptedIds,
+  })
 }

@@ -85,6 +85,8 @@ type FetchState = {
   subrequests: number
   maxSubrequests: number
   sleeps: number[]
+  listCalls: number
+  failClosingList: boolean
 }
 
 function grantId(index: number): string {
@@ -110,6 +112,8 @@ function baseState(overrides: Partial<FetchState> = {}): FetchState {
     subrequests: 0,
     maxSubrequests: 0,
     sleeps: [],
+    listCalls: 0,
+    failClosingList: false,
     ...overrides,
   }
 }
@@ -147,6 +151,10 @@ function mockFetch(state: FetchState): typeof fetch {
     }
 
     if (url.includes('/rpc/list_open_ultra_grant_mails')) {
+      state.listCalls += 1
+      if (state.failClosingList && state.listCalls > 1) {
+        return jsonResponse({ error: 'unavailable' }, 500)
+      }
       const body = JSON.parse(String(init?.body ?? '{}')) as {
         p_exclude?: string[]
       }
@@ -159,11 +167,17 @@ function mockFetch(state: FetchState): typeof fetch {
           if (aTried !== bTried) return aTried - bTried
           return a.id.localeCompare(b.id)
         })
+      const inFlight = state.grants.filter(
+        (grant) =>
+          grant.active &&
+          (grant.status === 'claimed' || grant.status === 'sending'),
+      ).length
       return jsonResponse({
         ok: true,
         ids: open.slice(0, ULTRA_GRANT_MAIL_BATCH_SIZE).map((grant) => grant.id),
         remaining: open.length,
         untried: open.filter((grant) => grant.status !== 'failed').length,
+        in_flight: inFlight,
       })
     }
 
@@ -347,6 +361,7 @@ describe('/api/ultra-grant-mail', () => {
       `ultra-grant-mail:${GRANT_ID}:${STARTS}`,
     )
     expect(firstBody.remaining).toBe(0)
+    expect(firstBody.inFlight).toBe(0)
     expect(firstBody).not.toHaveProperty('email')
     expect(JSON.stringify(firstBody)).not.toContain('@')
 
@@ -568,6 +583,35 @@ describe('/api/ultra-grant-mail', () => {
     expect(new Set(state.resendKeys).size).toBe(6)
   })
 
+  it('reports a fresh sending row as in flight and not as success', async () => {
+    const state = baseState()
+    state.grants[0]!.status = 'sending'
+    const response = await invoke(state)
+    const body = (await response.json()) as {
+      ok: boolean
+      remaining: number
+      inFlight: number
+      sent: number
+    }
+    expect(response.status).toBe(200)
+    expect(body.ok).toBe(false)
+    expect(body.sent).toBe(0)
+    expect(body.remaining).toBe(0)
+    expect(body.inFlight).toBe(1)
+    expect(state.resend).toBe(0)
+    expect(JSON.stringify(body)).not.toContain('@')
+  })
+
+  it('does not report success when the closing lookup fails', async () => {
+    const state = baseState({ failClosingList: true })
+    const response = await invoke(state)
+    const body = (await response.json()) as { ok?: boolean; inFlight?: number }
+    expect(response.status).toBe(503)
+    expect(body.ok).not.toBe(true)
+    expect(body.inFlight).toBeUndefined()
+    expect(state.resend).toBe(1)
+  })
+
   it('wraps the Pages entry with CORS', async () => {
     const response = await mailOnRequest({
       request: new Request('https://fibuflow.cloud/api/ultra-grant-mail', {
@@ -597,6 +641,7 @@ describe('sendUltraGrantMail batch loop', () => {
         skipped: 0,
         failed: 0,
         remaining,
+        inFlight: 0,
         attemptedIds: Array.from({ length: 5 }, (_, index) => grantId(start + index + 1)),
       })
     })
@@ -659,6 +704,7 @@ describe('sendUltraGrantMail batch loop', () => {
         skipped: 0,
         failed: 0,
         remaining: 0,
+        inFlight: 0,
         attemptedIds: [6, 7].map(grantId),
       })
     })
@@ -684,6 +730,7 @@ describe('sendUltraGrantMail batch loop', () => {
         skipped: 0,
         failed: 3,
         remaining: 0,
+        inFlight: 0,
         attemptedIds: [1, 2, 3].map(grantId),
       }, 502),
     )
@@ -724,5 +771,85 @@ describe('sendUltraGrantMail batch loop', () => {
     })
     expect(bad.ok).toBe(false)
     expect(invalid).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not treat remaining 0 with inFlight 1 as success', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        ok: false,
+        sent: 0,
+        skipped: 0,
+        failed: 0,
+        remaining: 0,
+        inFlight: 1,
+        attemptedIds: [],
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await sendUltraGrantMail({
+      mode: 'supabase',
+      accessToken: 'admin-token',
+      request: { userId: USER_ID },
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.retryable).toBe(true)
+      expect(result.message).toBe(
+        'Ultra ist aktiv. Für 1 E-Mail ist der Versand noch nicht bestätigt. Bitte in 2 Minuten erneut versuchen.',
+      )
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not treat a missing inFlight value as success', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        ok: true,
+        sent: 1,
+        skipped: 0,
+        failed: 0,
+        remaining: 0,
+        attemptedIds: [GRANT_ID],
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await sendUltraGrantMail({
+      mode: 'supabase',
+      accessToken: 'admin-token',
+      request: { userId: USER_ID },
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.retryable).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays successful when remaining, failed, and inFlight are all 0', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        ok: true,
+        sent: 1,
+        skipped: 0,
+        failed: 0,
+        remaining: 0,
+        inFlight: 0,
+        attemptedIds: [GRANT_ID],
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await sendUltraGrantMail({
+      mode: 'supabase',
+      accessToken: 'admin-token',
+      request: { userId: USER_ID },
+    })
+    expect(result).toEqual({
+      ok: true,
+      sent: 1,
+      skipped: 0,
+      failed: 0,
+      remaining: 0,
+    })
   })
 })

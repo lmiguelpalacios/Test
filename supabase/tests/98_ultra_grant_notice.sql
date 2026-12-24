@@ -769,7 +769,159 @@ begin
       and not (v_list->'ids' ? v_ids[1]::text)
       and not (v_list->'ids' ? v_ids[2]::text)
       and not (v_list->'ids' ? v_ids[3]::text)
+      and (v_list->>'in_flight')::int = 1
       and v_list::text not like '%@%',
+    v_list::text
+  );
+  reset role;
+end;
+$$;
+
+-- Fresh claimed and sending rows count as in_flight, stay out of ids, and
+-- remain visible when p_exclude names them. After 2 minutes they are open again.
+-- Sent and skipped_legacy never count as in_flight.
+do $$
+declare
+  v_user_sending uuid := '16161616-1616-1616-1616-000000000001';
+  v_user_claimed uuid := '16161616-1616-1616-1616-000000000002';
+  v_user_sent uuid := '16161616-1616-1616-1616-000000000003';
+  v_user_legacy uuid := '16161616-1616-1616-1616-000000000004';
+  v_sending uuid;
+  v_claimed uuid;
+  v_sent uuid;
+  v_legacy uuid;
+  v_list jsonb;
+begin
+  insert into auth.users (id, email) values
+    (v_user_sending, 'flight-sending@example.test'),
+    (v_user_claimed, 'flight-claimed@example.test'),
+    (v_user_sent, 'flight-sent@example.test'),
+    (v_user_legacy, 'flight-legacy@example.test')
+  on conflict (id) do nothing;
+
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    v_user_sending, null, 'ultra', 'admin_grant', v_user_sending::text,
+    now() - interval '1 hour', now() + interval '10 days'
+  ) returning id into v_sending;
+
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    v_user_claimed, null, 'ultra', 'admin_grant', v_user_claimed::text,
+    now() - interval '1 hour', now() + interval '10 days'
+  ) returning id into v_claimed;
+
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    v_user_sent, null, 'ultra', 'admin_grant', v_user_sent::text,
+    now() - interval '1 hour', now() + interval '10 days'
+  ) returning id into v_sent;
+
+  insert into public.user_entitlements (
+    user_id, organization_id, plan_id, source, source_ref, starts_at, ends_at
+  ) values (
+    v_user_legacy, null, 'ultra', 'admin_grant', v_user_legacy::text,
+    now() - interval '1 hour', now() + interval '10 days'
+  ) returning id into v_legacy;
+
+  insert into public.ultra_grant_notices (
+    entitlement_id, grant_starts_at, user_id, mail_status, mail_claimed_at
+  )
+  select e.id, e.starts_at, e.user_id, 'sending', now()
+  from public.user_entitlements e where e.id = v_sending;
+
+  insert into public.ultra_grant_notices (
+    entitlement_id, grant_starts_at, user_id, mail_status, mail_claimed_at
+  )
+  select e.id, e.starts_at, e.user_id, 'claimed', now()
+  from public.user_entitlements e where e.id = v_claimed;
+
+  insert into public.ultra_grant_notices (
+    entitlement_id, grant_starts_at, user_id, mail_status, mail_sent_at
+  )
+  select e.id, e.starts_at, e.user_id, 'sent', now()
+  from public.user_entitlements e where e.id = v_sent;
+
+  insert into public.ultra_grant_notices (
+    entitlement_id, grant_starts_at, user_id, mail_status
+  )
+  select e.id, e.starts_at, e.user_id, 'skipped_legacy'
+  from public.user_entitlements e where e.id = v_legacy;
+
+  set role service_role;
+
+  v_list := public.list_open_ultra_grant_mails(v_user_sending, null, '{}');
+  perform public.ultra_grant_notice_expect(
+    'fresh_sending_counts_as_in_flight',
+    (v_list->>'ok')::boolean is true
+      and (v_list->>'in_flight')::int = 1
+      and (v_list->>'remaining')::int = 0
+      and jsonb_array_length(v_list->'ids') = 0
+      and v_list::text not like '%@%',
+    v_list::text
+  );
+
+  v_list := public.list_open_ultra_grant_mails(
+    v_user_sending, null, array[v_sending]
+  );
+  perform public.ultra_grant_notice_expect(
+    'in_flight_visible_despite_exclude',
+    (v_list->>'in_flight')::int = 1
+      and jsonb_array_length(v_list->'ids') = 0
+      and (v_list->>'remaining')::int = 0,
+    v_list::text
+  );
+
+  v_list := public.list_open_ultra_grant_mails(v_user_claimed, null, '{}');
+  perform public.ultra_grant_notice_expect(
+    'fresh_claimed_counts_as_in_flight',
+    (v_list->>'in_flight')::int = 1
+      and (v_list->>'remaining')::int = 0
+      and jsonb_array_length(v_list->'ids') = 0,
+    v_list::text
+  );
+
+  v_list := public.list_open_ultra_grant_mails(v_user_sent, null, '{}');
+  perform public.ultra_grant_notice_expect(
+    'sent_never_counts_as_in_flight',
+    (v_list->>'in_flight')::int = 0
+      and jsonb_array_length(v_list->'ids') = 0,
+    v_list::text
+  );
+
+  v_list := public.list_open_ultra_grant_mails(v_user_legacy, null, '{}');
+  perform public.ultra_grant_notice_expect(
+    'legacy_never_counts_as_in_flight',
+    (v_list->>'in_flight')::int = 0
+      and jsonb_array_length(v_list->'ids') = 0,
+    v_list::text
+  );
+
+  reset role;
+
+  update public.ultra_grant_notices
+  set mail_claimed_at = now() - interval '3 minutes'
+  where entitlement_id in (v_sending, v_claimed);
+
+  set role service_role;
+  v_list := public.list_open_ultra_grant_mails(v_user_sending, null, '{}');
+  perform public.ultra_grant_notice_expect(
+    'stale_sending_returns_to_ids',
+    (v_list->>'in_flight')::int = 0
+      and (v_list->>'remaining')::int = 1
+      and (v_list->'ids' ? v_sending::text),
+    v_list::text
+  );
+
+  v_list := public.list_open_ultra_grant_mails(v_user_claimed, null, '{}');
+  perform public.ultra_grant_notice_expect(
+    'stale_claimed_returns_to_ids',
+    (v_list->>'in_flight')::int = 0
+      and (v_list->>'remaining')::int = 1
+      and (v_list->'ids' ? v_claimed::text),
     v_list::text
   );
   reset role;

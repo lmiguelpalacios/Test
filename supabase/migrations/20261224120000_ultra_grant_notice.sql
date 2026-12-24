@@ -412,10 +412,39 @@ declare
   v_ids jsonb;
   v_remaining int;
   v_untried int;
+  v_in_flight int;
 begin
   if p_user_id is null and p_group_id is null then
     return jsonb_build_object('ok', false, 'reason', 'invalid_args');
   end if;
+
+  -- Fresh claimed/sending rows stay out of ids and remaining so a retry
+  -- cannot start a parallel send. p_exclude must not hide this count.
+  select count(*)::int
+  into v_in_flight
+  from public.user_entitlements e
+  join public.ultra_grant_notices n
+    on n.entitlement_id = e.id
+   and n.grant_starts_at = e.starts_at
+  where e.plan_id = 'ultra'
+    and public.entitlement_is_active(e.starts_at, e.ends_at, e.revoked_at)
+    and (
+      (
+        p_group_id is not null
+        and e.source = 'test_group'
+        and e.source_ref = p_group_id::text
+        and (p_user_id is null or e.user_id = p_user_id)
+      )
+      or (
+        p_group_id is null
+        and p_user_id is not null
+        and e.source = 'admin_grant'
+        and e.user_id = p_user_id
+      )
+    )
+    and n.mail_status in ('claimed', 'sending')
+    and n.mail_claimed_at is not null
+    and n.mail_claimed_at > now() - v_stale;
 
   with open_rows as (
     select
@@ -474,7 +503,8 @@ begin
     'ok', true,
     'ids', v_ids,
     'remaining', coalesce(v_remaining, 0),
-    'untried', coalesce(v_untried, 0)
+    'untried', coalesce(v_untried, 0),
+    'in_flight', coalesce(v_in_flight, 0)
   );
 end;
 $$;
@@ -854,7 +884,7 @@ comment on function public.get_pending_ultra_grant_notice() is
 comment on function public.mark_ultra_grant_notices_seen(jsonb) is
   'Caller-only: lock own entitlements in id order, then mark only the listed unlocks as seen.';
 comment on function public.list_open_ultra_grant_mails(uuid, uuid, uuid[]) is
-  'service_role: up to 5 still-open mail ids. Never-tried first, then oldest failed attempt. No email addresses.';
+  'service_role: up to 5 still-open mail ids, plus in_flight count of fresh claimed/sending unlocks. Never-tried first, then oldest failed attempt. No email addresses.';
 comment on function public.claim_ultra_grant_mail(uuid) is
   'service_role: atomically claim one Ultra grant mail. Returns recipient from auth.users.';
 comment on function public.begin_ultra_grant_mail_send(uuid, timestamptz) is
