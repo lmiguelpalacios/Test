@@ -257,7 +257,11 @@ export async function assignMemberByEmail(options: {
   email: string
   assignedBy: string
   grantUltra: boolean
-}): Promise<{ ok: true } | { ok: false; message: string }> {
+}): Promise<
+  | { ok: true; userId: string; ultraGranted: boolean }
+  | { ok: true; userId: null; ultraGranted: boolean; mailUserMissing: true }
+  | { ok: false; message: string }
+> {
   const email = options.email.trim()
   if (!email) return { ok: false, message: 'E-Mail fehlt.' }
   if (typeof options.grantUltra !== 'boolean') {
@@ -266,13 +270,17 @@ export async function assignMemberByEmail(options: {
 
   if (options.mode === 'local') {
     try {
-      assignDemoMemberByEmail({
+      const member = assignDemoMemberByEmail({
         testGroupId: options.testGroupId,
         email,
         assignedBy: options.assignedBy,
         grantUltra: options.grantUltra,
       })
-      return { ok: true }
+      return {
+        ok: true,
+        userId: member.userId,
+        ultraGranted: member.grantUltra === true,
+      }
     } catch (error) {
       const code = error instanceof Error ? error.message : 'error'
       if (code === 'user_not_found') {
@@ -285,7 +293,7 @@ export async function assignMemberByEmail(options: {
   const client = getSupabaseClient()
   if (!client) return { ok: false, message: 'Supabase nicht verfügbar.' }
 
-  const { error } = await client.rpc('assign_test_group_member_by_email', {
+  const { data, error } = await client.rpc('assign_test_group_member_by_email', {
     p_test_group_id: options.testGroupId,
     p_email: email,
     p_grant_ultra: options.grantUltra,
@@ -293,7 +301,20 @@ export async function assignMemberByEmail(options: {
   if (error) {
     return { ok: false, message: mapRpcError(error.message, 'Zuweisen fehlgeschlagen.') }
   }
-  return { ok: true }
+  const payload = data as Record<string, unknown> | null
+  if (typeof payload?.user_id !== 'string' || !payload.user_id) {
+    return {
+      ok: true,
+      userId: null,
+      ultraGranted: payload?.ultra_granted === true,
+      mailUserMissing: true,
+    }
+  }
+  return {
+    ok: true,
+    userId: payload.user_id,
+    ultraGranted: payload?.ultra_granted === true,
+  }
 }
 
 export async function assignMember(options: {
@@ -302,25 +323,32 @@ export async function assignMember(options: {
   userId: string
   assignedBy: string
   grantUltra: boolean
-}): Promise<{ ok: true } | { ok: false; message: string }> {
+}): Promise<
+  | { ok: true; userId: string; ultraGranted: boolean }
+  | { ok: false; message: string }
+> {
   if (typeof options.grantUltra !== 'boolean') {
     return { ok: false, message: 'Ultra-Auswahl fehlt.' }
   }
 
   if (options.mode === 'local') {
-    assignDemoMember({
+    const member = assignDemoMember({
       testGroupId: options.testGroupId,
       userId: options.userId,
       assignedBy: options.assignedBy,
       grantUltra: options.grantUltra,
     })
-    return { ok: true }
+    return {
+      ok: true,
+      userId: member.userId,
+      ultraGranted: member.grantUltra === true,
+    }
   }
 
   const client = getSupabaseClient()
   if (!client) return { ok: false, message: 'Supabase nicht verfügbar.' }
 
-  const { error } = await client.rpc('assign_test_group_member', {
+  const { data, error } = await client.rpc('assign_test_group_member', {
     p_test_group_id: options.testGroupId,
     p_user_id: options.userId,
     p_grant_ultra: options.grantUltra,
@@ -328,7 +356,12 @@ export async function assignMember(options: {
   if (error) {
     return { ok: false, message: mapRpcError(error.message, 'Zuweisen fehlgeschlagen.') }
   }
-  return { ok: true }
+  const payload = data as Record<string, unknown> | null
+  return {
+    ok: true,
+    userId: options.userId,
+    ultraGranted: payload?.ultra_granted === true,
+  }
 }
 
 export async function unassignMember(options: {
@@ -413,7 +446,10 @@ export async function setMemberUltra(options: {
   testGroupId: string
   userId: string
   grantUltra: boolean
-}): Promise<{ ok: true } | { ok: false; message: string }> {
+}): Promise<
+  | { ok: true; ultraGranted: boolean }
+  | { ok: false; message: string }
+> {
   if (typeof options.grantUltra !== 'boolean') {
     return { ok: false, message: 'Ultra-Auswahl fehlt.' }
   }
@@ -425,7 +461,7 @@ export async function setMemberUltra(options: {
         userId: options.userId,
         grantUltra: options.grantUltra,
       })
-      return { ok: true }
+      return { ok: true, ultraGranted: options.grantUltra === true }
     } catch {
       return { ok: false, message: 'Ultra-Status konnte nicht geändert werden.' }
     }
@@ -434,7 +470,7 @@ export async function setMemberUltra(options: {
   const client = getSupabaseClient()
   if (!client) return { ok: false, message: 'Supabase nicht verfügbar.' }
 
-  const { error } = await client.rpc('set_test_group_member_ultra', {
+  const { data, error } = await client.rpc('set_test_group_member_ultra', {
     p_test_group_id: options.testGroupId,
     p_user_id: options.userId,
     p_grant_ultra: options.grantUltra,
@@ -445,7 +481,8 @@ export async function setMemberUltra(options: {
       message: mapRpcError(error.message, 'Ultra-Status konnte nicht geändert werden.'),
     }
   }
-  return { ok: true }
+  const payload = data as Record<string, unknown> | null
+  return { ok: true, ultraGranted: payload?.ultra_granted === true }
 }
 
 function parseAdminUltraStatus(value: unknown): AdminUltraStatus | null {
@@ -499,7 +536,7 @@ export async function grantAdminUltra(options: {
   userId: string
   grantedBy: string
 }): Promise<
-  | { ok: true; alreadyActive: boolean }
+  | { ok: true; alreadyActive: boolean; userId: string }
   | { ok: false; message: string }
 > {
   if (options.mode === 'local') {
@@ -508,7 +545,11 @@ export async function grantAdminUltra(options: {
         userId: options.userId,
         grantedBy: options.grantedBy,
       })
-      return { ok: true, alreadyActive: result.alreadyActive }
+      return {
+        ok: true,
+        alreadyActive: result.alreadyActive,
+        userId: options.userId,
+      }
     } catch {
       return { ok: false, message: 'Ultra konnte nicht freigeschaltet werden.' }
     }
@@ -527,7 +568,12 @@ export async function grantAdminUltra(options: {
     }
   }
   const payload = data as Record<string, unknown> | null
-  return { ok: true, alreadyActive: payload?.already_active === true }
+  return {
+    ok: true,
+    alreadyActive: payload?.already_active === true,
+    userId:
+      typeof payload?.user_id === 'string' ? payload.user_id : options.userId,
+  }
 }
 
 export async function grantAdminUltraByEmail(options: {
@@ -535,7 +581,8 @@ export async function grantAdminUltraByEmail(options: {
   email: string
   grantedBy: string
 }): Promise<
-  | { ok: true; alreadyActive: boolean }
+  | { ok: true; alreadyActive: boolean; userId: string }
+  | { ok: true; alreadyActive: boolean; userId: null; mailUserMissing: true }
   | { ok: false; message: string }
 > {
   const email = options.email.trim()
@@ -547,7 +594,19 @@ export async function grantAdminUltraByEmail(options: {
         email,
         grantedBy: options.grantedBy,
       })
-      return { ok: true, alreadyActive: result.alreadyActive }
+      if (!result.grant.userId) {
+        return {
+          ok: true,
+          alreadyActive: result.alreadyActive,
+          userId: null,
+          mailUserMissing: true,
+        }
+      }
+      return {
+        ok: true,
+        alreadyActive: result.alreadyActive,
+        userId: result.grant.userId,
+      }
     } catch (error) {
       const code = error instanceof Error ? error.message : 'error'
       if (code === 'user_not_found') {
@@ -570,7 +629,19 @@ export async function grantAdminUltraByEmail(options: {
     }
   }
   const payload = data as Record<string, unknown> | null
-  return { ok: true, alreadyActive: payload?.already_active === true }
+  if (typeof payload?.user_id !== 'string' || !payload.user_id) {
+    return {
+      ok: true,
+      alreadyActive: payload?.already_active === true,
+      userId: null,
+      mailUserMissing: true,
+    }
+  }
+  return {
+    ok: true,
+    alreadyActive: payload?.already_active === true,
+    userId: payload.user_id,
+  }
 }
 
 export async function revokeAdminUltra(options: {

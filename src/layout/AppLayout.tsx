@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
+import { UltraGrantNotice } from '../components/UltraGrantNotice'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 
@@ -13,6 +14,7 @@ export function AppLayout() {
       <div className="app-main">
         <Topbar onMenuClick={() => setSidebarOpen(true)} />
         <main className="app-content">
+          <UltraGrantNotice />
           <Outlet />
         </main>
       </div>
